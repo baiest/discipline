@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/robfig/cron/v3"
+	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/commands"
 	"github.com/baiest/discipline/internal/config"
@@ -70,6 +71,18 @@ func New(cfg *config.Config) (*App, error) {
 	// /done handles both text commands and inline-button callbacks; create once.
 	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
 	registry.Register(doneCmd)
+
+	// Push the command list to Telegram so it appears in the "/" menu.
+	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
+		{Command: "start", Description: "Register and see the welcome message"},
+		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [HH:MM] <title>"},
+		{Command: "tasks", Description: "List pending tasks"},
+		{Command: "done", Description: "Mark a task complete — /done <id>"},
+		{Command: "status", Description: "Show your points and streak"},
+		{Command: "report", Description: "Weekly summary"},
+	}); err != nil {
+		return nil, err
+	}
 
 	// ── Router ────────────────────────────────────────────────────────────────
 	router := telegram.NewRouter(registry)

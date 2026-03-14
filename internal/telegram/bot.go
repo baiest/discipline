@@ -37,6 +37,18 @@ func New(token string, debug bool) (*Bot, error) {
 // Use registers middleware. The first middleware is the outermost wrapper.
 func (b *Bot) Use(mw ...Middleware) { b.middleware = append(b.middleware, mw...) }
 
+// RegisterCommands pushes the command list to Telegram so it appears in the
+// "/" menu inside every chat with the bot.
+func (b *Bot) RegisterCommands(cmds []tgbotapi.BotCommand) error {
+	cfg := tgbotapi.NewSetMyCommands(cmds...)
+	_, err := b.api.Request(cfg)
+	if err != nil {
+		return fmt.Errorf("register commands: %w", err)
+	}
+	log.Printf("telegram: registered %d commands", len(cmds))
+	return nil
+}
+
 // SetHandler sets the core update handler (innermost, after all middleware).
 func (b *Bot) SetHandler(h Handler) { b.handler = h }
 
