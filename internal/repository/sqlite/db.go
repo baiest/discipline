@@ -96,6 +96,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	// SQLite has no ADD COLUMN IF NOT EXISTS before 3.37, so we ignore the
 	// "duplicate column" error — it simply means the column already exists.
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN recurrence TEXT NOT NULL DEFAULT ''`)
+	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN reminded_at DATETIME`)
 
 	return nil
 }

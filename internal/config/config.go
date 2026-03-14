@@ -26,6 +26,10 @@ type Config struct {
 	// The app refuses to start if the limit is exceeded. Default: 10.
 	// Set via MAX_SCHEDULER_JOBS=20
 	MaxSchedulerJobs int
+	// NagAfterMinutes is how many minutes after the due-time reminder the bot
+	// will nag the user if the task is still pending. Default: 15.
+	// Set via NAG_AFTER_MINUTES=10
+	NagAfterMinutes int
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -90,6 +94,15 @@ func Load() (*Config, error) {
 		maxJobs = v
 	}
 
+	nagAfterMinutes := 15
+	if raw := os.Getenv("NAG_AFTER_MINUTES"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 {
+			return nil, fmt.Errorf("NAG_AFTER_MINUTES must be a positive integer, got %q", raw)
+		}
+		nagAfterMinutes = v
+	}
+
 	return &Config{
 		TelegramToken:    token,
 		DatabaseURL:      dbURL,
@@ -100,5 +113,6 @@ func Load() (*Config, error) {
 		ReminderHour:     reminderHour,
 		ReminderMinute:   reminderMinute,
 		MaxSchedulerJobs: maxJobs,
+		NagAfterMinutes:  nagAfterMinutes,
 	}, nil
 }

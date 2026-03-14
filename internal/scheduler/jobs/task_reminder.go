@@ -1,0 +1,59 @@
+package jobs
+
+import (
+	"context"
+	"fmt"
+	"log"
+
+	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+
+	"github.com/baiest/discipline/internal/services"
+	"github.com/baiest/discipline/internal/telegram"
+)
+
+// TaskReminderJob runs every minute and notifies users when a task's due time
+// has arrived. Each notification includes two inline buttons:
+//   - ✅ Done  → triggers the existing done: callback
+//   - ⏰ 5 min → triggers the snooze: callback (reschedules +5 minutes)
+func TaskReminderJob(
+	sender telegram.Sender,
+	users services.UserService,
+	tasks services.TaskService,
+) func(ctx context.Context) {
+	return func(ctx context.Context) {
+		due, err := tasks.FindDueAndUnreminded(ctx)
+		if err != nil {
+			log.Printf("task reminder job: find due tasks: %v", err)
+			return
+		}
+
+		for _, task := range due {
+			// Mark reminded before sending so a crash doesn't cause a duplicate
+			// on the next minute tick.
+			if err := tasks.MarkReminded(ctx, task.ID); err != nil {
+				log.Printf("task reminder job: mark reminded task %d: %v", task.ID, err)
+				continue
+			}
+
+			user, err := users.GetByID(ctx, task.UserID)
+			if err != nil || user == nil {
+				log.Printf("task reminder job: get user %d: %v", task.UserID, err)
+				continue
+			}
+
+			text := fmt.Sprintf("⏰ *Task reminder*\n\n%s\n_%d pts_", task.Title, task.Points)
+			msg := tgbotapi.NewMessage(user.TelegramID, text)
+			msg.ParseMode = tgbotapi.ModeMarkdown
+			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
+				tgbotapi.NewInlineKeyboardRow(
+					tgbotapi.NewInlineKeyboardButtonData("✅ Ya lo hice", fmt.Sprintf("done:%d", task.ID)),
+					tgbotapi.NewInlineKeyboardButtonData("⏰ En 5 minutos", fmt.Sprintf("snooze:%d", task.ID)),
+				),
+			)
+
+			if err := sender.Send(ctx, msg); err != nil {
+				log.Printf("task reminder job: send to user %d: %v", user.ID, err)
+			}
+		}
+	}
+}

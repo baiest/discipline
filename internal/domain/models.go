@@ -45,6 +45,7 @@ type Task struct {
 	Recurrence  Recurrence
 	DueAt       *time.Time
 	CompletedAt *time.Time
+	RemindedAt  *time.Time // set when the due-time notification has been sent
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

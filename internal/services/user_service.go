@@ -54,6 +54,10 @@ func (s *userService) GetByTelegramID(ctx context.Context, telegramID int64) (*d
 	return s.users.FindByTelegramID(ctx, telegramID)
 }
 
+func (s *userService) GetByID(ctx context.Context, id int64) (*domain.User, error) {
+	return s.users.FindByID(ctx, id)
+}
+
 func (s *userService) AllUsers(ctx context.Context) ([]*domain.User, error) {
 	return s.users.FindAll(ctx)
 }
