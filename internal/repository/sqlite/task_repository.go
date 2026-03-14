@@ -42,10 +42,16 @@ func (r *taskRepository) FindByUserID(ctx context.Context, userID int64) ([]*dom
 }
 
 func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
+	// Show only tasks that are actionable today: no due date (anytime tasks)
+	// or due date is today or earlier. Future-dated tasks (e.g. tomorrow's
+	// recurring breakfast) are hidden until their day arrives.
+	now := time.Now()
+	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, now.Location())
 	return r.queryTasks(ctx,
 		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
 		 FROM tasks WHERE user_id = ? AND status = 'pending'
-		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID)
+		   AND (due_at IS NULL OR due_at <= ?)
+		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID, endOfDay)
 }
 
 func (r *taskRepository) Update(ctx context.Context, t *domain.Task) error {
