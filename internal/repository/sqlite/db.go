@@ -1,0 +1,93 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"fmt"
+
+	_ "modernc.org/sqlite"
+)
+
+// Open opens (or creates) a SQLite database file and runs schema migrations.
+// It uses modernc.org/sqlite — a pure-Go driver, no CGO required.
+func Open(dsn string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", dsn)
+	if err != nil {
+		return nil, fmt.Errorf("open sqlite: %w", err)
+	}
+
+	// SQLite supports only one concurrent writer; cap connections accordingly.
+	db.SetMaxOpenConns(1)
+
+	if err := migrate(context.Background(), db); err != nil {
+		_ = db.Close()
+		return nil, fmt.Errorf("migrate: %w", err)
+	}
+
+	return db, nil
+}
+
+func applyPragmas(ctx context.Context, db *sql.DB) error {
+	pragmas := []string{
+		// Enforce FK constraints (OFF by default in SQLite).
+		`PRAGMA foreign_keys = ON`,
+		// WAL mode: readers don't block writer, crash-safe.
+		`PRAGMA journal_mode = WAL`,
+		// Wait up to 5 s instead of immediately returning SQLITE_BUSY.
+		`PRAGMA busy_timeout = 5000`,
+	}
+	for _, p := range pragmas {
+		if _, err := db.ExecContext(ctx, p); err != nil {
+			return fmt.Errorf("pragma %q: %w", p, err)
+		}
+	}
+	return nil
+}
+
+func migrate(ctx context.Context, db *sql.DB) error {
+	if err := applyPragmas(ctx, db); err != nil {
+		return err
+	}
+
+	schema := `
+	CREATE TABLE IF NOT EXISTS users (
+		id          INTEGER  PRIMARY KEY AUTOINCREMENT,
+		telegram_id INTEGER  UNIQUE NOT NULL,
+		username    TEXT     NOT NULL DEFAULT '',
+		first_name  TEXT     NOT NULL DEFAULT '',
+		points      INTEGER  NOT NULL DEFAULT 0,
+		streak      INTEGER  NOT NULL DEFAULT 0,
+		created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS tasks (
+		id           INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id      INTEGER  NOT NULL REFERENCES users(id),
+		title        TEXT     NOT NULL,
+		description  TEXT     NOT NULL DEFAULT '',
+		points       INTEGER  NOT NULL DEFAULT 10,
+		status       TEXT     NOT NULL DEFAULT 'pending',
+		due_at       DATETIME,
+		completed_at DATETIME,
+		created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS progress (
+		id          INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id     INTEGER  NOT NULL REFERENCES users(id),
+		task_id     INTEGER  REFERENCES tasks(id),
+		description TEXT     NOT NULL DEFAULT '',
+		points      INTEGER  NOT NULL DEFAULT 0,
+		created_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_tasks_user_id ON tasks(user_id);
+	CREATE INDEX IF NOT EXISTS idx_tasks_status  ON tasks(status);
+	CREATE INDEX IF NOT EXISTS idx_progress_user ON progress(user_id);
+	`
+
+	_, err := db.ExecContext(ctx, schema)
+	return err
+}

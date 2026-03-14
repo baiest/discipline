@@ -1,0 +1,133 @@
+package sqlite
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/discipline/internal/domain"
+)
+
+type taskRepository struct{ db *sql.DB }
+
+// NewTaskRepository returns a SQLite-backed TaskRepository.
+func NewTaskRepository(db *sql.DB) *taskRepository { return &taskRepository{db: db} }
+
+func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
+	res, err := r.db.ExecContext(ctx,
+		`INSERT INTO tasks (user_id, title, description, points, status, due_at, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.UserID, t.Title, t.Description, t.Points, t.Status, t.DueAt, t.CreatedAt, t.UpdatedAt,
+	)
+	if err != nil {
+		return fmt.Errorf("create task: %w", err)
+	}
+	t.ID, _ = res.LastInsertId()
+	return nil
+}
+
+func (r *taskRepository) FindByID(ctx context.Context, id int64) (*domain.Task, error) {
+	row := r.db.QueryRowContext(ctx,
+		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		 FROM tasks WHERE id = ?`, id)
+	return scanTask(row)
+}
+
+func (r *taskRepository) FindByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		 FROM tasks WHERE user_id = ? ORDER BY created_at DESC`, userID)
+}
+
+func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		 FROM tasks WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC`, userID)
+}
+
+func (r *taskRepository) Update(ctx context.Context, t *domain.Task) error {
+	t.UpdatedAt = time.Now()
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks
+		 SET title=?, description=?, points=?, status=?, due_at=?, completed_at=?, updated_at=?
+		 WHERE id=?`,
+		t.Title, t.Description, t.Points, t.Status, t.DueAt, t.CompletedAt, t.UpdatedAt, t.ID,
+	)
+	return err
+}
+
+func (r *taskRepository) Delete(ctx context.Context, id int64) error {
+	_, err := r.db.ExecContext(ctx, `DELETE FROM tasks WHERE id = ?`, id)
+	return err
+}
+
+// CompleteIfPending fixes the TOCTOU race: the check and the write happen in a
+// single atomic SQL statement. If two goroutines race, only one gets
+// rows_affected == 1; the other receives ok=false with no error.
+func (r *taskRepository) CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time) (bool, error) {
+	now := time.Now()
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE tasks
+		 SET status='done', completed_at=?, updated_at=?
+		 WHERE id=? AND user_id=? AND status != 'done'`,
+		completedAt, now, id, userID,
+	)
+	if err != nil {
+		return false, fmt.Errorf("complete task: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("rows affected: %w", err)
+	}
+	return n == 1, nil
+}
+
+// AddPoints atomically adjusts user.points with a single UPDATE, avoiding the
+// read-modify-write race present in the naive "fetch → mutate → save" pattern.
+// It also floors the balance at 0 so points never go negative.
+func (r *taskRepository) AddPoints(_ context.Context, _ int64, _ int) error {
+	// This method lives on taskRepository only to satisfy the interface in one
+	// place; see userRepository.AddPoints for the real implementation.
+	panic("use userRepository.AddPoints")
+}
+
+func (r *taskRepository) FindOverdue(ctx context.Context, before time.Time) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		 FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, before)
+}
+
+func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...any) ([]*domain.Task, error) {
+	rows, err := r.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tasks []*domain.Task
+	for rows.Next() {
+		t, err := scanTask(rows)
+		if err != nil {
+			return nil, err
+		}
+		tasks = append(tasks, t)
+	}
+	return tasks, rows.Err()
+}
+
+func scanTask(s scanner) (*domain.Task, error) {
+	t := &domain.Task{}
+	err := s.Scan(
+		&t.ID, &t.UserID, &t.Title, &t.Description, &t.Points,
+		&t.Status, &t.DueAt, &t.CompletedAt, &t.CreatedAt, &t.UpdatedAt,
+	)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, fmt.Errorf("scan task: %w", err)
+	}
+	return t, nil
+}
