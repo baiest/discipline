@@ -1,0 +1,15 @@
+# Environment — contains secrets, never commit
+.env
+
+# Compiled binary
+bin/
+
+# SQLite database files
+*.db
+*.db-shm
+*.db-wal
+
+# Go test cache and coverage output
+*.test
+*.out
+coverage.html
