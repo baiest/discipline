@@ -7,7 +7,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/domain"
 )
 
 type userRepository struct{ db *sql.DB }

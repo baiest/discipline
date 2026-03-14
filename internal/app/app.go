@@ -8,13 +8,13 @@ import (
 
 	"github.com/robfig/cron/v3"
 
-	"github.com/discipline/internal/commands"
-	"github.com/discipline/internal/config"
-	sqliterepo "github.com/discipline/internal/repository/sqlite"
-	"github.com/discipline/internal/scheduler"
-	"github.com/discipline/internal/scheduler/jobs"
-	"github.com/discipline/internal/services"
-	"github.com/discipline/internal/telegram"
+	"github.com/baiest/discipline/internal/commands"
+	"github.com/baiest/discipline/internal/config"
+	sqliterepo "github.com/baiest/discipline/internal/repository/sqlite"
+	"github.com/baiest/discipline/internal/scheduler"
+	"github.com/baiest/discipline/internal/scheduler/jobs"
+	"github.com/baiest/discipline/internal/services"
+	"github.com/baiest/discipline/internal/telegram"
 )
 
 // App holds the fully-wired application graph.

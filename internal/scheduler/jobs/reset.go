@@ -5,9 +5,9 @@ import (
 	"log"
 	"time"
 
-	"github.com/discipline/internal/domain"
-	"github.com/discipline/internal/repository"
-	"github.com/discipline/internal/services"
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/repository"
+	"github.com/baiest/discipline/internal/services"
 )
 
 // DailyResetJob returns a job that marks overdue tasks and applies point

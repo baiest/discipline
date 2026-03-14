@@ -6,8 +6,8 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
-	"github.com/discipline/internal/services"
-	"github.com/discipline/internal/telegram"
+	"github.com/baiest/discipline/internal/services"
+	"github.com/baiest/discipline/internal/telegram"
 )
 
 type startCommand struct {

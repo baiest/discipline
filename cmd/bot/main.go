@@ -7,8 +7,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/discipline/internal/app"
-	"github.com/discipline/internal/config"
+	"github.com/baiest/discipline/internal/app"
+	"github.com/baiest/discipline/internal/config"
 )
 
 func main() {

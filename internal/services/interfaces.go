@@ -3,7 +3,7 @@ package services
 import (
 	"context"
 
-	"github.com/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/domain"
 )
 
 // UserService manages user lifecycle and profile sync.

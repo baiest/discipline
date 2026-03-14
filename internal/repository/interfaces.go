@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/domain"
 )
 
 // UserRepository defines persistence operations for users.

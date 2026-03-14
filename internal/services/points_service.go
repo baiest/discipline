@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/discipline/internal/domain"
-	"github.com/discipline/internal/repository"
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/repository"
 )
 
 type pointsService struct {
