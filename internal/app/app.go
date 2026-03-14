@@ -117,6 +117,11 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 
+	log.Printf("app: %d scheduler job(s) registered:", sched.Len())
+	for _, j := range sched.Jobs() {
+		log.Printf("  %-25s  %s", j.Name, j.Expr)
+	}
+
 	return &App{bot: bot, sched: sched}, nil
 }
 

@@ -11,10 +11,17 @@ import (
 // Job is a function that runs on a cron schedule.
 type Job func(ctx context.Context)
 
+// JobInfo holds the metadata stored for each registered job.
+type JobInfo struct {
+	Name string
+	Expr string
+}
+
 // Scheduler wraps robfig/cron and provides a named-job registration API.
 type Scheduler struct {
 	cron *cron.Cron
 	ctx  context.Context // set at Start time; nil until then
+	jobs []JobInfo
 }
 
 // New creates a Scheduler. Pass cron.WithLocation to set a non-UTC timezone.
@@ -36,9 +43,20 @@ func (s *Scheduler) Register(name, expr string, job Job) error {
 	if err != nil {
 		return fmt.Errorf("register job %q (%s): %w", name, expr, err)
 	}
+	s.jobs = append(s.jobs, JobInfo{Name: name, Expr: expr})
 	log.Printf("scheduler: registered %q with expression %q", name, expr)
 	return nil
 }
+
+// Jobs returns a snapshot of all registered jobs and their cron expressions.
+func (s *Scheduler) Jobs() []JobInfo {
+	out := make([]JobInfo, len(s.jobs))
+	copy(out, s.jobs)
+	return out
+}
+
+// Len returns the number of registered jobs.
+func (s *Scheduler) Len() int { return len(s.jobs) }
 
 // Start begins the scheduler using ctx for all job executions. Non-blocking.
 // M3 fix: jobs now receive the app's cancellable context, so they respect
