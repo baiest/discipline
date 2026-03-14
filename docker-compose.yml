@@ -1,0 +1,11 @@
+services:
+  bot:
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env          # copy .env.example → .env and fill in your values
+    volumes:
+      - discipline-data:/app/data
+
+volumes:
+  discipline-data:
