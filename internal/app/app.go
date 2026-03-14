@@ -1,0 +1,115 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"log"
+	"time"
+
+	"github.com/robfig/cron/v3"
+
+	"github.com/discipline/internal/commands"
+	"github.com/discipline/internal/config"
+	sqliterepo "github.com/discipline/internal/repository/sqlite"
+	"github.com/discipline/internal/scheduler"
+	"github.com/discipline/internal/scheduler/jobs"
+	"github.com/discipline/internal/services"
+	"github.com/discipline/internal/telegram"
+)
+
+// App holds the fully-wired application graph.
+type App struct {
+	bot   *telegram.Bot
+	sched *scheduler.Scheduler
+}
+
+// New assembles all dependencies via constructor injection and returns a
+// ready-to-run App. No global state is used.
+func New(cfg *config.Config) (*App, error) {
+	// ── Database ──────────────────────────────────────────────────────────────
+	db, err := sqliterepo.Open(cfg.DatabaseURL)
+	if err != nil {
+		return nil, fmt.Errorf("open database: %w", err)
+	}
+	log.Println("app: database connected")
+
+	// ── Repositories ──────────────────────────────────────────────────────────
+	userRepo := sqliterepo.NewUserRepository(db)
+	taskRepo := sqliterepo.NewTaskRepository(db)
+	progRepo := sqliterepo.NewProgressRepository(db)
+
+	// ── Services ──────────────────────────────────────────────────────────────
+	userSvc := services.NewUserService(userRepo)
+	taskSvc := services.NewTaskService(taskRepo, progRepo, userRepo)
+	pointsSvc := services.NewPointsService(userRepo, progRepo)
+	reportSvc := services.NewReportService(userRepo, taskRepo, progRepo)
+
+	// ── Telegram bot ──────────────────────────────────────────────────────────
+	bot, err := telegram.New(cfg.TelegramToken, cfg.Debug)
+	if err != nil {
+		return nil, fmt.Errorf("init telegram: %w", err)
+	}
+	// H1 fix: reject updates from users not in the allowlist.
+	if len(cfg.AllowedUserIDs) == 0 {
+		log.Println("WARNING: ALLOWED_USER_IDS is not set — bot is open to all Telegram users")
+	}
+	bot.Use(
+		telegram.RecoveryMiddleware(),
+		telegram.AuthMiddleware(cfg.AllowedUserIDs),
+		telegram.LoggingMiddleware(),
+	)
+
+	// ── Command registry ──────────────────────────────────────────────────────
+	registry := commands.NewRegistry()
+	registry.Register(commands.NewStartCommand(bot, userSvc))
+	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc))
+	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc))
+	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
+
+	// /done handles both text commands and inline-button callbacks; create once.
+	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
+	registry.Register(doneCmd)
+
+	// ── Router ────────────────────────────────────────────────────────────────
+	router := telegram.NewRouter(registry)
+	router.RegisterCallback("done:", doneCmd.Execute)
+	bot.SetHandler(router.Handle)
+
+	// ── Scheduler ─────────────────────────────────────────────────────────────
+	loc, err := time.LoadLocation(cfg.Timezone)
+	if err != nil {
+		return nil, fmt.Errorf("load timezone %q: %w", cfg.Timezone, err)
+	}
+
+	// M3 fix: scheduler.New no longer takes a context — the cancellable context
+	// is injected at Start time (inside Run) so jobs respect graceful shutdown.
+	sched := scheduler.New(
+		cron.WithLocation(loc),
+		cron.WithLogger(cron.DefaultLogger),
+	)
+
+	if err := sched.Register("daily_reminder", "0 8 * * *",
+		jobs.DailyReminderJob(bot, userSvc, taskSvc)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("daily_reset", "0 0 * * *",
+		jobs.DailyResetJob(taskRepo, userRepo, pointsSvc)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("weekly_report", "0 9 * * 0",
+		jobs.WeeklyReportJob(bot, userSvc, reportSvc)); err != nil {
+		return nil, err
+	}
+
+	return &App{bot: bot, sched: sched}, nil
+}
+
+// Run starts the scheduler and long-polls Telegram until ctx is cancelled.
+func (a *App) Run(ctx context.Context) error {
+	// M3 fix: pass the cancellable context so scheduler jobs are cancelled on shutdown.
+	a.sched.Start(ctx)
+	defer a.sched.Stop()
+
+	log.Println("app: bot running")
+	return a.bot.Run(ctx)
+}
