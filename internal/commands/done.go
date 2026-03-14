@@ -55,7 +55,7 @@ func (c *doneCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 		firstName = msg.From.FirstName
 		parts := strings.Fields(msg.CommandArguments())
 		if len(parts) == 0 {
-			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Usage: /done <task_id>"))
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Usage: /done <position> — use the number from /tasks"))
 		}
 		rawID = parts[0]
 
@@ -63,14 +63,24 @@ func (c *doneCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 		return nil
 	}
 
-	taskID, err := strconv.ParseInt(rawID, 10, 64)
-	if err != nil {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ Invalid task ID."))
-	}
-
 	user, err := c.users.GetOrCreate(ctx, userTelegramID, username, firstName)
 	if err != nil {
 		return err
+	}
+
+	var taskID int64
+	if update.CallbackQuery != nil {
+		// Callback buttons embed the real task ID directly.
+		taskID, err = strconv.ParseInt(rawID, 10, 64)
+		if err != nil {
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ Invalid task ID."))
+		}
+	} else {
+		// Text command: resolve 1-based positional index from the pending list.
+		taskID, err = resolveTaskID(ctx, c.tasks, user.ID, rawID)
+		if err != nil {
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
+		}
 	}
 
 	task, err := c.tasks.CompleteTask(ctx, taskID, user.ID)

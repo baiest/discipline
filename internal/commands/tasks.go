@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"strings"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
@@ -44,15 +45,15 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 
 	var sb strings.Builder
 	sb.WriteString("📋 *Pending Tasks:*\n\n")
-	for _, t := range tasks {
-		sb.WriteString(taskLine(t))
+	for i, t := range tasks {
+		sb.WriteString(taskLine(i+1, t))
 	}
 
 	// Build one inline "Done" button per task so users can complete without typing.
 	rows := make([][]tgbotapi.InlineKeyboardButton, 0, len(tasks))
-	for _, t := range tasks {
+	for i, t := range tasks {
 		btn := tgbotapi.NewInlineKeyboardButtonData(
-			fmt.Sprintf("✓ %s (%d pts)", truncate(t.Title, 28), t.Points),
+			fmt.Sprintf("✓ %d. %s (%d pts)", i+1, truncate(t.Title, 22), t.Points),
 			fmt.Sprintf("done:%d", t.ID),
 		)
 		rows = append(rows, tgbotapi.NewInlineKeyboardRow(btn))
@@ -64,14 +65,27 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	return c.sender.Send(ctx, reply)
 }
 
-func taskLine(t *domain.Task) string {
-	icon := "⏳"
-	if t.Status == domain.TaskStatusOverdue {
-		icon = "❗"
-	}
+func taskLine(i int, t *domain.Task) string {
 	// M1 fix: escape Markdown special chars in the user-supplied title so it
 	// cannot inject bold, links, or other formatting into the message.
-	return fmt.Sprintf("%s *[%d]* %s — %d pts\n", icon, t.ID, escapeMD(t.Title), t.Points)
+	return fmt.Sprintf("⏳ *%d.* %s — %d pts\n", i, escapeMD(t.Title), t.Points)
+}
+
+// resolveTaskID converts a 1-based positional index (from the /tasks listing)
+// into the actual task ID by re-fetching the current sorted pending list.
+func resolveTaskID(ctx context.Context, taskSvc services.TaskService, userID int64, rawArg string) (int64, error) {
+	pos, err := strconv.Atoi(rawArg)
+	if err != nil || pos < 1 {
+		return 0, fmt.Errorf("invalid position %q — use the number shown in /tasks", rawArg)
+	}
+	list, err := taskSvc.ListPendingTasks(ctx, userID)
+	if err != nil {
+		return 0, err
+	}
+	if pos > len(list) {
+		return 0, fmt.Errorf("no task at position %d (you have %d pending task(s))", pos, len(list))
+	}
+	return list[pos-1].ID, nil
 }
 
 // escapeMD escapes Telegram Markdown v1 special characters in user-supplied strings.

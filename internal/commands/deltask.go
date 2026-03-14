@@ -2,7 +2,6 @@ package commands
 
 import (
 	"context"
-	"strconv"
 	"strings"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
@@ -33,17 +32,17 @@ func (c *delTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 
 	parts := strings.Fields(msg.CommandArguments())
 	if len(parts) == 0 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Usage: /deltask <task_id>"))
-	}
-
-	taskID, err := strconv.ParseInt(parts[0], 10, 64)
-	if err != nil {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ Invalid task ID."))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Usage: /deltask <position> — use the number from /tasks"))
 	}
 
 	user, err := c.users.GetOrCreate(ctx, msg.From.ID, msg.From.UserName, msg.From.FirstName)
 	if err != nil {
 		return err
+	}
+
+	taskID, err := resolveTaskID(ctx, c.tasks, user.ID, parts[0])
+	if err != nil {
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 	}
 
 	if err := c.tasks.DeleteTask(ctx, taskID, user.ID); err != nil {
