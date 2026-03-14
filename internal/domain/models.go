@@ -21,6 +21,9 @@ const (
 	TaskStatusPending TaskStatus = "pending"
 	TaskStatusDone    TaskStatus = "done"
 	TaskStatusOverdue TaskStatus = "overdue"
+	// TaskStatusFailed is set when the user explicitly marks a task as
+	// "can't do it now". The task is hidden from lists and never nagged again.
+	TaskStatusFailed TaskStatus = "failed"
 )
 
 // Recurrence defines how often a task repeats after completion.

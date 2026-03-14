@@ -11,26 +11,27 @@ import (
 	"github.com/baiest/discipline/internal/telegram"
 )
 
-type snoozeHandler struct {
+type failHandler struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
 }
 
-// NewSnoozeHandler returns a Handler for the "snooze:<taskID>" inline callback.
-func NewSnoozeHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService) telegram.Handler {
-	h := &snoozeHandler{sender: sender, users: users, tasks: tasks}
+// NewFailHandler returns a Handler for the "fail:<taskID>" inline callback.
+// It marks the task as failed so it no longer appears in lists or gets nagged.
+func NewFailHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService) telegram.Handler {
+	h := &failHandler{sender: sender, users: users, tasks: tasks}
 	return h.Execute
 }
 
-func (h *snoozeHandler) Execute(ctx context.Context, update tgbotapi.Update) error {
+func (h *failHandler) Execute(ctx context.Context, update tgbotapi.Update) error {
 	cb := update.CallbackQuery
 	if cb == nil {
 		return nil
 	}
 
 	chatID := cb.Message.Chat.ID
-	rawID := strings.TrimPrefix(cb.Data, "snooze:")
+	rawID := strings.TrimPrefix(cb.Data, "fail:")
 	taskID, err := strconv.ParseInt(rawID, 10, 64)
 	if err != nil {
 		_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Invalid task ID.")
@@ -42,15 +43,15 @@ func (h *snoozeHandler) Execute(ctx context.Context, update tgbotapi.Update) err
 		return err
 	}
 
-	if err := h.tasks.SnoozeTask(ctx, taskID, user.ID); err != nil {
-		_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Could not snooze task.")
+	if err := h.tasks.FailTask(ctx, taskID, user.ID); err != nil {
+		_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Could not mark task as failed.")
 		return err
 	}
 
-	_ = h.sender.AnswerCallback(ctx, cb.ID, "⏰ Snoozed for 5 minutes.")
+	_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Task marked as failed.")
 	edit := tgbotapi.NewEditMessageReplyMarkup(chatID, cb.Message.MessageID,
 		tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
 	_ = h.sender.Send(ctx, edit)
-	_ = h.sender.Send(ctx, tgbotapi.NewMessage(chatID, "⏰ Got it! I'll remind you again in 5 minutes."))
+	_ = h.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Noted. This task has been marked as failed and won't bother you again."))
 	return nil
 }

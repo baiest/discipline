@@ -169,6 +169,20 @@ func (s *taskService) MarkOverdue(ctx context.Context, taskID int64) error {
 	return s.tasks.MarkOverdue(ctx, taskID)
 }
 
+func (s *taskService) FailTask(ctx context.Context, taskID, userID int64) error {
+	task, err := s.tasks.FindByID(ctx, taskID)
+	if err != nil {
+		return fmt.Errorf("find task: %w", err)
+	}
+	if task == nil {
+		return fmt.Errorf("task %d not found", taskID)
+	}
+	if task.UserID != userID {
+		return fmt.Errorf("task does not belong to this user")
+	}
+	return s.tasks.MarkFailed(ctx, taskID, userID)
+}
+
 func (s *taskService) SnoozeTask(ctx context.Context, taskID, userID int64) error {
 	task, err := s.tasks.FindByID(ctx, taskID)
 	if err != nil {

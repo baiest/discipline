@@ -78,10 +78,10 @@ func New(cfg *config.Config) (*App, error) {
 		{Command: "start", Description: "Register and see the welcome message"},
 		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [HH:MM] <title>"},
 		{Command: "tasks", Description: "List pending tasks"},
-		{Command: "done", Description: "Mark a task complete — /done <id>"},
+		{Command: "done", Description: "Mark a task complete — /done <position>"},
 		{Command: "status", Description: "Show your points and streak"},
 		{Command: "report", Description: "Weekly summary"},
-		{Command: "deltask", Description: "Delete a task — /deltask <id>"},
+		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
 	}); err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Router ────────────────────────────────────────────────────────────────
 	router := telegram.NewRouter(registry)
 	router.RegisterCallback("done:", doneCmd.Execute)
-	router.RegisterCallback("snooze:", commands.NewSnoozeHandler(bot, userSvc, taskSvc))
+	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
 	bot.SetHandler(router.Handle)
 
 	// ── Scheduler ─────────────────────────────────────────────────────────────

@@ -72,7 +72,7 @@ func NagJob(
 				msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 					tgbotapi.NewInlineKeyboardRow(
 						tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("done:%d", task.ID)),
-						tgbotapi.NewInlineKeyboardButtonData("⏰ 5 more minutes", fmt.Sprintf("snooze:%d", task.ID)),
+						tgbotapi.NewInlineKeyboardButtonData("❌ Now I can't do the task", fmt.Sprintf("fail:%d", task.ID)),
 					),
 				)
 			}

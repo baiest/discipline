@@ -44,6 +44,9 @@ type TaskRepository interface {
 	MarkNagged(ctx context.Context, taskID int64, at time.Time) error
 	// MarkOverdue marks a task as overdue once it has reached its MaxNags.
 	MarkOverdue(ctx context.Context, taskID int64) error
+	// MarkFailed sets the task status to "failed" (ownership-checked).
+	// Only pending tasks are affected; already-done tasks are left untouched.
+	MarkFailed(ctx context.Context, taskID, userID int64) error
 }
 
 // UserRepository defines persistence operations for users.

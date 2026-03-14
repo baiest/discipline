@@ -49,6 +49,9 @@ type TaskService interface {
 	// FindNaggable returns pending tasks that have been reminded but not completed
 	// for longer than the given duration — i.e., tasks the user is ignoring.
 	FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int) ([]*domain.Task, error)
+	// FailTask marks a task as failed (user explicitly said they can't do it).
+	// The task is hidden from the list and never nagged again. No points awarded.
+	FailTask(ctx context.Context, taskID, userID int64) error
 	ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 	ListAllTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 }
