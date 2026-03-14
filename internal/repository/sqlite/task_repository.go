@@ -17,9 +17,9 @@ func NewTaskRepository(db *sql.DB) *taskRepository { return &taskRepository{db: 
 
 func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO tasks (user_id, title, description, points, status, due_at, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.UserID, t.Title, t.Description, t.Points, t.Status, t.DueAt, t.CreatedAt, t.UpdatedAt,
+		`INSERT INTO tasks (user_id, title, description, points, status, recurrence, due_at, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		t.UserID, t.Title, t.Description, t.Points, t.Status, t.Recurrence, t.DueAt, t.CreatedAt, t.UpdatedAt,
 	)
 	if err != nil {
 		return fmt.Errorf("create task: %w", err)
@@ -30,20 +30,20 @@ func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
 
 func (r *taskRepository) FindByID(ctx context.Context, id int64) (*domain.Task, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
 		 FROM tasks WHERE id = ?`, id)
 	return scanTask(row)
 }
 
 func (r *taskRepository) FindByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
 		 FROM tasks WHERE user_id = ? ORDER BY created_at DESC`, userID)
 }
 
 func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
 		 FROM tasks WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC`, userID)
 }
 
@@ -51,9 +51,9 @@ func (r *taskRepository) Update(ctx context.Context, t *domain.Task) error {
 	t.UpdatedAt = time.Now()
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks
-		 SET title=?, description=?, points=?, status=?, due_at=?, completed_at=?, updated_at=?
+		 SET title=?, description=?, points=?, status=?, recurrence=?, due_at=?, completed_at=?, updated_at=?
 		 WHERE id=?`,
-		t.Title, t.Description, t.Points, t.Status, t.DueAt, t.CompletedAt, t.UpdatedAt, t.ID,
+		t.Title, t.Description, t.Points, t.Status, t.Recurrence, t.DueAt, t.CompletedAt, t.UpdatedAt, t.ID,
 	)
 	return err
 }
@@ -95,7 +95,7 @@ func (r *taskRepository) AddPoints(_ context.Context, _ int64, _ int) error {
 
 func (r *taskRepository) FindOverdue(ctx context.Context, before time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
 		 FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, before)
 }
 
@@ -121,7 +121,7 @@ func scanTask(s scanner) (*domain.Task, error) {
 	t := &domain.Task{}
 	err := s.Scan(
 		&t.ID, &t.UserID, &t.Title, &t.Description, &t.Points,
-		&t.Status, &t.DueAt, &t.CompletedAt, &t.CreatedAt, &t.UpdatedAt,
+		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.CreatedAt, &t.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

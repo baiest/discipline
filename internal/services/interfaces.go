@@ -2,6 +2,7 @@ package services
 
 import (
 	"context"
+	"time"
 
 	"github.com/baiest/discipline/internal/domain"
 )
@@ -14,10 +15,21 @@ type UserService interface {
 	AllUsers(ctx context.Context) ([]*domain.User, error)
 }
 
+// CreateTaskInput carries all parameters for task creation.
+type CreateTaskInput struct {
+	UserID      int64
+	Title       string
+	Description string
+	Points      int
+	Recurrence  domain.Recurrence
+	DueAt       *time.Time
+}
+
 // TaskService manages task lifecycle.
 type TaskService interface {
-	CreateTask(ctx context.Context, userID int64, title, description string, points int) (*domain.Task, error)
-	// CompleteTask marks the task done, logs a progress entry, and awards points.
+	CreateTask(ctx context.Context, input CreateTaskInput) (*domain.Task, error)
+	// CompleteTask marks the task done, logs a progress entry, awards points,
+	// and schedules the next occurrence for recurring tasks.
 	CompleteTask(ctx context.Context, taskID, userID int64) (*domain.Task, error)
 	ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 	ListAllTasks(ctx context.Context, userID int64) ([]*domain.Task, error)

@@ -88,6 +88,14 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	CREATE INDEX IF NOT EXISTS idx_progress_user ON progress(user_id);
 	`
 
-	_, err := db.ExecContext(ctx, schema)
-	return err
+	if _, err := db.ExecContext(ctx, schema); err != nil {
+		return err
+	}
+
+	// Additive migrations — safe to run on existing databases.
+	// SQLite has no ADD COLUMN IF NOT EXISTS before 3.37, so we ignore the
+	// "duplicate column" error — it simply means the column already exists.
+	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN recurrence TEXT NOT NULL DEFAULT ''`)
+
+	return nil
 }

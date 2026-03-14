@@ -62,6 +62,7 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Command registry ──────────────────────────────────────────────────────
 	registry := commands.NewRegistry()
 	registry.Register(commands.NewStartCommand(bot, userSvc))
+	registry.Register(commands.NewAddTaskCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))

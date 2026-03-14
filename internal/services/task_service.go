@@ -26,18 +26,19 @@ func NewTaskService(
 
 const maxTaskPoints = 10_000
 
-func (s *taskService) CreateTask(ctx context.Context, userID int64, title, description string, points int) (*domain.Task, error) {
-	// L2 fix: validate points are in a sensible range.
-	if points < 1 || points > maxTaskPoints {
+func (s *taskService) CreateTask(ctx context.Context, input CreateTaskInput) (*domain.Task, error) {
+	if input.Points < 1 || input.Points > maxTaskPoints {
 		return nil, fmt.Errorf("points must be between 1 and %d", maxTaskPoints)
 	}
 	now := time.Now()
 	task := &domain.Task{
-		UserID:      userID,
-		Title:       title,
-		Description: description,
-		Points:      points,
+		UserID:      input.UserID,
+		Title:       input.Title,
+		Description: input.Description,
+		Points:      input.Points,
+		Recurrence:  input.Recurrence,
 		Status:      domain.TaskStatusPending,
+		DueAt:       input.DueAt,
 		CreatedAt:   now,
 		UpdatedAt:   now,
 	}
@@ -94,7 +95,44 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 		_ = atomicRepo.AddPoints(ctx, userID, task.Points)
 	}
 
+	// Schedule the next occurrence for recurring tasks.
+	if task.Recurrence != domain.RecurrenceNone {
+		next := nextDueAt(task.DueAt, task.Recurrence)
+		_, _ = s.CreateTask(ctx, CreateTaskInput{
+			UserID:      userID,
+			Title:       task.Title,
+			Description: task.Description,
+			Points:      task.Points,
+			Recurrence:  task.Recurrence,
+			DueAt:       next,
+		})
+	}
+
 	return task, nil
+}
+
+// nextDueAt calculates the next due date for a recurring task.
+// If the current due date is in the past (or nil), it advances from now.
+func nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
+	base := time.Now()
+	if current != nil && current.After(base) {
+		base = *current
+	}
+
+	var next time.Time
+	switch r {
+	case domain.RecurrenceDaily:
+		next = base.AddDate(0, 0, 1)
+	case domain.RecurrenceWeekly:
+		next = base.AddDate(0, 0, 7)
+	case domain.RecurrenceBiweekly:
+		next = base.AddDate(0, 0, 14)
+	case domain.RecurrenceMonthly:
+		next = base.AddDate(0, 1, 0)
+	default:
+		return nil
+	}
+	return &next
 }
 
 func (s *taskService) ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error) {

@@ -23,6 +23,17 @@ const (
 	TaskStatusOverdue TaskStatus = "overdue"
 )
 
+// Recurrence defines how often a task repeats after completion.
+type Recurrence string
+
+const (
+	RecurrenceNone      Recurrence = ""
+	RecurrenceDaily     Recurrence = "daily"
+	RecurrenceWeekly    Recurrence = "weekly"
+	RecurrenceBiweekly  Recurrence = "biweekly"
+	RecurrenceMonthly   Recurrence = "monthly"
+)
+
 // Task represents a trackable habit or to-do assigned to a user.
 type Task struct {
 	ID          int64
@@ -31,6 +42,7 @@ type Task struct {
 	Description string
 	Points      int
 	Status      TaskStatus
+	Recurrence  Recurrence
 	DueAt       *time.Time
 	CompletedAt *time.Time
 	CreatedAt   time.Time
