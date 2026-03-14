@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"math/rand"
 	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
@@ -58,10 +59,14 @@ func NagJob(
 				msg = tgbotapi.NewMessage(user.TelegramID, text)
 				msg.ParseMode = tgbotapi.ModeMarkdown
 			} else {
-				text := fmt.Sprintf(
-					"😤 *Hey, %s!* Have you done this yet?\n\n_%s_\n\nStop procrastinating! 💪",
-					user.FirstName, task.Title,
+				level := NagLevel(task.NagCount, maxNags)
+
+				text := RandomScolding(
+					level,
+					user.FirstName,
+					task.Title,
 				)
+
 				msg = tgbotapi.NewMessage(user.TelegramID, text)
 				msg.ParseMode = tgbotapi.ModeMarkdown
 				msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
@@ -76,5 +81,72 @@ func NagJob(
 				log.Printf("nag job: send to user %d: %v", user.ID, err)
 			}
 		}
+	}
+}
+
+var gentle = []string{
+	"Hey %s, remember to do this: *%s* 🙂",
+	"Quick reminder %s: *%s*",
+	"%s, don't forget this task: *%s*",
+}
+
+var pressure = []string{
+	"%s... you said you'd do *%s*. What happened?",
+	"%s, still not done? *%s* is waiting.",
+	"%s, procrastination detected. Task: *%s*",
+}
+
+var aggressive = []string{
+	"%s stop procrastinating and finish *%s* 😤",
+	"%s, you are ignoring *%s* again.",
+	"%s, this task won't disappear: *%s*",
+}
+
+var savage = []string{
+	"%s this is embarrassing. *%s* is still undone.",
+	"%s, your future self is disappointed. Do *%s*.",
+	"%s, you've ignored this task too long: *%s*",
+}
+
+func RandomScolding(level int, name string, task string) string {
+	var pool []string
+
+	switch level {
+
+	case 0:
+		pool = gentle
+
+	case 1:
+		pool = pressure
+
+	case 2:
+		pool = aggressive
+
+	default:
+		pool = savage
+	}
+
+	msg := pool[rand.Intn(len(pool))]
+
+	return fmt.Sprintf(msg, name, task)
+}
+
+func NagLevel(nagCount, maxNagCount int) int {
+
+	if maxNagCount == 0 {
+		return 0
+	}
+
+	ratio := float64(nagCount) / float64(maxNagCount)
+
+	switch {
+	case ratio < 0.25:
+		return 0
+	case ratio < 0.5:
+		return 1
+	case ratio < 0.75:
+		return 2
+	default:
+		return 3
 	}
 }
