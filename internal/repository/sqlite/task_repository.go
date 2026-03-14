@@ -44,7 +44,8 @@ func (r *taskRepository) FindByUserID(ctx context.Context, userID int64) ([]*dom
 func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
 		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC`, userID)
+		 FROM tasks WHERE user_id = ? AND status = 'pending'
+		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID)
 }
 
 func (r *taskRepository) Update(ctx context.Context, t *domain.Task) error {
@@ -150,6 +151,14 @@ func (r *taskRepository) MarkOverdue(ctx context.Context, taskID int64) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET status = 'overdue', updated_at = ? WHERE id = ?`,
 		time.Now(), taskID,
+	)
+	return err
+}
+
+func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks SET status = 'failed', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'`,
+		time.Now(), taskID, userID,
 	)
 	return err
 }
