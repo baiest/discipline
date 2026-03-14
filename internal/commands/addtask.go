@@ -22,12 +22,12 @@ import (
 //
 // Examples:
 //
-//	/addtask 10 Meditación
-//	/addtask 10 daily Meditación
-//	/addtask 10 daily 08:00 Tomar medicación
-//	/addtask 20 weekly 09:00 Revisión semanal
-//	/addtask 5 monthly Pago de servicios
-//	/addtask 15 biweekly 10:00 Reunión quincenal
+//	/addtask 10 Meditation
+//	/addtask 10 daily Meditation
+//	/addtask 10 daily 08:00 Take medication
+//	/addtask 20 weekly 09:00 Weekly review
+//	/addtask 5 monthly Pay bills
+//	/addtask 15 biweekly 10:00 Biweekly meeting
 type addTaskCommand struct {
 	sender telegram.Sender
 	users  services.UserService
@@ -49,12 +49,12 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 	if err != nil {
 		help := "Usage: /addtask <points> [recurrence] [HH:MM] <title>\n\n" +
 			"Examples:\n" +
-			"  /addtask 10 Meditación\n" +
-			"  /addtask 10 daily Meditación\n" +
-			"  /addtask 10 daily 08:00 Tomar medicación\n" +
-			"  /addtask 20 weekly 09:00 Revisión semanal\n" +
-			"  /addtask 5 monthly Pago de servicios\n" +
-			"  /addtask 15 biweekly 10:00 Reunión quincenal\n\n" +
+			"  /addtask 10 Meditation\n" +
+			"  /addtask 10 daily Meditation\n" +
+			"  /addtask 10 daily 08:00 Take medication\n" +
+			"  /addtask 20 weekly 09:00 Weekly review\n" +
+			"  /addtask 5 monthly Pay bills\n" +
+			"  /addtask 15 biweekly 10:00 Biweekly meeting\n\n" +
 			"Recurrences: daily · weekly · biweekly · monthly"
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()+"\n\n"+help))
 	}
@@ -124,15 +124,10 @@ func parseAddTask(args string) (*services.CreateTaskInput, error) {
 }
 
 var recurrenceMap = map[string]domain.Recurrence{
-	"daily":     domain.RecurrenceDaily,
-	"weekly":    domain.RecurrenceWeekly,
-	"biweekly":  domain.RecurrenceBiweekly,
-	"monthly":   domain.RecurrenceMonthly,
-	// Spanish aliases.
-	"diario":    domain.RecurrenceDaily,
-	"semanal":   domain.RecurrenceWeekly,
-	"quincenal": domain.RecurrenceBiweekly,
-	"mensual":   domain.RecurrenceMonthly,
+	"daily":    domain.RecurrenceDaily,
+	"weekly":   domain.RecurrenceWeekly,
+	"biweekly": domain.RecurrenceBiweekly,
+	"monthly":  domain.RecurrenceMonthly,
 }
 
 func parseRecurrence(s string) (domain.Recurrence, bool) {

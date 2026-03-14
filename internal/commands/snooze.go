@@ -47,7 +47,10 @@ func (h *snoozeHandler) Execute(ctx context.Context, update tgbotapi.Update) err
 		return err
 	}
 
-	_ = h.sender.AnswerCallback(ctx, cb.ID, "⏰ Te recuerdo en 5 minutos.")
-	_ = h.sender.Send(ctx, tgbotapi.NewMessage(chatID, "⏰ Te recuerdo en 5 minutos."))
+	_ = h.sender.AnswerCallback(ctx, cb.ID, "⏰ Snoozed for 5 minutes.")
+	edit := tgbotapi.NewEditMessageReplyMarkup(chatID, cb.Message.MessageID,
+		tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
+	_ = h.sender.Send(ctx, edit)
+	_ = h.sender.Send(ctx, tgbotapi.NewMessage(chatID, "⏰ Got it! I'll remind you again in 5 minutes."))
 	return nil
 }

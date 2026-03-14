@@ -81,9 +81,12 @@ func (c *doneCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 	}
 
 	// L3 fix: don't expose internal error details; already logged by middleware.
-	// Acknowledge the inline button press (must happen within 10 s).
+	// Acknowledge the inline button press and remove the keyboard (must happen within 10 s).
 	if callbackID != "" {
 		_ = c.sender.AnswerCallback(ctx, callbackID, "✅ Task done!")
+		edit := tgbotapi.NewEditMessageReplyMarkup(chatID, update.CallbackQuery.Message.MessageID,
+			tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
+		_ = c.sender.Send(ctx, edit)
 	}
 
 	// M1 fix: task.Title is user-supplied — use plain text to prevent Markdown injection.

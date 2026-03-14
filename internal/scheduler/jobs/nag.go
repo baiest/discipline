@@ -41,15 +41,15 @@ func NagJob(
 			}
 
 			text := fmt.Sprintf(
-				"😤 *Oye, %s!* ¿Ya hiciste esto?\n\n_%s_\n\n¡No lo dejes para después! 💪",
+				"😤 *Hey, %s!* Have you done this yet?\n\n_%s_\n\nStop procrastinating! 💪",
 				user.FirstName, task.Title,
 			)
 			msg := tgbotapi.NewMessage(user.TelegramID, text)
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData("✅ Ya lo hice", fmt.Sprintf("done:%d", task.ID)),
-					tgbotapi.NewInlineKeyboardButtonData("⏰ En 5 minutos", fmt.Sprintf("snooze:%d", task.ID)),
+					tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("done:%d", task.ID)),
+					tgbotapi.NewInlineKeyboardButtonData("⏰ 5 more minutes", fmt.Sprintf("snooze:%d", task.ID)),
 				),
 			)
 
