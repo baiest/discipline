@@ -50,7 +50,7 @@ type Progress struct {
 // Report is a read-only summary generated on demand for a user.
 type Report struct {
 	UserID       int64
-	Username     string
+	FirstName    string
 	TotalPoints  int
 	Streak       int
 	TasksDone    int

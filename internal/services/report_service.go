@@ -45,7 +45,7 @@ func (s *reportService) GenerateReport(ctx context.Context, userID int64) (*doma
 
 	report := &domain.Report{
 		UserID:       userID,
-		Username:     user.Username,
+		FirstName:    user.FirstName,
 		TotalPoints:  user.Points,
 		Streak:       user.Streak,
 		WeeklyPoints: weeklyPoints,

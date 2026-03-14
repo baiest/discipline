@@ -38,7 +38,7 @@ func WeeklyReportJob(
 					"📅 Points this week: *%d*\n"+
 					"🔥 Streak: *%d days*\n\n"+
 					"✅ Done: %d | ⏳ Pending: %d | ❗ Overdue: %d",
-				report.Username,
+				report.FirstName,
 				report.TotalPoints,
 				report.WeeklyPoints,
 				report.Streak,

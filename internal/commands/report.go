@@ -44,7 +44,7 @@ func (c *reportCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 			"  ✅ Done: *%d*\n"+
 			"  ⏳ Pending: *%d*\n"+
 			"  ❗ Overdue: *%d*",
-		r.Username,
+		r.FirstName,
 		r.TotalPoints,
 		r.Streak,
 		r.WeeklyPoints,
