@@ -98,6 +98,7 @@ func New(cfg *config.Config) (*App, error) {
 	// M3 fix: scheduler.New no longer takes a context — the cancellable context
 	// is injected at Start time (inside Run) so jobs respect graceful shutdown.
 	sched := scheduler.New(
+		cfg.MaxSchedulerJobs,
 		cron.WithLocation(loc),
 		cron.WithLogger(cron.DefaultLogger),
 	)

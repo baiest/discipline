@@ -22,6 +22,10 @@ type Config struct {
 	// Parsed from REMINDER_TIME="HH:MM". Default: 08:00.
 	ReminderHour   int
 	ReminderMinute int
+	// MaxSchedulerJobs caps the number of jobs that can be registered.
+	// The app refuses to start if the limit is exceeded. Default: 10.
+	// Set via MAX_SCHEDULER_JOBS=20
+	MaxSchedulerJobs int
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -77,14 +81,24 @@ func Load() (*Config, error) {
 		reminderHour, reminderMinute = h, m
 	}
 
+	maxJobs := 10
+	if raw := os.Getenv("MAX_SCHEDULER_JOBS"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 {
+			return nil, fmt.Errorf("MAX_SCHEDULER_JOBS must be a positive integer, got %q", raw)
+		}
+		maxJobs = v
+	}
+
 	return &Config{
-		TelegramToken:  token,
-		DatabaseURL:    dbURL,
-		DatabaseDriver: driver,
-		Debug:          debug,
-		Timezone:       tz,
-		AllowedUserIDs: allowedIDs,
-		ReminderHour:   reminderHour,
-		ReminderMinute: reminderMinute,
+		TelegramToken:    token,
+		DatabaseURL:      dbURL,
+		DatabaseDriver:   driver,
+		Debug:            debug,
+		Timezone:         tz,
+		AllowedUserIDs:   allowedIDs,
+		ReminderHour:     reminderHour,
+		ReminderMinute:   reminderMinute,
+		MaxSchedulerJobs: maxJobs,
 	}, nil
 }
