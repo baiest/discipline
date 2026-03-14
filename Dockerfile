@@ -1,5 +1,5 @@
 # ── Build stage ───────────────────────────────────────────────────────────────
-FROM golang:1.22-alpine AS builder
+FROM golang:1.24-alpine AS builder
 
 WORKDIR /app
 
@@ -27,14 +27,11 @@ WORKDIR /app
 
 COPY --from=builder /bot /app/bot
 
-# Mount a volume here to persist the SQLite database across container restarts.
-VOLUME ["/app/data"]
+# Entrypoint script que arregla permisos antes de arrancar
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
 
-# Give the non-root user ownership of the working directory.
-RUN chown -R botuser:botgroup /app
-
-ENV DATABASE_URL=/app/data/discipline.db
-
-USER botuser
-
+ENTRYPOINT ["/entrypoint.sh"]
 CMD ["/app/bot"]
+
+RUN apk add --no-cache ca-certificates tzdata su-exec

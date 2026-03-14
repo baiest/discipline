@@ -3,9 +3,9 @@ services:
     build: .
     restart: unless-stopped
     env_file:
-      - .env          # copy .env.example → .env and fill in your values
+      - .env # copy .env.example → .env and fill in your values
     volumes:
-      - discipline-data:/app/data
+      - ./discipline-data:/app/data
 
 volumes:
   discipline-data:
