@@ -18,6 +18,10 @@ type Config struct {
 	// An empty slice means the bot is open to everyone (not recommended in production).
 	// Set via ALLOWED_USER_IDS="123456,789012"
 	AllowedUserIDs []int64
+	// ReminderHour and ReminderMinute define when the daily reminder is sent.
+	// Parsed from REMINDER_TIME="HH:MM". Default: 08:00.
+	ReminderHour   int
+	ReminderMinute int
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -59,6 +63,20 @@ func Load() (*Config, error) {
 		}
 	}
 
+	reminderHour, reminderMinute := 8, 0
+	if raw := os.Getenv("REMINDER_TIME"); raw != "" {
+		parts := strings.SplitN(raw, ":", 2)
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("REMINDER_TIME must be in HH:MM format, got %q", raw)
+		}
+		h, errH := strconv.Atoi(parts[0])
+		m, errM := strconv.Atoi(parts[1])
+		if errH != nil || errM != nil || h < 0 || h > 23 || m < 0 || m > 59 {
+			return nil, fmt.Errorf("REMINDER_TIME %q is not a valid time (00:00–23:59)", raw)
+		}
+		reminderHour, reminderMinute = h, m
+	}
+
 	return &Config{
 		TelegramToken:  token,
 		DatabaseURL:    dbURL,
@@ -66,5 +84,7 @@ func Load() (*Config, error) {
 		Debug:          debug,
 		Timezone:       tz,
 		AllowedUserIDs: allowedIDs,
+		ReminderHour:   reminderHour,
+		ReminderMinute: reminderMinute,
 	}, nil
 }

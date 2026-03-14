@@ -102,10 +102,12 @@ func New(cfg *config.Config) (*App, error) {
 		cron.WithLogger(cron.DefaultLogger),
 	)
 
-	if err := sched.Register("daily_reminder", "0 8 * * *",
+	reminderExpr := fmt.Sprintf("%d %d * * *", cfg.ReminderMinute, cfg.ReminderHour)
+	if err := sched.Register("daily_reminder", reminderExpr,
 		jobs.DailyReminderJob(bot, userSvc, taskSvc)); err != nil {
 		return nil, err
 	}
+	log.Printf("app: daily reminder scheduled at %02d:%02d (%s)", cfg.ReminderHour, cfg.ReminderMinute, cfg.Timezone)
 	if err := sched.Register("daily_reset", "0 0 * * *",
 		jobs.DailyResetJob(taskRepo, userRepo, pointsSvc)); err != nil {
 		return nil, err
