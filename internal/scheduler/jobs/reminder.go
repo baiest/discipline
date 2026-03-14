@@ -24,6 +24,7 @@ func DailyReminderJob(
 			log.Printf("reminder job: list users: %v", err)
 			return
 		}
+		log.Printf("reminder job: found %d user(s)", len(allUsers))
 
 		for _, u := range allUsers {
 			pending, err := tasks.ListPendingTasks(ctx, u.ID)
@@ -31,14 +32,17 @@ func DailyReminderJob(
 				log.Printf("reminder job: user %d pending tasks: %v", u.ID, err)
 				continue
 			}
-			if len(pending) == 0 {
-				continue
-			}
+			log.Printf("reminder job: user %d (%s) has %d pending task(s)", u.ID, u.FirstName, len(pending))
 
-			text := fmt.Sprintf(
-				"⏰ *Good morning, %s!*\n\nYou have *%d* pending task(s). Let's get moving! 💪\n\nUse /tasks to view them.",
-				u.FirstName, len(pending),
-			)
+			var text string
+			if len(pending) == 0 {
+				text = fmt.Sprintf("☀️ *Good morning, %s!*\n\nYou have no pending tasks today. Great job keeping up! 🎉", u.FirstName)
+			} else {
+				text = fmt.Sprintf(
+					"⏰ *Good morning, %s!*\n\nYou have *%d* pending task(s). Let's get moving! 💪\n\nUse /tasks to view them.",
+					u.FirstName, len(pending),
+				)
+			}
 			msg := tgbotapi.NewMessage(u.TelegramID, text)
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			if err := sender.Send(ctx, msg); err != nil {
