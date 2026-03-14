@@ -1,0 +1,65 @@
+package services
+
+import (
+	"context"
+	"fmt"
+	"time"
+
+	"github.com/discipline/internal/domain"
+	"github.com/discipline/internal/repository"
+)
+
+type reportService struct {
+	users    repository.UserRepository
+	tasks    repository.TaskRepository
+	progress repository.ProgressRepository
+}
+
+// NewReportService creates a ReportService.
+func NewReportService(
+	users repository.UserRepository,
+	tasks repository.TaskRepository,
+	progress repository.ProgressRepository,
+) ReportService {
+	return &reportService{users: users, tasks: tasks, progress: progress}
+}
+
+func (s *reportService) GenerateReport(ctx context.Context, userID int64) (*domain.Report, error) {
+	user, err := s.users.FindByID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("fetch user: %w", err)
+	}
+	if user == nil {
+		return nil, fmt.Errorf("user %d not found", userID)
+	}
+
+	tasks, err := s.tasks.FindByUserID(ctx, userID)
+	if err != nil {
+		return nil, fmt.Errorf("fetch tasks: %w", err)
+	}
+
+	weeklyPoints, err := s.progress.SumPointsByUserIDSince(ctx, userID, time.Now().AddDate(0, 0, -7))
+	if err != nil {
+		return nil, fmt.Errorf("sum weekly points: %w", err)
+	}
+
+	report := &domain.Report{
+		UserID:       userID,
+		Username:     user.Username,
+		TotalPoints:  user.Points,
+		Streak:       user.Streak,
+		WeeklyPoints: weeklyPoints,
+		GeneratedAt:  time.Now(),
+	}
+	for _, t := range tasks {
+		switch t.Status {
+		case domain.TaskStatusDone:
+			report.TasksDone++
+		case domain.TaskStatusPending:
+			report.TasksPending++
+		case domain.TaskStatusOverdue:
+			report.TasksOverdue++
+		}
+	}
+	return report, nil
+}
