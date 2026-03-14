@@ -149,8 +149,8 @@ func (s *taskService) DeleteTask(ctx context.Context, taskID, userID int64) erro
 	return s.tasks.Delete(ctx, taskID)
 }
 
-func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration) ([]*domain.Task, error) {
-	return s.tasks.FindNaggable(ctx, time.Now().Add(-olderThan))
+func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int) ([]*domain.Task, error) {
+	return s.tasks.FindNaggable(ctx, time.Now().Add(-olderThan), maxNags)
 }
 
 func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error) {
@@ -159,6 +159,14 @@ func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task,
 
 func (s *taskService) MarkReminded(ctx context.Context, taskID int64) error {
 	return s.tasks.MarkReminded(ctx, taskID, time.Now())
+}
+
+func (s *taskService) MarkNagged(ctx context.Context, taskID int64) error {
+	return s.tasks.MarkNagged(ctx, taskID, time.Now())
+}
+
+func (s *taskService) MarkOverdue(ctx context.Context, taskID int64) error {
+	return s.tasks.MarkOverdue(ctx, taskID)
 }
 
 func (s *taskService) SnoozeTask(ctx context.Context, taskID, userID int64) error {

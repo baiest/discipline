@@ -42,9 +42,13 @@ type TaskService interface {
 	// SnoozeTask pushes the task's due time forward by 5 minutes and clears
 	// reminded_at so the notifier fires again. userID is required for ownership check.
 	SnoozeTask(ctx context.Context, taskID, userID int64) error
+	// MarkNagged updates the last reminded time and increments the nag count.
+	MarkNagged(ctx context.Context, taskID int64) error
+	// MarkOverdue marks a task as overdue once it has reached its MaxNags.
+	MarkOverdue(ctx context.Context, taskID int64) error
 	// FindNaggable returns pending tasks that have been reminded but not completed
 	// for longer than the given duration — i.e., tasks the user is ignoring.
-	FindNaggable(ctx context.Context, olderThan time.Duration) ([]*domain.Task, error)
+	FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int) ([]*domain.Task, error)
 	ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 	ListAllTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 }

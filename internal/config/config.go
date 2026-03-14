@@ -30,6 +30,10 @@ type Config struct {
 	// will nag the user if the task is still pending. Default: 15.
 	// Set via NAG_AFTER_MINUTES=10
 	NagAfterMinutes int
+	// MaxNags is the maximum number of nag messages sent before the task is
+	// marked overdue and nagging stops. Default: 3.
+	// Set via MAX_NAGS=5
+	MaxNags int
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -103,6 +107,15 @@ func Load() (*Config, error) {
 		nagAfterMinutes = v
 	}
 
+	maxNags := 3
+	if raw := os.Getenv("MAX_NAGS"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 {
+			return nil, fmt.Errorf("MAX_NAGS must be a positive integer, got %q", raw)
+		}
+		maxNags = v
+	}
+
 	return &Config{
 		TelegramToken:    token,
 		DatabaseURL:      dbURL,
@@ -114,5 +127,6 @@ func Load() (*Config, error) {
 		ReminderMinute:   reminderMinute,
 		MaxSchedulerJobs: maxJobs,
 		NagAfterMinutes:  nagAfterMinutes,
+		MaxNags:          maxNags,
 	}, nil
 }

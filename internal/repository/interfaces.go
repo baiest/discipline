@@ -39,7 +39,11 @@ type TaskRepository interface {
 	SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error
 	// FindNaggable returns pending tasks that were reminded before remindedBefore
 	// and are still not completed — i.e., the user has ignored the reminder.
-	FindNaggable(ctx context.Context, remindedBefore time.Time) ([]*domain.Task, error)
+	FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int) ([]*domain.Task, error)
+	// MarkNagged updates the last reminded time and increments the nag count.
+	MarkNagged(ctx context.Context, taskID int64, at time.Time) error
+	// MarkOverdue marks a task as overdue once it has reached its MaxNags.
+	MarkOverdue(ctx context.Context, taskID int64) error
 }
 
 // UserRepository defines persistence operations for users.

@@ -6,8 +6,8 @@ import (
 	"log"
 	"time"
 
-	"github.com/robfig/cron/v3"
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+	"github.com/robfig/cron/v3"
 
 	"github.com/baiest/discipline/internal/commands"
 	"github.com/baiest/discipline/internal/config"
@@ -125,7 +125,7 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	if err := sched.Register("nag", "* * * * *",
-		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute)); err != nil {
+		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute, cfg.MaxNags)); err != nil {
 		return nil, err
 	}
 

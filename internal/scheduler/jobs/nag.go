@@ -19,19 +19,28 @@ func NagJob(
 	users services.UserService,
 	tasks services.TaskService,
 	nagAfter time.Duration,
+	maxNags int,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
-		naggable, err := tasks.FindNaggable(ctx, nagAfter)
+		naggable, err := tasks.FindNaggable(ctx, nagAfter, maxNags)
 		if err != nil {
 			log.Printf("nag job: find naggable tasks: %v", err)
 			return
 		}
 
 		for _, task := range naggable {
-			// Reset reminded_at so the nag fires again after another nagAfter interval.
-			if err := tasks.MarkReminded(ctx, task.ID); err != nil {
-				log.Printf("nag job: mark reminded task %d: %v", task.ID, err)
-				continue
+			isOverdue := task.NagCount >= maxNags-1
+
+			if isOverdue {
+				if err := tasks.MarkOverdue(ctx, task.ID); err != nil {
+					log.Printf("nag job: mark overdue task %d: %v", task.ID, err)
+					continue
+				}
+			} else {
+				if err := tasks.MarkNagged(ctx, task.ID); err != nil {
+					log.Printf("nag job: mark nagged task %d: %v", task.ID, err)
+					continue
+				}
 			}
 
 			user, err := users.GetByID(ctx, task.UserID)
@@ -40,18 +49,28 @@ func NagJob(
 				continue
 			}
 
-			text := fmt.Sprintf(
-				"😤 *Hey, %s!* Have you done this yet?\n\n_%s_\n\nStop procrastinating! 💪",
-				user.FirstName, task.Title,
-			)
-			msg := tgbotapi.NewMessage(user.TelegramID, text)
-			msg.ParseMode = tgbotapi.ModeMarkdown
-			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
-				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("done:%d", task.ID)),
-					tgbotapi.NewInlineKeyboardButtonData("⏰ 5 more minutes", fmt.Sprintf("snooze:%d", task.ID)),
-				),
-			)
+			var msg tgbotapi.MessageConfig
+			if isOverdue {
+				text := fmt.Sprintf(
+					"🚨 *Hey, %s!*\n\nYou ignored this task too many times. It is now marked as *Overdue*:\n\n_%s_",
+					user.FirstName, task.Title,
+				)
+				msg = tgbotapi.NewMessage(user.TelegramID, text)
+				msg.ParseMode = tgbotapi.ModeMarkdown
+			} else {
+				text := fmt.Sprintf(
+					"😤 *Hey, %s!* Have you done this yet?\n\n_%s_\n\nStop procrastinating! 💪",
+					user.FirstName, task.Title,
+				)
+				msg = tgbotapi.NewMessage(user.TelegramID, text)
+				msg.ParseMode = tgbotapi.ModeMarkdown
+				msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
+					tgbotapi.NewInlineKeyboardRow(
+						tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("done:%d", task.ID)),
+						tgbotapi.NewInlineKeyboardButtonData("⏰ 5 more minutes", fmt.Sprintf("snooze:%d", task.ID)),
+					),
+				)
+			}
 
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("nag job: send to user %d: %v", user.ID, err)

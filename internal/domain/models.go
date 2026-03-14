@@ -46,6 +46,7 @@ type Task struct {
 	DueAt       *time.Time
 	CompletedAt *time.Time
 	RemindedAt  *time.Time // set when the due-time notification has been sent
+	NagCount    int        // number of nag messages sent; resets to 0 on snooze
 	CreatedAt   time.Time
 	UpdatedAt   time.Time
 }

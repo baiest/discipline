@@ -97,6 +97,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	// "duplicate column" error — it simply means the column already exists.
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN recurrence TEXT NOT NULL DEFAULT ''`)
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN reminded_at DATETIME`)
+	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN nag_count INTEGER NOT NULL DEFAULT 0`)
 
 	return nil
 }
