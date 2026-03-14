@@ -30,20 +30,20 @@ func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
 
 func (r *taskRepository) FindByID(ctx context.Context, id int64) (*domain.Task, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, created_at, updated_at
 		 FROM tasks WHERE id = ?`, id)
 	return scanTask(row)
 }
 
 func (r *taskRepository) FindByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, created_at, updated_at
 		 FROM tasks WHERE user_id = ? ORDER BY created_at DESC`, userID)
 }
 
 func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, created_at, updated_at
 		 FROM tasks WHERE user_id = ? AND status = 'pending' ORDER BY created_at DESC`, userID)
 }
 
@@ -95,7 +95,7 @@ func (r *taskRepository) AddPoints(_ context.Context, _ int64, _ int) error {
 
 func (r *taskRepository) FindOverdue(ctx context.Context, before time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, created_at, updated_at
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, created_at, updated_at
 		 FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, before)
 }
 
@@ -117,11 +117,39 @@ func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...a
 	return tasks, rows.Err()
 }
 
+func (r *taskRepository) FindDueAndUnreminded(ctx context.Context, before time.Time) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, created_at, updated_at
+		 FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at <= ? AND reminded_at IS NULL`, before)
+}
+
+func (r *taskRepository) MarkReminded(ctx context.Context, taskID int64, at time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks SET reminded_at = ?, updated_at = ? WHERE id = ?`,
+		at, time.Now(), taskID,
+	)
+	return err
+}
+
+func (r *taskRepository) FindNaggable(ctx context.Context, remindedBefore time.Time) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, created_at, updated_at
+		 FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND reminded_at < ?`, remindedBefore)
+}
+
+func (r *taskRepository) SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks SET due_at = ?, reminded_at = NULL, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'`,
+		until, time.Now(), taskID, userID,
+	)
+	return err
+}
+
 func scanTask(s scanner) (*domain.Task, error) {
 	t := &domain.Task{}
 	err := s.Scan(
 		&t.ID, &t.UserID, &t.Title, &t.Description, &t.Points,
-		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.CreatedAt, &t.UpdatedAt,
+		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.RemindedAt, &t.CreatedAt, &t.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

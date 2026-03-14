@@ -135,6 +135,46 @@ func nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
 	return &next
 }
 
+func (s *taskService) DeleteTask(ctx context.Context, taskID, userID int64) error {
+	task, err := s.tasks.FindByID(ctx, taskID)
+	if err != nil {
+		return fmt.Errorf("find task: %w", err)
+	}
+	if task == nil {
+		return fmt.Errorf("task %d not found", taskID)
+	}
+	if task.UserID != userID {
+		return fmt.Errorf("task does not belong to this user")
+	}
+	return s.tasks.Delete(ctx, taskID)
+}
+
+func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration) ([]*domain.Task, error) {
+	return s.tasks.FindNaggable(ctx, time.Now().Add(-olderThan))
+}
+
+func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error) {
+	return s.tasks.FindDueAndUnreminded(ctx, time.Now())
+}
+
+func (s *taskService) MarkReminded(ctx context.Context, taskID int64) error {
+	return s.tasks.MarkReminded(ctx, taskID, time.Now())
+}
+
+func (s *taskService) SnoozeTask(ctx context.Context, taskID, userID int64) error {
+	task, err := s.tasks.FindByID(ctx, taskID)
+	if err != nil {
+		return fmt.Errorf("find task: %w", err)
+	}
+	if task == nil {
+		return fmt.Errorf("task %d not found", taskID)
+	}
+	if task.UserID != userID {
+		return fmt.Errorf("task does not belong to this user")
+	}
+	return s.tasks.SnoozeTask(ctx, taskID, userID, time.Now().Add(5*time.Minute))
+}
+
 func (s *taskService) ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return s.tasks.FindPendingByUserID(ctx, userID)
 }

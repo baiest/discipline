@@ -29,6 +29,17 @@ type TaskRepository interface {
 	// status is not already "done". Returns false (no error) if another
 	// concurrent request won the race (TOCTOU protection).
 	CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time) (ok bool, err error)
+	// FindDueAndUnreminded returns pending tasks whose due_at <= before and
+	// whose reminded_at is NULL (notification not yet sent).
+	FindDueAndUnreminded(ctx context.Context, before time.Time) ([]*domain.Task, error)
+	// MarkReminded stamps reminded_at so the task is not re-notified.
+	MarkReminded(ctx context.Context, taskID int64, at time.Time) error
+	// SnoozeTask pushes due_at forward and clears reminded_at so the
+	// due-time notifier fires again after the snooze window.
+	SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error
+	// FindNaggable returns pending tasks that were reminded before remindedBefore
+	// and are still not completed — i.e., the user has ignored the reminder.
+	FindNaggable(ctx context.Context, remindedBefore time.Time) ([]*domain.Task, error)
 }
 
 // UserRepository defines persistence operations for users.

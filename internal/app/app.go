@@ -67,6 +67,7 @@ func New(cfg *config.Config) (*App, error) {
 	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
+	registry.Register(commands.NewDelTaskCommand(bot, userSvc, taskSvc))
 
 	// /done handles both text commands and inline-button callbacks; create once.
 	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
@@ -80,6 +81,7 @@ func New(cfg *config.Config) (*App, error) {
 		{Command: "done", Description: "Mark a task complete — /done <id>"},
 		{Command: "status", Description: "Show your points and streak"},
 		{Command: "report", Description: "Weekly summary"},
+		{Command: "deltask", Description: "Delete a task — /deltask <id>"},
 	}); err != nil {
 		return nil, err
 	}
@@ -87,6 +89,7 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Router ────────────────────────────────────────────────────────────────
 	router := telegram.NewRouter(registry)
 	router.RegisterCallback("done:", doneCmd.Execute)
+	router.RegisterCallback("snooze:", commands.NewSnoozeHandler(bot, userSvc, taskSvc))
 	bot.SetHandler(router.Handle)
 
 	// ── Scheduler ─────────────────────────────────────────────────────────────
@@ -115,6 +118,14 @@ func New(cfg *config.Config) (*App, error) {
 	}
 	if err := sched.Register("weekly_report", "0 9 * * 0",
 		jobs.WeeklyReportJob(bot, userSvc, reportSvc)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("task_reminder", "* * * * *",
+		jobs.TaskReminderJob(bot, userSvc, taskSvc)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("nag", "* * * * *",
+		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute)); err != nil {
 		return nil, err
 	}
 

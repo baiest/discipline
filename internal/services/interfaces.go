@@ -12,6 +12,7 @@ type UserService interface {
 	// GetOrCreate returns the user by Telegram ID, creating them if they don't exist.
 	GetOrCreate(ctx context.Context, telegramID int64, username, firstName string) (*domain.User, error)
 	GetByTelegramID(ctx context.Context, telegramID int64) (*domain.User, error)
+	GetByID(ctx context.Context, id int64) (*domain.User, error)
 	AllUsers(ctx context.Context) ([]*domain.User, error)
 }
 
@@ -31,6 +32,19 @@ type TaskService interface {
 	// CompleteTask marks the task done, logs a progress entry, awards points,
 	// and schedules the next occurrence for recurring tasks.
 	CompleteTask(ctx context.Context, taskID, userID int64) (*domain.Task, error)
+	// DeleteTask permanently removes a task that belongs to userID.
+	DeleteTask(ctx context.Context, taskID, userID int64) error
+	// FindDueAndUnreminded returns all pending tasks (across all users) whose
+	// due time has passed and whose reminder has not been sent yet.
+	FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error)
+	// MarkReminded stamps the task so it is not re-notified.
+	MarkReminded(ctx context.Context, taskID int64) error
+	// SnoozeTask pushes the task's due time forward by 5 minutes and clears
+	// reminded_at so the notifier fires again. userID is required for ownership check.
+	SnoozeTask(ctx context.Context, taskID, userID int64) error
+	// FindNaggable returns pending tasks that have been reminded but not completed
+	// for longer than the given duration — i.e., tasks the user is ignoring.
+	FindNaggable(ctx context.Context, olderThan time.Duration) ([]*domain.Task, error)
 	ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 	ListAllTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 }
