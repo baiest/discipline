@@ -102,16 +102,19 @@ func resolveTaskID(ctx context.Context, taskSvc services.TaskService, userID int
 	return list[pos-1].ID, nil
 }
 
-// escapeMD escapes Telegram Markdown v1 special characters in user-supplied strings.
+var escapeMDTable [256]bool
+
+func init() {
+	for _, c := range []byte("_*`[") {
+		escapeMDTable[c] = true
+	}
+}
+
 func escapeMD(s string) string {
-	const special = "_*`["
 	out := make([]byte, 0, len(s)+8)
 	for i := 0; i < len(s); i++ {
-		for j := 0; j < len(special); j++ {
-			if s[i] == special[j] {
-				out = append(out, '\\')
-				break
-			}
+		if escapeMDTable[s[i]] {
+			out = append(out, '\\')
 		}
 		out = append(out, s[i])
 	}

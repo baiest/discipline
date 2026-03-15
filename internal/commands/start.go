@@ -44,16 +44,19 @@ func (c *startCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	return c.sender.Send(ctx, reply)
 }
 
-// escapeMarkdown escapes characters special in Telegram MarkdownV2.
+var escapeMarkdownTable [256]bool
+
+func init() {
+	for _, c := range []byte("_*[]()~`>#+-=|{}.!") {
+		escapeMarkdownTable[c] = true
+	}
+}
+
 func escapeMarkdown(s string) string {
-	special := []byte{'_', '*', '[', ']', '(', ')', '~', '`', '>', '#', '+', '-', '=', '|', '{', '}', '.', '!'}
-	out := make([]byte, 0, len(s)*2)
+	out := make([]byte, 0, len(s)+len(s)/2)
 	for i := 0; i < len(s); i++ {
-		for _, r := range special {
-			if s[i] == r {
-				out = append(out, '\\')
-				break
-			}
+		if escapeMarkdownTable[s[i]] {
+			out = append(out, '\\')
 		}
 		out = append(out, s[i])
 	}
