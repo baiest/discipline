@@ -132,7 +132,6 @@ func RandomScolding(level int, name string, task string) string {
 }
 
 func NagLevel(nagCount, maxNagCount int) int {
-
 	if maxNagCount == 0 {
 		return 0
 	}

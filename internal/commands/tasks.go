@@ -73,7 +73,12 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 func taskLine(i int, t *domain.Task, loc *time.Location) string {
 	// M1 fix: escape Markdown special chars in the user-supplied title so it
 	// cannot inject bold, links, or other formatting into the message.
-	line := fmt.Sprintf("⏳ *%d.* %s — %d pts", i, escapeMD(t.Title), t.Points)
+	icon := "⏳"
+	if t.DueAt != nil && t.DueAt.Before(time.Now()) {
+		icon = "🚨"
+	}
+
+	line := fmt.Sprintf("%s *%d.* %s — %d pts", icon, i, escapeMD(t.Title), t.Points)
 	if t.DueAt != nil {
 		line += fmt.Sprintf(" _(⏰ %s)_", t.DueAt.In(loc).Format("15:04"))
 	}

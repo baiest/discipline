@@ -10,6 +10,8 @@ import (
 	"github.com/baiest/discipline/internal/domain"
 )
 
+const taskColumns = `id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at`
+
 type taskRepository struct {
 	db  *sql.DB
 	loc *time.Location // configured app timezone for "end of day" calculations
@@ -40,15 +42,13 @@ func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
 
 func (r *taskRepository) FindByID(ctx context.Context, id int64) (*domain.Task, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE id = ?`, id)
+		`SELECT `+taskColumns+` FROM tasks WHERE id = ?`, id)
 	return scanTask(row)
 }
 
 func (r *taskRepository) FindByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE user_id = ? ORDER BY created_at DESC`, userID)
+		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? ORDER BY created_at DESC`, userID)
 }
 
 func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) ([]*domain.Task, error) {
@@ -60,8 +60,7 @@ func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) 
 	now := time.Now().In(r.loc)
 	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, r.loc).UTC()
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE user_id = ? AND status = 'pending'
+		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? AND status <> 'done'
 		   AND (due_at IS NULL OR due_at <= ?)
 		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID, endOfDay)
 }
@@ -114,8 +113,7 @@ func (r *taskRepository) AddPoints(_ context.Context, _ int64, _ int) error {
 
 func (r *taskRepository) FindOverdue(ctx context.Context, before time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, before)
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, before)
 }
 
 func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...any) ([]*domain.Task, error) {
@@ -138,8 +136,7 @@ func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...a
 
 func (r *taskRepository) FindDueAndUnreminded(ctx context.Context, before time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at <= ? AND reminded_at IS NULL`, before)
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at <= ? AND reminded_at IS NULL`, before)
 }
 
 func (r *taskRepository) MarkReminded(ctx context.Context, taskID int64, at time.Time) error {
@@ -152,8 +149,7 @@ func (r *taskRepository) MarkReminded(ctx context.Context, taskID int64, at time
 
 func (r *taskRepository) FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
-		 FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND reminded_at < ? AND nag_count < ?`,
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND reminded_at < ? AND nag_count < ?`,
 		remindedBefore, maxNags)
 }
 
