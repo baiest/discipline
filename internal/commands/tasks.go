@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
@@ -17,11 +18,15 @@ type tasksCommand struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
+	loc    *time.Location // configured app timezone for displaying due times
 }
 
 // NewTasksCommand creates the /tasks command handler.
-func NewTasksCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService) Command {
-	return &tasksCommand{sender: sender, users: users, tasks: tasks}
+func NewTasksCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, loc *time.Location) Command {
+	if loc == nil {
+		loc = time.UTC
+	}
+	return &tasksCommand{sender: sender, users: users, tasks: tasks, loc: loc}
 }
 
 func (c *tasksCommand) Name() string { return "tasks" }
@@ -46,7 +51,7 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	var sb strings.Builder
 	sb.WriteString("📋 *Pending Tasks:*\n\n")
 	for i, t := range tasks {
-		sb.WriteString(taskLine(i+1, t))
+		sb.WriteString(taskLine(i+1, t, c.loc))
 	}
 
 	// Build one inline "Done" button per task so users can complete without typing.
@@ -65,12 +70,12 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	return c.sender.Send(ctx, reply)
 }
 
-func taskLine(i int, t *domain.Task) string {
+func taskLine(i int, t *domain.Task, loc *time.Location) string {
 	// M1 fix: escape Markdown special chars in the user-supplied title so it
 	// cannot inject bold, links, or other formatting into the message.
 	line := fmt.Sprintf("⏳ *%d.* %s — %d pts", i, escapeMD(t.Title), t.Points)
 	if t.DueAt != nil {
-		line += fmt.Sprintf(" _(⏰ %s)_", t.DueAt.Format("15:04"))
+		line += fmt.Sprintf(" _(⏰ %s)_", t.DueAt.In(loc).Format("15:04"))
 	}
 	return line + "\n"
 }

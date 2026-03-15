@@ -72,7 +72,7 @@ func New(cfg *config.Config) (*App, error) {
 	registry.Register(commands.NewStartCommand(bot, userSvc))
 	registry.Register(commands.NewAddTaskCommand(bot, userSvc, taskSvc, loc))
 	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc))
-	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc))
+	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc, loc))
 	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
 	registry.Register(commands.NewDelTaskCommand(bot, userSvc, taskSvc))
 

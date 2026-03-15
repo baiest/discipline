@@ -75,7 +75,7 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 		return err
 	}
 
-	reply := tgbotapi.NewMessage(chatID, formatCreated(task))
+	reply := tgbotapi.NewMessage(chatID, formatCreated(task, c.loc))
 	return c.sender.Send(ctx, reply)
 }
 
@@ -162,7 +162,7 @@ func parseTime(s string, loc *time.Location) (time.Time, bool) {
 	return t.UTC(), true
 }
 
-func formatCreated(t *domain.Task) string {
+func formatCreated(t *domain.Task, loc *time.Location) string {
 	recurrenceLabel := map[domain.Recurrence]string{
 		domain.RecurrenceDaily:    "🔁 Daily",
 		domain.RecurrenceWeekly:   "🔁 Weekly",
@@ -179,7 +179,7 @@ func formatCreated(t *domain.Task) string {
 		lines = append(lines, label)
 	}
 	if t.DueAt != nil {
-		lines = append(lines, fmt.Sprintf("⏰ Due: %s", t.DueAt.Format("Mon 02 Jan 15:04")))
+		lines = append(lines, fmt.Sprintf("⏰ Due: %s", t.DueAt.In(loc).Format("Mon 02 Jan 15:04")))
 	}
 	return strings.Join(lines, "\n")
 }
