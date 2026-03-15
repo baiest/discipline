@@ -18,7 +18,7 @@ func DailyResetJob(
 	points services.PointsService,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
-		overdue, err := taskRepo.FindOverdue(ctx, time.Now())
+		overdue, err := taskRepo.FindOverdue(ctx, time.Now().UTC())
 		if err != nil {
 			log.Printf("reset job: find overdue tasks: %v", err)
 			return

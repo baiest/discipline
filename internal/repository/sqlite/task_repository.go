@@ -31,7 +31,7 @@ func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
 	res, err := r.db.ExecContext(ctx,
 		`INSERT INTO tasks (user_id, title, description, points, status, recurrence, due_at, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		t.UserID, t.Title, t.Description, t.Points, t.Status, t.Recurrence, t.DueAt, t.CreatedAt, t.UpdatedAt,
+		t.UserID, t.Title, t.Description, t.Points, t.Status, t.Recurrence, fmtNullTime(t.DueAt), fmtTime(t.CreatedAt), fmtTime(t.UpdatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create task: %w", err)
@@ -60,18 +60,18 @@ func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) 
 	now := time.Now().In(r.loc)
 	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, r.loc).UTC()
 	return r.queryTasks(ctx,
-		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? AND status <> 'done'
+		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? AND status NOT IN ('done', 'failed')
 		   AND (due_at IS NULL OR due_at <= ?)
-		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID, endOfDay)
+		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID, fmtTime(endOfDay))
 }
 
 func (r *taskRepository) Update(ctx context.Context, t *domain.Task) error {
-	t.UpdatedAt = time.Now()
+	t.UpdatedAt = time.Now().UTC()
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks
 		 SET title=?, description=?, points=?, status=?, recurrence=?, due_at=?, completed_at=?, updated_at=?
 		 WHERE id=?`,
-		t.Title, t.Description, t.Points, t.Status, t.Recurrence, t.DueAt, t.CompletedAt, t.UpdatedAt, t.ID,
+		t.Title, t.Description, t.Points, t.Status, t.Recurrence, fmtNullTime(t.DueAt), fmtNullTime(t.CompletedAt), fmtTime(t.UpdatedAt), t.ID,
 	)
 	return err
 }
@@ -85,12 +85,12 @@ func (r *taskRepository) Delete(ctx context.Context, id int64) error {
 // single atomic SQL statement. If two goroutines race, only one gets
 // rows_affected == 1; the other receives ok=false with no error.
 func (r *taskRepository) CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time) (bool, error) {
-	now := time.Now()
+	now := time.Now().UTC()
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE tasks
 		 SET status='done', completed_at=?, updated_at=?
 		 WHERE id=? AND user_id=? AND status != 'done'`,
-		completedAt, now, id, userID,
+		fmtTime(completedAt), fmtTime(now), id, userID,
 	)
 	if err != nil {
 		return false, fmt.Errorf("complete task: %w", err)
@@ -113,7 +113,7 @@ func (r *taskRepository) AddPoints(_ context.Context, _ int64, _ int) error {
 
 func (r *taskRepository) FindOverdue(ctx context.Context, before time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, before)
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, fmtTime(before))
 }
 
 func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...any) ([]*domain.Task, error) {
@@ -136,13 +136,13 @@ func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...a
 
 func (r *taskRepository) FindDueAndUnreminded(ctx context.Context, before time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
-		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at <= ? AND reminded_at IS NULL`, before)
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at <= ? AND reminded_at IS NULL`, fmtTime(before))
 }
 
 func (r *taskRepository) MarkReminded(ctx context.Context, taskID int64, at time.Time) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET reminded_at = ?, updated_at = ? WHERE id = ?`,
-		at, time.Now(), taskID,
+		fmtTime(at), fmtTime(time.Now().UTC()), taskID,
 	)
 	return err
 }
@@ -150,13 +150,13 @@ func (r *taskRepository) MarkReminded(ctx context.Context, taskID int64, at time
 func (r *taskRepository) FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
 		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND reminded_at < ? AND nag_count < ?`,
-		remindedBefore, maxNags)
+		fmtTime(remindedBefore), maxNags)
 }
 
 func (r *taskRepository) MarkNagged(ctx context.Context, taskID int64, at time.Time) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET reminded_at = ?, nag_count = nag_count + 1, updated_at = ? WHERE id = ?`,
-		at, time.Now(), taskID,
+		fmtTime(at), fmtTime(time.Now().UTC()), taskID,
 	)
 	return err
 }
@@ -164,7 +164,7 @@ func (r *taskRepository) MarkNagged(ctx context.Context, taskID int64, at time.T
 func (r *taskRepository) MarkOverdue(ctx context.Context, taskID int64) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET status = 'overdue', updated_at = ? WHERE id = ?`,
-		time.Now(), taskID,
+		fmtTime(time.Now().UTC()), taskID,
 	)
 	return err
 }
@@ -172,7 +172,7 @@ func (r *taskRepository) MarkOverdue(ctx context.Context, taskID int64) error {
 func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET status = 'failed', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'`,
-		time.Now(), taskID, userID,
+		fmtTime(time.Now().UTC()), taskID, userID,
 	)
 	return err
 }
@@ -180,7 +180,7 @@ func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) e
 func (r *taskRepository) SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET due_at = ?, reminded_at = NULL, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'`,
-		until, time.Now(), taskID, userID,
+		fmtTime(until), fmtTime(time.Now().UTC()), taskID, userID,
 	)
 	return err
 }

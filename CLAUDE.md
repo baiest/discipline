@@ -73,7 +73,7 @@ internal/
 |-------|---------|
 | `pending` | Active — shown in /tasks, eligible for reminders and nags |
 | `done` | Completed — hidden from /tasks, points awarded |
-| `overdue` | Ignored past max nags — hidden from /tasks, no more nags |
+| `overdue` | Ignored past max nags — shown in /tasks (user can still do them), no more nags |
 | `failed` | User tapped "Now I can't" — hidden from /tasks, no nags, no points |
 
 ### Recurrence

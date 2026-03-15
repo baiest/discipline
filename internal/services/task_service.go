@@ -30,7 +30,7 @@ func (s *taskService) CreateTask(ctx context.Context, input CreateTaskInput) (*d
 	if input.Points < 1 || input.Points > maxTaskPoints {
 		return nil, fmt.Errorf("points must be between 1 and %d", maxTaskPoints)
 	}
-	now := time.Now()
+	now := time.Now().UTC()
 	task := &domain.Task{
 		UserID:      input.UserID,
 		Title:       input.Title,
@@ -52,7 +52,7 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 	// C2 fix: use an atomic UPDATE instead of read-check-write.
 	// CompleteIfPending does: UPDATE ... WHERE id=? AND user_id=? AND status!='done'
 	// Only one concurrent goroutine will get rows_affected==1.
-	now := time.Now()
+	now := time.Now().UTC()
 	ok, err := s.tasks.CompleteIfPending(ctx, taskID, userID, now)
 	if err != nil {
 		return nil, fmt.Errorf("complete task: %w", err)
@@ -114,9 +114,9 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 // nextDueAt calculates the next due date for a recurring task.
 // If the current due date is in the past (or nil), it advances from now.
 func nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
-	base := time.Now()
+	base := time.Now().UTC()
 	if current != nil && current.After(base) {
-		base = *current
+		base = current.UTC()
 	}
 
 	var next time.Time
@@ -150,7 +150,7 @@ func (s *taskService) DeleteTask(ctx context.Context, taskID, userID int64) erro
 }
 
 func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int) ([]*domain.Task, error) {
-	return s.tasks.FindNaggable(ctx, time.Now().Add(-olderThan), maxNags)
+	return s.tasks.FindNaggable(ctx, time.Now().UTC().Add(-olderThan), maxNags)
 }
 
 func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error) {
@@ -158,11 +158,11 @@ func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task,
 }
 
 func (s *taskService) MarkReminded(ctx context.Context, taskID int64) error {
-	return s.tasks.MarkReminded(ctx, taskID, time.Now())
+	return s.tasks.MarkReminded(ctx, taskID, time.Now().UTC())
 }
 
 func (s *taskService) MarkNagged(ctx context.Context, taskID int64) error {
-	return s.tasks.MarkNagged(ctx, taskID, time.Now())
+	return s.tasks.MarkNagged(ctx, taskID, time.Now().UTC())
 }
 
 func (s *taskService) MarkOverdue(ctx context.Context, taskID int64) error {
@@ -194,7 +194,7 @@ func (s *taskService) SnoozeTask(ctx context.Context, taskID, userID int64) erro
 	if task.UserID != userID {
 		return fmt.Errorf("task does not belong to this user")
 	}
-	return s.tasks.SnoozeTask(ctx, taskID, userID, time.Now().Add(5*time.Minute))
+	return s.tasks.SnoozeTask(ctx, taskID, userID, time.Now().UTC().Add(5*time.Minute))
 }
 
 func (s *taskService) ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error) {
