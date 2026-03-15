@@ -32,11 +32,16 @@ type addTaskCommand struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
+	loc    *time.Location // configured app timezone for parsing "HH:MM" due times
 }
 
 // NewAddTaskCommand creates the /addtask command handler.
-func NewAddTaskCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService) Command {
-	return &addTaskCommand{sender: sender, users: users, tasks: tasks}
+// loc is the application timezone (from TIMEZONE env var); pass time.UTC if unset.
+func NewAddTaskCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, loc *time.Location) Command {
+	if loc == nil {
+		loc = time.UTC
+	}
+	return &addTaskCommand{sender: sender, users: users, tasks: tasks, loc: loc}
 }
 
 func (c *addTaskCommand) Name() string { return "addtask" }
@@ -45,7 +50,7 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 	msg := update.Message
 	chatID := msg.Chat.ID
 
-	input, err := parseAddTask(msg.CommandArguments())
+	input, err := parseAddTask(msg.CommandArguments(), c.loc)
 	if err != nil {
 		help := "Usage: /addtask <points> [recurrence] [HH:MM] <title>\n\n" +
 			"Examples:\n" +
@@ -76,7 +81,7 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 
 // parseAddTask parses command arguments into a CreateTaskInput.
 // Grammar: <points> [recurrence] [HH:MM] <title words...>
-func parseAddTask(args string) (*services.CreateTaskInput, error) {
+func parseAddTask(args string, loc *time.Location) (*services.CreateTaskInput, error) {
 	tokens := strings.Fields(args)
 	if len(tokens) < 2 {
 		return nil, fmt.Errorf("not enough arguments")
@@ -103,7 +108,7 @@ func parseAddTask(args string) (*services.CreateTaskInput, error) {
 	// 3. Optional time HH:MM.
 	var dueAt *time.Time
 	if idx < len(tokens) {
-		if t, ok := parseTime(tokens[idx]); ok {
+		if t, ok := parseTime(tokens[idx], loc); ok {
 			dueAt = &t
 			idx++
 		}
@@ -136,8 +141,8 @@ func parseRecurrence(s string) (domain.Recurrence, bool) {
 }
 
 // parseTime parses "HH:MM" and returns a time.Time set to today at that hour
-// (in local time). Returns false if the string doesn't match.
-func parseTime(s string) (time.Time, bool) {
+// in the given timezone. Returns false if the string doesn't match.
+func parseTime(s string, loc *time.Location) (time.Time, bool) {
 	parts := strings.Split(s, ":")
 	if len(parts) != 2 {
 		return time.Time{}, false
@@ -147,13 +152,14 @@ func parseTime(s string) (time.Time, bool) {
 	if errH != nil || errM != nil || h < 0 || h > 23 || m < 0 || m > 59 {
 		return time.Time{}, false
 	}
-	now := time.Now()
-	t := time.Date(now.Year(), now.Month(), now.Day(), h, m, 0, 0, now.Location())
+	now := time.Now().In(loc)
+	t := time.Date(now.Year(), now.Month(), now.Day(), h, m, 0, 0, loc)
 	// If the time has already passed today, schedule for tomorrow.
-	if t.Before(now) {
+	if t.Before(time.Now()) {
 		t = t.AddDate(0, 0, 1)
 	}
-	return t, true
+	// Normalize to UTC so SQLite string comparisons are always consistent.
+	return t.UTC(), true
 }
 
 func formatCreated(t *domain.Task) string {

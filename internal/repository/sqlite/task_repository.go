@@ -10,10 +10,20 @@ import (
 	"github.com/baiest/discipline/internal/domain"
 )
 
-type taskRepository struct{ db *sql.DB }
+type taskRepository struct {
+	db  *sql.DB
+	loc *time.Location // configured app timezone for "end of day" calculations
+}
 
 // NewTaskRepository returns a SQLite-backed TaskRepository.
-func NewTaskRepository(db *sql.DB) *taskRepository { return &taskRepository{db: db} }
+// loc is the application timezone (from TIMEZONE env var) used to determine
+// day boundaries; pass time.UTC if no timezone is configured.
+func NewTaskRepository(db *sql.DB, loc *time.Location) *taskRepository {
+	if loc == nil {
+		loc = time.UTC
+	}
+	return &taskRepository{db: db, loc: loc}
+}
 
 func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
 	res, err := r.db.ExecContext(ctx,
@@ -45,8 +55,10 @@ func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) 
 	// Show only tasks that are actionable today: no due date (anytime tasks)
 	// or due date is today or earlier. Future-dated tasks (e.g. tomorrow's
 	// recurring breakfast) are hidden until their day arrives.
-	now := time.Now()
-	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, now.Location())
+	// Use the configured app timezone so "end of day" matches the user's clock,
+	// not the container's system timezone (which is typically UTC).
+	now := time.Now().In(r.loc)
+	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, r.loc).UTC()
 	return r.queryTasks(ctx,
 		`SELECT id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at
 		 FROM tasks WHERE user_id = ? AND status = 'pending'

@@ -36,7 +36,14 @@ func New(cfg *config.Config) (*App, error) {
 
 	// ── Repositories ──────────────────────────────────────────────────────────
 	userRepo := sqliterepo.NewUserRepository(db)
-	taskRepo := sqliterepo.NewTaskRepository(db)
+	// loc is loaded below with the scheduler; we need it here too so the
+	// repository and addtask command compute day boundaries in the right zone.
+	loc, err := time.LoadLocation(cfg.Timezone)
+	if err != nil {
+		return nil, fmt.Errorf("load timezone %q: %w", cfg.Timezone, err)
+	}
+
+	taskRepo := sqliterepo.NewTaskRepository(db, loc)
 	progRepo := sqliterepo.NewProgressRepository(db)
 
 	// ── Services ──────────────────────────────────────────────────────────────
@@ -63,7 +70,7 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Command registry ──────────────────────────────────────────────────────
 	registry := commands.NewRegistry()
 	registry.Register(commands.NewStartCommand(bot, userSvc))
-	registry.Register(commands.NewAddTaskCommand(bot, userSvc, taskSvc))
+	registry.Register(commands.NewAddTaskCommand(bot, userSvc, taskSvc, loc))
 	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
@@ -93,11 +100,6 @@ func New(cfg *config.Config) (*App, error) {
 	bot.SetHandler(router.Handle)
 
 	// ── Scheduler ─────────────────────────────────────────────────────────────
-	loc, err := time.LoadLocation(cfg.Timezone)
-	if err != nil {
-		return nil, fmt.Errorf("load timezone %q: %w", cfg.Timezone, err)
-	}
-
 	// M3 fix: scheduler.New no longer takes a context — the cancellable context
 	// is injected at Start time (inside Run) so jobs respect graceful shutdown.
 	sched := scheduler.New(
