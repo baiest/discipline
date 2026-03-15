@@ -18,21 +18,25 @@ import (
 //
 // Format:
 //
-//	/addtask <points> [daily|weekly|biweekly|monthly] [HH:MM] <title...>
+//	/addtask <points> [daily|weekly|biweekly|monthly] [date] [HH:MM] <title...>
+//
+// Date forms: tomorrow · +N (days) · YYYY-MM-DD
 //
 // Examples:
 //
 //	/addtask 10 Meditation
 //	/addtask 10 daily Meditation
 //	/addtask 10 daily 08:00 Take medication
+//	/addtask 10 tomorrow Dentist
+//	/addtask 10 tomorrow 09:00 Dentist
+//	/addtask 10 +3 Review notes
+//	/addtask 10 2026-03-20 09:00 Call bank
 //	/addtask 20 weekly 09:00 Weekly review
-//	/addtask 5 monthly Pay bills
-//	/addtask 15 biweekly 10:00 Biweekly meeting
 type addTaskCommand struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
-	loc    *time.Location // configured app timezone for parsing "HH:MM" due times
+	loc    *time.Location // configured app timezone
 }
 
 // NewAddTaskCommand creates the /addtask command handler.
@@ -49,38 +53,107 @@ func (c *addTaskCommand) Name() string { return "addtask" }
 func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) error {
 	msg := update.Message
 	chatID := msg.Chat.ID
+	rawArgs := msg.CommandArguments()
 
-	input, err := parseAddTask(msg.CommandArguments(), c.loc)
+	input, err := parseAddTask(rawArgs, c.loc)
 	if err != nil {
-		help := "Usage: /addtask <points> [recurrence] [HH:MM] <title>\n\n" +
-			"Examples:\n" +
+		help := "Uso: /addtask <puntos> [recurrencia] [fecha] [HH:MM] <título>\n\n" +
+			"Ejemplos:\n" +
 			"  /addtask 10 Meditation\n" +
 			"  /addtask 10 daily Meditation\n" +
 			"  /addtask 10 daily 08:00 Take medication\n" +
-			"  /addtask 20 weekly 09:00 Weekly review\n" +
-			"  /addtask 5 monthly Pay bills\n" +
-			"  /addtask 15 biweekly 10:00 Biweekly meeting\n\n" +
-			"Recurrences: daily · weekly · biweekly · monthly"
+			"  /addtask 10 tomorrow 09:00 Dentist\n" +
+			"  /addtask 10 +3 Review notes\n" +
+			"  /addtask 10 2026-03-20 09:00 Call bank\n\n" +
+			"Fechas: tomorrow · +N · YYYY-MM-DD\n" +
+			"Recurrencias: daily · weekly · biweekly · monthly"
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()+"\n\n"+help))
 	}
 
-	user, err := c.users.GetOrCreate(ctx, msg.From.ID, msg.From.UserName, msg.From.FirstName)
-	if err != nil {
-		return err
-	}
-
-	input.UserID = user.ID
-	task, err := c.tasks.CreateTask(ctx, *input)
-	if err != nil {
-		return err
-	}
-
-	reply := tgbotapi.NewMessage(chatID, formatCreated(task, c.loc))
+	preview := formatPreview(input, rawArgs, c.loc)
+	reply := tgbotapi.NewMessage(chatID, preview)
+	reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("✅ Crear", "confirm_task:"),
+			tgbotapi.NewInlineKeyboardButtonData("❌ Cancelar", "cancel_task:"),
+		),
+	)
 	return c.sender.Send(ctx, reply)
 }
 
+// NewConfirmTaskHandler returns the callback handler for "confirm_task:".
+// It reads the original args from the "#args:" line embedded in the preview
+// message, re-parses them, and creates the task — no in-memory state needed.
+func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService, loc *time.Location) telegram.Handler {
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+		msgID := cb.Message.MessageID
+
+		rawArgs, ok := extractArgs(cb.Message.Text)
+		if !ok {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ No se pudo leer la tarea")
+			return nil
+		}
+
+		input, err := parseAddTask(rawArgs, loc)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Error al parsear la tarea")
+			return nil
+		}
+
+		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
+		if err != nil {
+			return err
+		}
+		input.UserID = user.ID
+
+		task, err := tasks.CreateTask(ctx, *input)
+		if err != nil {
+			return err
+		}
+
+		// Replace preview with success message (removes the inline buttons).
+		edited := tgbotapi.NewEditMessageText(chatID, msgID, formatCreated(task, loc))
+		if err := sender.Send(ctx, edited); err != nil {
+			return err
+		}
+		return sender.AnswerCallback(ctx, cb.ID, "✅ Tarea creada")
+	}
+}
+
+// NewCancelTaskHandler returns the callback handler for "cancel_task:".
+// It edits the preview message to show the original command so the user
+// can copy-paste, fix it, and resend.
+func NewCancelTaskHandler(sender telegram.Sender) telegram.Handler {
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+		msgID := cb.Message.MessageID
+
+		rawArgs, _ := extractArgs(cb.Message.Text)
+		text := "❌ Cancelado. Edita y reenvía:\n/addtask " + rawArgs
+		edited := tgbotapi.NewEditMessageText(chatID, msgID, text)
+		if err := sender.Send(ctx, edited); err != nil {
+			return err
+		}
+		return sender.AnswerCallback(ctx, cb.ID, "Cancelado")
+	}
+}
+
+// extractArgs finds the "#args:" line in a preview message and returns the
+// raw command arguments embedded there by Execute.
+func extractArgs(text string) (string, bool) {
+	for _, line := range strings.Split(text, "\n") {
+		if strings.HasPrefix(line, "#args:") {
+			return strings.TrimPrefix(line, "#args:"), true
+		}
+	}
+	return "", false
+}
+
 // parseAddTask parses command arguments into a CreateTaskInput.
-// Grammar: <points> [recurrence] [HH:MM] <title words...>
+// Grammar: <points> [recurrence] [date] [HH:MM] <title words...>
 func parseAddTask(args string, loc *time.Location) (*services.CreateTaskInput, error) {
 	tokens := strings.Fields(args)
 	if len(tokens) < 2 {
@@ -105,16 +178,34 @@ func parseAddTask(args string, loc *time.Location) (*services.CreateTaskInput, e
 		}
 	}
 
-	// 3. Optional time HH:MM.
-	var dueAt *time.Time
+	// 3. Optional date: "tomorrow", "+N", or "YYYY-MM-DD".
+	var baseDate time.Time // zero means "use today" in parseTimeOnDate
 	if idx < len(tokens) {
-		if t, ok := parseTime(tokens[idx], loc); ok {
-			dueAt = &t
+		if d, ok := parseDate(tokens[idx], loc); ok {
+			baseDate = d
 			idx++
 		}
 	}
 
-	// 4. Everything remaining is the title.
+	// 4. Optional time HH:MM, anchored to baseDate (or today if baseDate is zero).
+	var dueAt *time.Time
+	if idx < len(tokens) {
+		if t, ok := parseTimeOnDate(tokens[idx], baseDate, loc); ok {
+			dueAt = &t
+			idx++
+		} else if !baseDate.IsZero() {
+			// Date given but next token is not a time — use start of that day.
+			t := baseDate.UTC()
+			dueAt = &t
+		}
+	} else if !baseDate.IsZero() {
+		// Date given but no more tokens — use start of that day (title will be
+		// missing and caught by the check below).
+		t := baseDate.UTC()
+		dueAt = &t
+	}
+
+	// 5. Everything remaining is the title.
 	if idx >= len(tokens) {
 		return nil, fmt.Errorf("title is required")
 	}
@@ -140,9 +231,33 @@ func parseRecurrence(s string) (domain.Recurrence, bool) {
 	return r, ok
 }
 
-// parseTime parses "HH:MM" and returns a time.Time set to today at that hour
-// in the given timezone. Returns false if the string doesn't match.
-func parseTime(s string, loc *time.Location) (time.Time, bool) {
+// parseDate parses optional date tokens: "tomorrow", "+N" (days), "YYYY-MM-DD".
+// The returned time is midnight of the target day in loc.
+func parseDate(s string, loc *time.Location) (time.Time, bool) {
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+
+	switch strings.ToLower(s) {
+	case "tomorrow":
+		return today.AddDate(0, 0, 1), true
+	}
+	if strings.HasPrefix(s, "+") {
+		n, err := strconv.Atoi(s[1:])
+		if err == nil && n > 0 {
+			return today.AddDate(0, 0, n), true
+		}
+	}
+	// YYYY-MM-DD
+	if t, err := time.ParseInLocation("2006-01-02", s, loc); err == nil {
+		return t, true
+	}
+	return time.Time{}, false
+}
+
+// parseTimeOnDate parses "HH:MM" anchored to base. If base is zero, uses today.
+// Only auto-advances to the next day when no explicit date was given and the
+// time has already passed.
+func parseTimeOnDate(s string, base time.Time, loc *time.Location) (time.Time, bool) {
 	parts := strings.Split(s, ":")
 	if len(parts) != 2 {
 		return time.Time{}, false
@@ -152,14 +267,72 @@ func parseTime(s string, loc *time.Location) (time.Time, bool) {
 	if errH != nil || errM != nil || h < 0 || h > 23 || m < 0 || m > 59 {
 		return time.Time{}, false
 	}
-	now := time.Now().In(loc)
-	t := time.Date(now.Year(), now.Month(), now.Day(), h, m, 0, 0, loc)
-	// If the time has already passed today, schedule for tomorrow.
-	if t.Before(time.Now()) {
+
+	var anchor time.Time
+	if base.IsZero() {
+		now := time.Now().In(loc)
+		anchor = time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	} else {
+		b := base.In(loc)
+		anchor = time.Date(b.Year(), b.Month(), b.Day(), 0, 0, 0, 0, loc)
+	}
+
+	t := time.Date(anchor.Year(), anchor.Month(), anchor.Day(), h, m, 0, 0, loc)
+	// Auto-advance to tomorrow only when no explicit date was provided and the
+	// time has already passed today.
+	if base.IsZero() && t.Before(time.Now()) {
 		t = t.AddDate(0, 0, 1)
 	}
-	// Normalize to UTC so SQLite string comparisons are always consistent.
 	return t.UTC(), true
+}
+
+func formatPreview(input *services.CreateTaskInput, rawArgs string, loc *time.Location) string {
+	recurrenceLabel := map[domain.Recurrence]string{
+		domain.RecurrenceDaily:    "🔁 Daily",
+		domain.RecurrenceWeekly:   "🔁 Weekly",
+		domain.RecurrenceBiweekly: "🔁 Every 2 weeks",
+		domain.RecurrenceMonthly:  "🔁 Monthly",
+	}
+
+	lines := []string{
+		"📋 Nueva tarea:",
+		fmt.Sprintf("📝 %s", input.Title),
+		fmt.Sprintf("🏆 %d pts", input.Points),
+	}
+	if label, ok := recurrenceLabel[input.Recurrence]; ok {
+		lines = append(lines, label)
+	}
+	if input.DueAt != nil {
+		lines = append(lines, fmt.Sprintf("⏰ %s", formatDueDate(*input.DueAt, loc)))
+	}
+	// Hidden args line — read back by confirm/cancel handlers.
+	lines = append(lines, "#args:"+rawArgs)
+	return strings.Join(lines, "\n")
+}
+
+// formatDueDate formats a UTC timestamp as a human-readable local date/time.
+// Shows "Hoy" / "Mañana" for today and tomorrow. Omits time when it is midnight.
+func formatDueDate(t time.Time, loc *time.Location) string {
+	local := t.In(loc)
+	now := time.Now().In(loc)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, loc)
+	tomorrow := today.AddDate(0, 0, 1)
+	day := time.Date(local.Year(), local.Month(), local.Day(), 0, 0, 0, 0, loc)
+
+	var dateStr string
+	switch {
+	case day.Equal(today):
+		dateStr = "Hoy"
+	case day.Equal(tomorrow):
+		dateStr = "Mañana"
+	default:
+		dateStr = local.Format("Mon 02 Jan")
+	}
+
+	if local.Hour() == 0 && local.Minute() == 0 {
+		return dateStr
+	}
+	return fmt.Sprintf("%s, %s", dateStr, local.Format("15:04"))
 }
 
 func formatCreated(t *domain.Task, loc *time.Location) string {

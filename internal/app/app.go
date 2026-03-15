@@ -70,7 +70,8 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Command registry ──────────────────────────────────────────────────────
 	registry := commands.NewRegistry()
 	registry.Register(commands.NewStartCommand(bot, userSvc))
-	registry.Register(commands.NewAddTaskCommand(bot, userSvc, taskSvc, loc))
+	addTaskCmd := commands.NewAddTaskCommand(bot, userSvc, taskSvc, loc)
+	registry.Register(addTaskCmd)
 	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc))
 	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc, loc))
 	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
@@ -83,7 +84,7 @@ func New(cfg *config.Config) (*App, error) {
 	// Push the command list to Telegram so it appears in the "/" menu.
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
 		{Command: "start", Description: "Register and see the welcome message"},
-		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [HH:MM] <title>"},
+		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [date] [HH:MM] <title>"},
 		{Command: "tasks", Description: "List pending tasks"},
 		{Command: "done", Description: "Mark a task complete — /done <position>"},
 		{Command: "status", Description: "Show your points and streak"},
@@ -97,6 +98,8 @@ func New(cfg *config.Config) (*App, error) {
 	router := telegram.NewRouter(registry)
 	router.RegisterCallback("done:", doneCmd.Execute)
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
+	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, loc))
+	router.RegisterCallback("cancel_task:", commands.NewCancelTaskHandler(bot))
 	bot.SetHandler(router.Handle)
 
 	// ── Scheduler ─────────────────────────────────────────────────────────────
