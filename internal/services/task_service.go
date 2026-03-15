@@ -154,7 +154,7 @@ func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration,
 }
 
 func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error) {
-	return s.tasks.FindDueAndUnreminded(ctx, time.Now())
+	return s.tasks.FindDueAndUnreminded(ctx, time.Now().UTC())
 }
 
 func (s *taskService) MarkReminded(ctx context.Context, taskID int64) error {
