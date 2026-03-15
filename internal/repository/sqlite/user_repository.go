@@ -33,7 +33,7 @@ func (r *userRepository) Create(ctx context.Context, u *domain.User) error {
 	res, err := r.db.ExecContext(ctx,
 		`INSERT INTO users (telegram_id, username, first_name, points, streak, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		u.TelegramID, u.Username, u.FirstName, u.Points, u.Streak, u.CreatedAt, u.UpdatedAt,
+		u.TelegramID, u.Username, u.FirstName, u.Points, u.Streak, fmtTime(u.CreatedAt), fmtTime(u.UpdatedAt),
 	)
 	if err != nil {
 		return fmt.Errorf("create user: %w", err)
@@ -43,10 +43,10 @@ func (r *userRepository) Create(ctx context.Context, u *domain.User) error {
 }
 
 func (r *userRepository) Update(ctx context.Context, u *domain.User) error {
-	u.UpdatedAt = time.Now()
+	u.UpdatedAt = time.Now().UTC()
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE users SET username=?, first_name=?, points=?, streak=?, updated_at=? WHERE id=?`,
-		u.Username, u.FirstName, u.Points, u.Streak, u.UpdatedAt, u.ID,
+		u.Username, u.FirstName, u.Points, u.Streak, fmtTime(u.UpdatedAt), u.ID,
 	)
 	return err
 }
@@ -59,7 +59,7 @@ func (r *userRepository) AddPoints(ctx context.Context, userID int64, delta int)
 		`UPDATE users
 		 SET points = MAX(0, points + ?), updated_at = ?
 		 WHERE id = ?`,
-		delta, time.Now(), userID,
+		delta, fmtTime(time.Now().UTC()), userID,
 	)
 	if err != nil {
 		return fmt.Errorf("add points user %d: %w", userID, err)
