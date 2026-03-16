@@ -45,12 +45,18 @@ func New(cfg *config.Config) (*App, error) {
 
 	taskRepo := sqliterepo.NewTaskRepository(db, loc)
 	progRepo := sqliterepo.NewProgressRepository(db)
+	hydrationRepo := sqliterepo.NewHydrationRepository(db)
+	exerciseRepo := sqliterepo.NewExerciseHabitRepository(db)
+	pomodoroRepo := sqliterepo.NewPomodoroRepository(db)
 
 	// ── Services ──────────────────────────────────────────────────────────────
 	userSvc := services.NewUserService(userRepo)
 	taskSvc := services.NewTaskService(taskRepo, progRepo, userRepo)
 	pointsSvc := services.NewPointsService(userRepo, progRepo)
 	reportSvc := services.NewReportService(userRepo, taskRepo, progRepo)
+	hydrationSvc := services.NewHydrationService(hydrationRepo)
+	exerciseSvc := services.NewExerciseService(exerciseRepo)
+	pomodoroSvc := services.NewPomodoroService(pomodoroRepo, pointsSvc)
 
 	// ── Telegram bot ──────────────────────────────────────────────────────────
 	bot, err := telegram.New(cfg.TelegramToken, cfg.Debug)
@@ -80,6 +86,9 @@ func New(cfg *config.Config) (*App, error) {
 	// /done handles both text commands and inline-button callbacks; create once.
 	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
 	registry.Register(doneCmd)
+	registry.Register(commands.NewWaterCommand(bot, userSvc, hydrationSvc, loc))
+	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, loc))
+	registry.Register(commands.NewPomodoroCommand(bot, userSvc, pomodoroSvc))
 
 	// Push the command list to Telegram so it appears in the "/" menu.
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
@@ -90,6 +99,9 @@ func New(cfg *config.Config) (*App, error) {
 		{Command: "status", Description: "Show your points and streak"},
 		{Command: "report", Description: "Weekly summary"},
 		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
+		{Command: "water", Description: "Set daily hydration goal — /water <glasses>"},
+		{Command: "exercise", Description: "Set daily exercise schedule — /exercise <HH:MM> <duration>"},
+		{Command: "pomodoro", Description: "Start a pomodoro session — /pomodoro <duration>"},
 	}); err != nil {
 		return nil, err
 	}
@@ -100,6 +112,14 @@ func New(cfg *config.Config) (*App, error) {
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, loc))
 	router.RegisterCallback("cancel_task:", commands.NewCancelTaskHandler(bot))
+	// Hydration callbacks.
+	router.RegisterCallback("water_drank:", commands.NewWaterDrankHandler(bot, userSvc, hydrationSvc, pointsSvc, loc))
+	router.RegisterCallback("water_snooze:", commands.NewWaterSnoozeHandler(bot, userSvc, hydrationSvc))
+	// Exercise callbacks.
+	router.RegisterCallback("exercise_start:", commands.NewExerciseStartHandler(bot, userSvc, exerciseSvc))
+	router.RegisterCallback("exercise_snooze:", commands.NewExerciseSnoozeHandler(bot, userSvc, exerciseSvc))
+	// Pomodoro callbacks.
+	router.RegisterCallback("pomodoro_done:", commands.NewPomodoroDoneHandler(bot, userSvc, pomodoroSvc))
 	bot.SetHandler(router.Handle)
 
 	// ── Scheduler ─────────────────────────────────────────────────────────────
@@ -131,6 +151,18 @@ func New(cfg *config.Config) (*App, error) {
 	}
 	if err := sched.Register("nag", "* * * * *",
 		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute, cfg.MaxNags)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("hydration_reminder", "* * * * *",
+		jobs.HydrationReminderJob(bot, userSvc, hydrationSvc, loc)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("exercise_job", "* * * * *",
+		jobs.ExerciseJob(bot, userSvc, exerciseSvc, pointsSvc, loc)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("pomodoro_ticker", "* * * * *",
+		jobs.PomodoroTickerJob(bot, userSvc, pomodoroSvc)); err != nil {
 		return nil, err
 	}
 
