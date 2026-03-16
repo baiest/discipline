@@ -10,19 +10,23 @@ set -euo pipefail
 : "${VPS_HOST:?Set VPS_HOST before running (e.g. export VPS_HOST=your.vps.host)}"
 VPS_USER="${VPS_USER:-root}"
 VPS_DEPLOY_DIR="${VPS_DEPLOY_DIR:-/opt/discipline}"
-IMAGE_NAME="discipline"
-IMAGE_TAG="latest"
-ARCHIVE="/tmp/${IMAGE_NAME}.tar.gz"
 
-echo "==> Building image ${IMAGE_NAME}:${IMAGE_TAG}..."
-docker build -t "${IMAGE_NAME}:${IMAGE_TAG}" .
+IMAGES=("discipline-bot" "discipline-auth" "discipline-api")
+TARGETS=("bot" "auth" "api")
+ARCHIVE="/tmp/discipline-all.tar.gz"
 
-echo "==> Saving image to ${ARCHIVE}..."
-docker save "${IMAGE_NAME}:${IMAGE_TAG}" | gzip > "${ARCHIVE}"
+echo "==> Building images..."
+for i in "${!IMAGES[@]}"; do
+    echo "    → ${IMAGES[$i]}:latest (target: ${TARGETS[$i]})"
+    docker build --target "${TARGETS[$i]}" -t "${IMAGES[$i]}:latest" .
+done
+
+echo "==> Saving images to ${ARCHIVE}..."
+docker save "${IMAGES[@]/%/:latest}" | gzip > "${ARCHIVE}"
 
 echo "==> Sending files to ${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}..."
 ssh "${VPS_USER}@${VPS_HOST}" "mkdir -p ${VPS_DEPLOY_DIR}"
-scp "${ARCHIVE}" "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/${IMAGE_NAME}.tar.gz"
+scp "${ARCHIVE}" "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/discipline-all.tar.gz"
 
 echo "==> Triggering deploy on VPS..."
 ssh "${VPS_USER}@${VPS_HOST}" "DEPLOY_DIR=${VPS_DEPLOY_DIR} bash ${VPS_DEPLOY_DIR}/scripts/deploy.sh"

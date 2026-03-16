@@ -9,29 +9,56 @@ RUN go mod download
 
 COPY . .
 
-# CGO_ENABLED=0 is safe here — modernc.org/sqlite is pure Go.
+# CGO_ENABLED=0 is safe — modernc.org/sqlite is pure Go.
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
     go build -ldflags="-s -w" -o /bot ./cmd/bot
 
-# ── Runtime stage ─────────────────────────────────────────────────────────────
-FROM alpine:3.19
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -ldflags="-s -w" -o /auth ./cmd/auth
 
-# ca-certificates  → HTTPS to Telegram API
-# tzdata           → time.LoadLocation support for TIMEZONE env var
-RUN apk add --no-cache ca-certificates tzdata
+RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 \
+    go build -ldflags="-s -w" -o /api ./cmd/api
 
-# Create a dedicated non-root user and group.
+# ── Bot runtime ──────────────────────────────────────────────────────────────
+FROM alpine:3.19 AS bot
+
+RUN apk add --no-cache ca-certificates tzdata su-exec
 RUN addgroup -S botgroup && adduser -S botuser -G botgroup
 
 WORKDIR /app
-
 COPY --from=builder /bot /app/bot
-
-# Entrypoint script que arregla permisos antes de arrancar
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
 
 ENTRYPOINT ["/entrypoint.sh"]
 CMD ["/app/bot"]
 
+# ── Auth Service runtime ────────────────────────────────────────────────────
+FROM alpine:3.19 AS auth
+
 RUN apk add --no-cache ca-certificates tzdata su-exec
+RUN addgroup -S botgroup && adduser -S botuser -G botgroup
+
+WORKDIR /app
+COPY --from=builder /auth /app/auth
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+EXPOSE 8081
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["/app/auth"]
+
+# ── Task API runtime ────────────────────────────────────────────────────────
+FROM alpine:3.19 AS api
+
+RUN apk add --no-cache ca-certificates tzdata su-exec
+RUN addgroup -S botgroup && adduser -S botuser -G botgroup
+
+WORKDIR /app
+COPY --from=builder /api /app/api
+COPY entrypoint.sh /entrypoint.sh
+RUN chmod +x /entrypoint.sh
+
+EXPOSE 8080
+ENTRYPOINT ["/entrypoint.sh"]
+CMD ["/app/api"]

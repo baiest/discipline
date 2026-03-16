@@ -5,19 +5,18 @@
 set -euo pipefail
 
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/discipline}"
-IMAGE_NAME="discipline"
 
 mkdir -p "${DEPLOY_DIR}"
 cd "${DEPLOY_DIR}"
 
-echo "==> Loading image..."
-docker load < "${DEPLOY_DIR}/${IMAGE_NAME}.tar.gz"
+echo "==> Loading images..."
+docker load < "${DEPLOY_DIR}/discipline-all.tar.gz"
 
-echo "==> Restarting bot..."
+echo "==> Restarting services..."
 docker compose -f docker-compose.prod.yml up -d --remove-orphans
 
 echo "==> Cleaning up archive..."
-rm -f "${DEPLOY_DIR}/${IMAGE_NAME}.tar.gz"
+rm -f "${DEPLOY_DIR}/discipline-all.tar.gz"
 
 echo "==> Done. Container status:"
-docker compose ps
+docker compose -f docker-compose.prod.yml ps
