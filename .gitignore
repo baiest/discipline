@@ -13,3 +13,12 @@ bin/
 *.test
 *.out
 coverage.html
+
+# Logs
+*.log
+
+# Docker images
+*.tar.gz
+
+# Data
+discipline-data/

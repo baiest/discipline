@@ -23,11 +23,9 @@ docker save "${IMAGE_NAME}:${IMAGE_TAG}" | gzip > "${ARCHIVE}"
 echo "==> Sending files to ${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}..."
 ssh "${VPS_USER}@${VPS_HOST}" "mkdir -p ${VPS_DEPLOY_DIR}"
 scp "${ARCHIVE}" "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/${IMAGE_NAME}.tar.gz"
-scp docker-compose.prod.yml "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/docker-compose.yml"
-scp scripts/deploy.sh "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/deploy.sh"
 
 echo "==> Triggering deploy on VPS..."
-ssh "${VPS_USER}@${VPS_HOST}" "bash ${VPS_DEPLOY_DIR}/deploy.sh"
+ssh "${VPS_USER}@${VPS_HOST}" "DEPLOY_DIR=${VPS_DEPLOY_DIR} bash ${VPS_DEPLOY_DIR}/scripts/deploy.sh"
 
 echo "==> Cleaning up local archive..."
 rm -f "${ARCHIVE}"
