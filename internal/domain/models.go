@@ -74,5 +74,9 @@ type Report struct {
 	TasksPending int
 	TasksOverdue int
 	WeeklyPoints int
-	GeneratedAt  time.Time
+	// Habit counters for the last 7 days.
+	WeeklyHydrationGlasses int
+	WeeklyExerciseSessions int
+	WeeklyPomodoroBlocks   int
+	GeneratedAt            time.Time
 }
