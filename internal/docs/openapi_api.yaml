@@ -1,0 +1,437 @@
+openapi: "3.0.3"
+info:
+  title: Discipline — Task API
+  description: |
+    Habit/task management, pomodoro sessions, water tracking, and stats.
+    All endpoints require a valid JWT from the Auth Service.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8090
+    description: Local dev
+
+tags:
+  - name: Tasks
+    description: Task CRUD and completion
+  - name: Habits
+    description: Habit configuration (water, exercise)
+  - name: Pomodoro
+    description: Pomodoro focus sessions
+  - name: Water
+    description: Daily water intake tracking
+  - name: Stats
+    description: Daily statistics
+
+security:
+  - BearerAuth: []
+
+paths:
+  # ── Tasks ──────────────────────────────────────────────────────────────────
+  /tasks:
+    get:
+      tags: [Tasks]
+      summary: List pending tasks
+      responses:
+        "200":
+          description: List of pending tasks
+          content:
+            application/json:
+              example:
+                data:
+                  - id: 1
+                    title: Read 30 minutes
+                    description: ""
+                    points: 5
+                    status: pending
+                    recurrence: daily
+                    due_at: "2026-03-16T14:00:00Z"
+                    created_at: "2026-03-15T10:00:00Z"
+                  - id: 3
+                    title: Meditate
+                    description: ""
+                    points: 3
+                    status: pending
+                    recurrence: ""
+                    created_at: "2026-03-16T08:00:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+    post:
+      tags: [Tasks]
+      summary: Create a new task
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateTask"
+            example:
+              title: Study Go concurrency
+              description: Chapters 8-9
+              points: 5
+              recurrence: daily
+              due_at: "2026-03-17T10:00:00Z"
+      responses:
+        "201":
+          description: Task created
+          content:
+            application/json:
+              example:
+                data:
+                  id: 4
+                  title: Study Go concurrency
+                  description: Chapters 8-9
+                  points: 5
+                  status: pending
+                  recurrence: daily
+                  due_at: "2026-03-17T10:00:00Z"
+                  created_at: "2026-03-16T18:00:00Z"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /tasks/{id}/complete:
+    post:
+      tags: [Tasks]
+      summary: Mark a task as completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        "200":
+          description: Task completed, points awarded
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  title: Read 30 minutes
+                  points: 5
+                  status: done
+                  completed_at: "2026-03-16T18:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /tasks/{id}:
+    delete:
+      tags: [Tasks]
+      summary: Delete a task
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+          example: 1
+      responses:
+        "200":
+          description: Task deleted
+          content:
+            application/json:
+              example:
+                data:
+                  status: deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ── Habits ─────────────────────────────────────────────────────────────────
+  /habits:
+    get:
+      tags: [Habits]
+      summary: List all habits for the user
+      responses:
+        "200":
+          description: Habit configuration
+          content:
+            application/json:
+              example:
+                data:
+                  water:
+                    id: 1
+                    user_id: 1
+                    daily_goal: 8
+                    current_count: 3
+                    last_reset_date: "2026-03-16"
+                  exercise:
+                    id: 1
+                    user_id: 1
+                    exercise_time: "07:40"
+                    duration_minutes: 30
+                    enabled: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /habits/water:
+    post:
+      tags: [Habits]
+      summary: Set daily water goal
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [glasses_per_day]
+              properties:
+                glasses_per_day:
+                  type: integer
+                  minimum: 1
+            example:
+              glasses_per_day: 8
+      responses:
+        "200":
+          description: Water goal set
+          content:
+            application/json:
+              example:
+                data:
+                  glasses_per_day: 8
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /habits/exercise:
+    post:
+      tags: [Habits]
+      summary: Set exercise schedule
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [time, duration]
+              properties:
+                time:
+                  type: string
+                  description: "HH:MM format"
+                duration:
+                  type: integer
+                  description: Minutes
+            example:
+              time: "07:40"
+              duration: 30
+      responses:
+        "200":
+          description: Exercise schedule set
+          content:
+            application/json:
+              example:
+                data:
+                  time: "07:40"
+                  duration: 30
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ── Pomodoro ───────────────────────────────────────────────────────────────
+  /pomodoro/start:
+    post:
+      tags: [Pomodoro]
+      summary: Start a new pomodoro session
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                minutes:
+                  type: integer
+                  default: 25
+            example:
+              minutes: 25
+      responses:
+        "201":
+          description: Session started
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  user_id: 1
+                  total_pomodoros: 1
+                  current_pomodoro: 1
+                  phase: focus
+        "409":
+          description: A session is already active
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /pomodoro/complete:
+    post:
+      tags: [Pomodoro]
+      summary: Complete the current focus block
+      responses:
+        "200":
+          description: Focus block completed
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  phase: break
+                  current_pomodoro: 1
+        "404":
+          description: No active session
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /pomodoro/active:
+    get:
+      tags: [Pomodoro]
+      summary: Get the active pomodoro session
+      responses:
+        "200":
+          description: Active session (or null)
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  phase: focus
+                  current_pomodoro: 1
+                  total_pomodoros: 2
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ── Water ──────────────────────────────────────────────────────────────────
+  /water/drink:
+    post:
+      tags: [Water]
+      summary: Log one glass of water
+      responses:
+        "200":
+          description: Water logged
+          content:
+            application/json:
+              example:
+                data:
+                  current: 4
+                  goal: 8
+                  goal_reached: false
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /water/today:
+    get:
+      tags: [Water]
+      summary: Get today's hydration status
+      responses:
+        "200":
+          description: Hydration status
+          content:
+            application/json:
+              example:
+                data:
+                  current: 4
+                  goal: 8
+                  configured: true
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ── Stats ──────────────────────────────────────────────────────────────────
+  /stats/today:
+    get:
+      tags: [Stats]
+      summary: Get today's aggregated stats
+      responses:
+        "200":
+          description: Daily statistics
+          content:
+            application/json:
+              example:
+                data:
+                  points_today: 25
+                  tasks_completed: 3
+                  tasks_pending: 2
+                  water_glasses: 5
+                  water_goal: 8
+                  streak: 7
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  # ── Health ─────────────────────────────────────────────────────────────────
+  /health:
+    get:
+      tags: [Stats]
+      summary: Health check
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              example:
+                status: ok
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: JWT token from Auth Service (POST /auth/login)
+
+  schemas:
+    CreateTask:
+      type: object
+      required: [title]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        points:
+          type: integer
+          minimum: 1
+          default: 1
+        recurrence:
+          type: string
+          enum: ["", daily, weekly, biweekly, monthly]
+        due_at:
+          type: string
+          format: date-time
+          description: RFC3339
+
+    DataEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: missing_fields
+              message: Title is required
+
+    Unauthorized:
+      description: Not authenticated or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: invalid_token
+              message: Invalid or expired token

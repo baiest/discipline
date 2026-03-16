@@ -1,0 +1,350 @@
+openapi: "3.0.3"
+info:
+  title: Discipline — Auth Service
+  description: Authentication, authorization, plans, and quota management.
+  version: "1.0.0"
+servers:
+  - url: http://localhost:8081
+    description: Local dev
+
+tags:
+  - name: Auth
+    description: Registration, login, token management
+  - name: Plans
+    description: Subscription plans
+  - name: Subscription
+    description: User subscription management
+
+paths:
+  /auth/register:
+    post:
+      tags: [Auth]
+      summary: Create a new account
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInput"
+            example:
+              email: user@example.com
+              password: "securepass123"
+              first_name: Juan
+              last_name: Pérez
+      responses:
+        "201":
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+              example:
+                data:
+                  id: 1
+                  email: user@example.com
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "409":
+          description: Email already taken
+          content:
+            application/json:
+              example:
+                error:
+                  code: email_taken
+                  message: Email already registered
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      summary: Authenticate and receive JWT tokens
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Credentials"
+            example:
+              email: user@example.com
+              password: "securepass123"
+      responses:
+        "200":
+          description: Login successful
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DataEnvelope"
+              example:
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  refresh_token: eyJhbGciOiJIUzI1NiIs...
+                  expires_in: 3600
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/validate:
+    get:
+      tags: [Auth]
+      summary: Validate a Bearer token (used by Task API)
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Token is valid
+          content:
+            application/json:
+              example:
+                data:
+                  user_id: 1
+                  email: user@example.com
+                  role: user
+                  plan_slug: free
+                  permissions:
+                    - tasks.create
+                    - tasks.complete
+                    - tasks.delete
+                    - habits.create
+                    - pomodoro.start
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      summary: Get authenticated user profile
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: User profile
+          content:
+            application/json:
+              example:
+                data:
+                  id: 1
+                  email: user@example.com
+                  first_name: Juan
+                  last_name: Pérez
+                  role: user
+                  plan: free
+                  is_active: true
+                  created_at: "2026-01-15T10:30:00Z"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /auth/refresh:
+    post:
+      tags: [Auth]
+      summary: Exchange refresh token for new token pair
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [refresh_token]
+              properties:
+                refresh_token:
+                  type: string
+            example:
+              refresh_token: eyJhbGciOiJIUzI1NiIs...
+      responses:
+        "200":
+          description: New token pair
+          content:
+            application/json:
+              example:
+                data:
+                  access_token: eyJhbGciOiJIUzI1NiIs...
+                  refresh_token: eyJhbGciOiJIUzI1NiIs...
+                  expires_in: 3600
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /plans:
+    get:
+      tags: [Plans]
+      summary: List all available plans
+      responses:
+        "200":
+          description: List of plans
+          content:
+            application/json:
+              example:
+                data:
+                  - id: 1
+                    slug: free
+                    name: Free
+                    max_tasks: 10
+                    max_habits: 3
+                    max_pomodoros: 5
+                    price_monthly: 0
+                    is_active: true
+                  - id: 2
+                    slug: pro
+                    name: Pro
+                    max_tasks: 0
+                    max_habits: 0
+                    max_pomodoros: 0
+                    price_monthly: 999
+                    is_active: true
+
+  /plans/{slug}:
+    get:
+      tags: [Plans]
+      summary: Get plan details by slug
+      parameters:
+        - name: slug
+          in: path
+          required: true
+          schema:
+            type: string
+          example: free
+      responses:
+        "200":
+          description: Plan details
+        "404":
+          description: Plan not found
+
+  /subscribe:
+    post:
+      tags: [Subscription]
+      summary: Subscribe to a plan
+      security:
+        - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [plan_id]
+              properties:
+                plan_id:
+                  type: integer
+            example:
+              plan_id: 2
+      responses:
+        "201":
+          description: Subscription created
+        "409":
+          description: Already subscribed (cancel first)
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /subscribe/cancel:
+    post:
+      tags: [Subscription]
+      summary: Cancel current subscription
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Subscription cancelled
+          content:
+            application/json:
+              example:
+                data:
+                  status: cancelled
+        "404":
+          description: No active subscription
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /subscription:
+    get:
+      tags: [Subscription]
+      summary: Get current subscription
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Active subscription
+        "404":
+          description: No active subscription
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+
+  /health:
+    get:
+      tags: [Auth]
+      summary: Health check
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              example:
+                status: ok
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RegisterInput:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          minLength: 8
+        first_name:
+          type: string
+        last_name:
+          type: string
+
+    Credentials:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+
+    DataEnvelope:
+      type: object
+      properties:
+        data:
+          type: object
+
+    ErrorEnvelope:
+      type: object
+      properties:
+        error:
+          type: object
+          properties:
+            code:
+              type: string
+            message:
+              type: string
+
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: missing_fields
+              message: Email and password are required
+
+    Unauthorized:
+      description: Not authenticated or invalid token
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: invalid_token
+              message: Invalid or expired token
