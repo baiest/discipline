@@ -1,0 +1,57 @@
+package domain
+
+import "time"
+
+// HydrationHabit tracks a user's daily water intake goal and progress.
+// One row per user; current_count resets every day.
+type HydrationHabit struct {
+	ID            int64
+	UserID        int64
+	DailyGoal     int        // target glasses per day (1 glass = 250 ml)
+	CurrentCount  int        // glasses consumed today
+	LastResetDate string     // YYYY-MM-DD in app timezone; used to detect day rollover
+	NextRemindAt  *time.Time // when to fire the next hydration reminder
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
+}
+
+// ExerciseHabit stores a user's daily exercise schedule and live session state.
+// One row per user; ExerciseStartedAt is set when the user taps ▶ Start and
+// cleared when the scheduler confirms completion.
+type ExerciseHabit struct {
+	ID                int64
+	UserID            int64
+	ExerciseTime      string     // HH:MM in configured app timezone (e.g. "07:40")
+	DurationMinutes   int        // session length in minutes
+	Enabled           bool
+	NextRemindAt      *time.Time // nil → use ExerciseTime; non-nil → snooze override
+	LastRemindedAt    *time.Time // most-recent reminder timestamp (dedup guard)
+	ExerciseStartedAt *time.Time // set when user taps ▶ Start
+	LastCompletedAt   *time.Time // set when the scheduler awards completion points
+	CreatedAt         time.Time
+	UpdatedAt         time.Time
+}
+
+// PomodoroPhase is the current state within a pomodoro session.
+type PomodoroPhase string
+
+const (
+	PomodoroFocus PomodoroPhase = "focus"
+	PomodoroBreak PomodoroPhase = "break"
+	PomodoroDone  PomodoroPhase = "done"
+)
+
+// PomodoroSession represents an active pomodoro work session.
+// TotalPomodoros = floor(requestedMinutes / pomodoroDuration).
+type PomodoroSession struct {
+	ID              int64
+	UserID          int64
+	TotalPomodoros  int
+	CurrentPomodoro int           // 1-based index of the currently active pomodoro
+	Phase           PomodoroPhase // focus | break | done
+	PhaseStartedAt  time.Time     // when the current phase began
+	ChatID          int64         // Telegram chat to send messages to
+	MessageID       int           // message_id of last bot message (for reference)
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}

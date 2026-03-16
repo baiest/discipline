@@ -63,3 +63,59 @@ type ProgressRepository interface {
 	FindByUserIDSince(ctx context.Context, userID int64, since time.Time) ([]*domain.Progress, error)
 	SumPointsByUserIDSince(ctx context.Context, userID int64, since time.Time) (int, error)
 }
+
+// HydrationRepository manages per-user daily water intake records.
+type HydrationRepository interface {
+	// Upsert inserts or replaces the habit row for the user.
+	Upsert(ctx context.Context, h *domain.HydrationHabit) error
+	// FindByUserID returns the user's hydration habit, or nil if not set.
+	FindByUserID(ctx context.Context, userID int64) (*domain.HydrationHabit, error)
+	// IncrementAndGet atomically increments current_count and returns the new
+	// count together with the daily goal.
+	IncrementAndGet(ctx context.Context, userID int64) (currentCount, goal int, err error)
+	// ResetIfNewDay clears current_count and updates last_reset_date when today
+	// (YYYY-MM-DD) differs from the stored value.
+	ResetIfNewDay(ctx context.Context, userID int64, today string) error
+	// SetNextRemindAt schedules the next reminder timestamp.
+	SetNextRemindAt(ctx context.Context, userID int64, at time.Time) error
+	// FindDueReminders returns habits whose next_remind_at <= now.
+	FindDueReminders(ctx context.Context, now time.Time) ([]*domain.HydrationHabit, error)
+}
+
+// ExerciseHabitRepository manages per-user exercise schedule and session state.
+type ExerciseHabitRepository interface {
+	// Upsert inserts or replaces the habit row for the user.
+	Upsert(ctx context.Context, e *domain.ExerciseHabit) error
+	// FindByUserID returns the user's exercise habit, or nil if not set.
+	FindByUserID(ctx context.Context, userID int64) (*domain.ExerciseHabit, error)
+	// FindAllEnabled returns all habits with enabled = 1.
+	FindAllEnabled(ctx context.Context) ([]*domain.ExerciseHabit, error)
+	// MarkReminded stamps last_reminded_at and clears next_remind_at.
+	MarkReminded(ctx context.Context, userID int64, at time.Time) error
+	// SetNextRemindAt overrides the schedule for a single snooze window.
+	SetNextRemindAt(ctx context.Context, userID int64, at time.Time) error
+	// MarkStarted records when the user pressed ▶ Start.
+	MarkStarted(ctx context.Context, userID int64, at time.Time) error
+	// MarkCompleted clears exercise_started_at and records the completion time.
+	MarkCompleted(ctx context.Context, userID int64, at time.Time) error
+	// FindStartedBefore returns habits where exercise_started_at <= before
+	// (workout timer has expired).
+	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
+}
+
+// PomodoroRepository manages pomodoro work sessions.
+type PomodoroRepository interface {
+	// Create inserts a new session and sets its ID.
+	Create(ctx context.Context, s *domain.PomodoroSession) error
+	// FindByID returns the session, or nil if not found.
+	FindByID(ctx context.Context, id int64) (*domain.PomodoroSession, error)
+	// FindActiveByUserID returns the in-progress session (phase != done) for
+	// the user, or nil if none.
+	FindActiveByUserID(ctx context.Context, userID int64) (*domain.PomodoroSession, error)
+	// Update persists all mutable fields (phase, current_pomodoro,
+	// phase_started_at, message_id, updated_at).
+	Update(ctx context.Context, s *domain.PomodoroSession) error
+	// FindBreaksEndedBefore returns break-phase sessions whose phase_started_at
+	// is older than before (5-minute break has elapsed).
+	FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
+}

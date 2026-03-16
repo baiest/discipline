@@ -99,5 +99,53 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN reminded_at DATETIME`)
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN nag_count INTEGER NOT NULL DEFAULT 0`)
 
+	habitsSchema := `
+	CREATE TABLE IF NOT EXISTS hydration (
+		id              INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id         INTEGER  NOT NULL UNIQUE REFERENCES users(id),
+		daily_goal      INTEGER  NOT NULL DEFAULT 8,
+		current_count   INTEGER  NOT NULL DEFAULT 0,
+		last_reset_date TEXT     NOT NULL DEFAULT '',
+		next_remind_at  DATETIME,
+		created_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at      DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS exercise_habits (
+		id                  INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id             INTEGER  NOT NULL UNIQUE REFERENCES users(id),
+		exercise_time       TEXT     NOT NULL DEFAULT '07:00',
+		duration_minutes    INTEGER  NOT NULL DEFAULT 10,
+		enabled             INTEGER  NOT NULL DEFAULT 1,
+		next_remind_at      DATETIME,
+		last_reminded_at    DATETIME,
+		exercise_started_at DATETIME,
+		last_completed_at   DATETIME,
+		created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE TABLE IF NOT EXISTS pomodoro_sessions (
+		id               INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id          INTEGER  NOT NULL REFERENCES users(id),
+		total_pomodoros  INTEGER  NOT NULL,
+		current_pomodoro INTEGER  NOT NULL DEFAULT 1,
+		phase            TEXT     NOT NULL DEFAULT 'focus',
+		phase_started_at DATETIME NOT NULL,
+		chat_id          INTEGER  NOT NULL,
+		message_id       INTEGER  NOT NULL DEFAULT 0,
+		created_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+
+	CREATE INDEX IF NOT EXISTS idx_hydration_user ON hydration(user_id);
+	CREATE INDEX IF NOT EXISTS idx_exercise_user  ON exercise_habits(user_id);
+	CREATE INDEX IF NOT EXISTS idx_pomodoro_user  ON pomodoro_sessions(user_id);
+	CREATE INDEX IF NOT EXISTS idx_pomodoro_phase ON pomodoro_sessions(phase);
+	`
+	if _, err := db.ExecContext(ctx, habitsSchema); err != nil {
+		return fmt.Errorf("habits schema: %w", err)
+	}
+
 	return nil
 }
