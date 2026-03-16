@@ -22,7 +22,7 @@ func TestDailyResetJob_MarksOverdueAndDeductsPoints(t *testing.T) {
 	userRepo := &testutil.MockUserRepo{}
 	pointsSvc := &testutil.MockPointsService{}
 
-	job := jobs.DailyResetJob(taskRepo, userRepo, pointsSvc)
+	job := jobs.DailyResetJob(taskRepo, userRepo, &testutil.MockProgressRepo{}, pointsSvc)
 	job(context.Background())
 
 	c.Len(taskRepo.Updated, 2)
@@ -37,7 +37,7 @@ func TestDailyResetJob_NoOverdueTasks(t *testing.T) {
 	taskRepo := &testutil.MockTaskRepo{Tasks: nil}
 	pointsSvc := &testutil.MockPointsService{}
 
-	job := jobs.DailyResetJob(taskRepo, &testutil.MockUserRepo{}, pointsSvc)
+	job := jobs.DailyResetJob(taskRepo, &testutil.MockUserRepo{}, &testutil.MockProgressRepo{}, pointsSvc)
 	job(context.Background())
 
 	c.Empty(taskRepo.Updated)
@@ -49,7 +49,7 @@ func TestDailyResetJob_FindError(t *testing.T) {
 	taskRepo := &testutil.MockTaskRepo{FindErr: errors.New("db error")}
 	pointsSvc := &testutil.MockPointsService{}
 
-	job := jobs.DailyResetJob(taskRepo, &testutil.MockUserRepo{}, pointsSvc)
+	job := jobs.DailyResetJob(taskRepo, &testutil.MockUserRepo{}, &testutil.MockProgressRepo{}, pointsSvc)
 	job(context.Background()) // should not panic
 
 	c.Empty(pointsSvc.DeductCalls)

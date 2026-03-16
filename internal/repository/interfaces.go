@@ -14,6 +14,10 @@ type UserRepository interface {
 	Create(ctx context.Context, user *domain.User) error
 	Update(ctx context.Context, user *domain.User) error
 	FindAll(ctx context.Context) ([]*domain.User, error)
+	// IncrementStreak atomically adds 1 to the user's streak counter.
+	IncrementStreak(ctx context.Context, userID int64) error
+	// ResetStreak sets the user's streak counter to 0.
+	ResetStreak(ctx context.Context, userID int64) error
 }
 
 // TaskRepository defines persistence operations for tasks.
@@ -62,6 +66,9 @@ type ProgressRepository interface {
 	FindByUserID(ctx context.Context, userID int64) ([]*domain.Progress, error)
 	FindByUserIDSince(ctx context.Context, userID int64, since time.Time) ([]*domain.Progress, error)
 	SumPointsByUserIDSince(ctx context.Context, userID int64, since time.Time) (int, error)
+	// FindUsersWithTaskCompletionSince returns distinct user IDs that have at least
+	// one task-completion progress entry (task_id IS NOT NULL) since the given time.
+	FindUsersWithTaskCompletionSince(ctx context.Context, since time.Time) ([]int64, error)
 }
 
 // HydrationRepository manages per-user daily water intake records.

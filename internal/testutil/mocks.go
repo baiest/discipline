@@ -156,6 +156,70 @@ type MockReportService struct {
 func (m *MockReportService) GenerateReport(_ context.Context, _ int64) (*domain.Report, error) {
 	return m.Report, m.Err
 }
+func (m *MockReportService) GetDailyPoints(_ context.Context, _ int64, _ time.Time) (int, error) {
+	return 0, m.Err
+}
+
+// --- HydrationService mock ---
+
+type MockHydrationService struct{}
+
+func (m *MockHydrationService) SetGoal(_ context.Context, _ int64, _ int) error { return nil }
+func (m *MockHydrationService) DrinkGlass(_ context.Context, _ int64, _ string) (int, int, bool, error) {
+	return 0, 0, false, nil
+}
+func (m *MockHydrationService) SnoozeReminder(_ context.Context, _ int64, _ int) error { return nil }
+func (m *MockHydrationService) GetHabit(_ context.Context, _ int64) (*domain.HydrationHabit, error) {
+	return nil, nil
+}
+func (m *MockHydrationService) FindDueReminders(_ context.Context) ([]*domain.HydrationHabit, error) {
+	return nil, nil
+}
+func (m *MockHydrationService) SetNextRemindAt(_ context.Context, _ int64, _ time.Time) error {
+	return nil
+}
+
+// --- ExerciseService mock ---
+
+type MockExerciseService struct{}
+
+func (m *MockExerciseService) SetSchedule(_ context.Context, _ int64, _ string, _ int) error {
+	return nil
+}
+func (m *MockExerciseService) GetHabit(_ context.Context, _ int64) (*domain.ExerciseHabit, error) {
+	return nil, nil
+}
+func (m *MockExerciseService) FindAllEnabled(_ context.Context) ([]*domain.ExerciseHabit, error) {
+	return nil, nil
+}
+func (m *MockExerciseService) MarkReminded(_ context.Context, _ int64) error   { return nil }
+func (m *MockExerciseService) SnoozeReminder(_ context.Context, _ int64, _ int) error { return nil }
+func (m *MockExerciseService) StartSession(_ context.Context, _ int64) error   { return nil }
+func (m *MockExerciseService) FindStartedBefore(_ context.Context, _ time.Time) ([]*domain.ExerciseHabit, error) {
+	return nil, nil
+}
+func (m *MockExerciseService) CompleteSession(_ context.Context, _ int64) error { return nil }
+
+// --- PomodoroService mock ---
+
+type MockPomodoroService struct{}
+
+func (m *MockPomodoroService) StartSession(_ context.Context, _, _ int64, _ int) (*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) CompleteFocus(_ context.Context, _, _ int64) (*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) AdvanceFromBreak(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) FindActiveSession(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) FindBreaksEndedBefore(_ context.Context, _ time.Time) ([]*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) SetMessageID(_ context.Context, _ int64, _ int) error { return nil }
 
 // --- UserRepository mock ---
 
@@ -191,6 +255,8 @@ func (m *MockUserRepo) FindAll(_ context.Context) ([]*domain.User, error) {
 func (m *MockUserRepo) AddPoints(_ context.Context, _ int64, _ int) error {
 	return m.PointsErr
 }
+func (m *MockUserRepo) IncrementStreak(_ context.Context, _ int64) error { return nil }
+func (m *MockUserRepo) ResetStreak(_ context.Context, _ int64) error     { return nil }
 
 // --- TaskRepository mock ---
 
@@ -281,4 +347,7 @@ func (m *MockProgressRepo) FindByUserIDSince(_ context.Context, _ int64, _ time.
 }
 func (m *MockProgressRepo) SumPointsByUserIDSince(_ context.Context, _ int64, _ time.Time) (int, error) {
 	return m.Sum, m.SumErr
+}
+func (m *MockProgressRepo) FindUsersWithTaskCompletionSince(_ context.Context, _ time.Time) ([]int64, error) {
+	return nil, nil
 }

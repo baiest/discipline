@@ -10,26 +10,31 @@ import (
 	"github.com/baiest/discipline/internal/services"
 )
 
-// DailyResetJob returns a job that marks overdue tasks and applies point
-// penalties. Designed for the "0 0 * * *" (midnight) schedule.
+// DailyResetJob returns a job that marks overdue tasks, applies point
+// penalties, and updates streaks. Designed for the "0 0 * * *" (midnight) schedule.
 func DailyResetJob(
 	taskRepo repository.TaskRepository,
 	userRepo repository.UserRepository,
+	progRepo repository.ProgressRepository,
 	points services.PointsService,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
-		overdue, err := taskRepo.FindOverdue(ctx, time.Now().UTC())
+		now := time.Now().UTC()
+		overdue, err := taskRepo.FindOverdue(ctx, now)
 		if err != nil {
 			log.Printf("reset job: find overdue tasks: %v", err)
 			return
 		}
 
+		overdueUserIDs := map[int64]bool{}
 		for _, t := range overdue {
 			t.Status = domain.TaskStatusOverdue
 			if err := taskRepo.Update(ctx, t); err != nil {
 				log.Printf("reset job: mark task %d overdue: %v", t.ID, err)
 				continue
 			}
+
+			overdueUserIDs[t.UserID] = true
 
 			// Deduct half the task's value as a penalty.
 			penalty := t.Points / 2
@@ -38,6 +43,29 @@ func DailyResetJob(
 			}
 			if err := points.DeductPoints(ctx, t.UserID, penalty, "Overdue penalty: "+t.Title); err != nil {
 				log.Printf("reset job: deduct points user %d: %v", t.UserID, err)
+			}
+		}
+
+		// Reset streak for every user whose tasks went overdue.
+		for userID := range overdueUserIDs {
+			if err := userRepo.ResetStreak(ctx, userID); err != nil {
+				log.Printf("reset job: reset streak user %d: %v", userID, err)
+			}
+		}
+
+		// Increment streak for users who completed at least one task in the
+		// last 24 hours and had no overdue tasks.
+		since := now.Add(-24 * time.Hour)
+		completedUsers, err := progRepo.FindUsersWithTaskCompletionSince(ctx, since)
+		if err != nil {
+			log.Printf("reset job: find completions: %v", err)
+			return
+		}
+		for _, userID := range completedUsers {
+			if !overdueUserIDs[userID] {
+				if err := userRepo.IncrementStreak(ctx, userID); err != nil {
+					log.Printf("reset job: increment streak user %d: %v", userID, err)
+				}
 			}
 		}
 

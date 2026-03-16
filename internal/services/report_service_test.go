@@ -21,6 +21,8 @@ func (r *reportUserRepo) FindByID(context.Context, int64) (*domain.User, error) 
 func (r *reportUserRepo) Create(context.Context, *domain.User) error                    { return nil }
 func (r *reportUserRepo) Update(context.Context, *domain.User) error                    { return nil }
 func (r *reportUserRepo) FindAll(context.Context) ([]*domain.User, error)               { return nil, nil }
+func (r *reportUserRepo) IncrementStreak(context.Context, int64) error                  { return nil }
+func (r *reportUserRepo) ResetStreak(context.Context, int64) error                      { return nil }
 
 type reportTaskRepo struct {
 	tasks   []*domain.Task
@@ -55,6 +57,9 @@ func (r *reportProgressRepo) FindByUserIDSince(context.Context, int64, time.Time
 }
 func (r *reportProgressRepo) SumPointsByUserIDSince(context.Context, int64, time.Time) (int, error) {
 	return r.sum, r.sumErr
+}
+func (r *reportProgressRepo) FindUsersWithTaskCompletionSince(context.Context, time.Time) ([]int64, error) {
+	return nil, nil
 }
 
 func TestReportService_GenerateReport(t *testing.T) {

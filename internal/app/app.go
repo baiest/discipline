@@ -138,7 +138,7 @@ func New(cfg *config.Config) (*App, error) {
 	}
 	log.Printf("app: daily reminder scheduled at %02d:%02d (%s)", cfg.ReminderHour, cfg.ReminderMinute, cfg.Timezone)
 	if err := sched.Register("daily_reset", "0 0 * * *",
-		jobs.DailyResetJob(taskRepo, userRepo, pointsSvc)); err != nil {
+		jobs.DailyResetJob(taskRepo, userRepo, progRepo, pointsSvc)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("weekly_report", "0 9 * * 0",

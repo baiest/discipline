@@ -67,6 +67,20 @@ func (r *userRepository) AddPoints(ctx context.Context, userID int64, delta int)
 	return nil
 }
 
+func (r *userRepository) IncrementStreak(ctx context.Context, userID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE users SET streak = streak + 1, updated_at = ? WHERE id = ?`,
+		fmtTime(time.Now().UTC()), userID)
+	return err
+}
+
+func (r *userRepository) ResetStreak(ctx context.Context, userID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE users SET streak = 0, updated_at = ? WHERE id = ?`,
+		fmtTime(time.Now().UTC()), userID)
+	return err
+}
+
 func (r *userRepository) FindAll(ctx context.Context) ([]*domain.User, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT id, telegram_id, username, first_name, points, streak, created_at, updated_at

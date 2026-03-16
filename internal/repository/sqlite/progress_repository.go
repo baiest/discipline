@@ -51,6 +51,25 @@ func (r *progressRepository) SumPointsByUserIDSince(ctx context.Context, userID 
 	return int(total.Int64), nil
 }
 
+func (r *progressRepository) FindUsersWithTaskCompletionSince(ctx context.Context, since time.Time) ([]int64, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT DISTINCT user_id FROM progress WHERE task_id IS NOT NULL AND created_at >= ?`,
+		fmtTime(since))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return nil, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
+}
+
 func (r *progressRepository) query(ctx context.Context, q string, args ...any) ([]*domain.Progress, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {

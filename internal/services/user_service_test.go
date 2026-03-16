@@ -38,6 +38,8 @@ func (m *mockUserRepo) Update(_ context.Context, u *domain.User) error {
 func (m *mockUserRepo) FindAll(context.Context) ([]*domain.User, error) {
 	return m.users, m.findErr
 }
+func (m *mockUserRepo) IncrementStreak(context.Context, int64) error { return nil }
+func (m *mockUserRepo) ResetStreak(context.Context, int64) error     { return nil }
 
 func TestUserService_GetOrCreate_ExistingUser(t *testing.T) {
 	c := require.New(t)

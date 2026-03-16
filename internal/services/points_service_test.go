@@ -24,6 +24,8 @@ func (r *atomicUserRepo) Create(context.Context, *domain.User) error            
 func (r *atomicUserRepo) Update(context.Context, *domain.User) error                    { return nil }
 func (r *atomicUserRepo) FindAll(context.Context) ([]*domain.User, error)               { return nil, nil }
 func (r *atomicUserRepo) AddPoints(_ context.Context, _ int64, _ int) error             { return r.pointsErr }
+func (r *atomicUserRepo) IncrementStreak(context.Context, int64) error                  { return nil }
+func (r *atomicUserRepo) ResetStreak(context.Context, int64) error                      { return nil }
 
 // simpleUserRepo implements only UserRepository (no AddPoints).
 type simpleUserRepo struct {
@@ -37,6 +39,8 @@ func (r *simpleUserRepo) FindByID(context.Context, int64) (*domain.User, error) 
 func (r *simpleUserRepo) Create(context.Context, *domain.User) error                    { return nil }
 func (r *simpleUserRepo) Update(context.Context, *domain.User) error                    { return nil }
 func (r *simpleUserRepo) FindAll(context.Context) ([]*domain.User, error)               { return nil, nil }
+func (r *simpleUserRepo) IncrementStreak(context.Context, int64) error                  { return nil }
+func (r *simpleUserRepo) ResetStreak(context.Context, int64) error                      { return nil }
 
 type mockProgressRepo struct {
 	created   []*domain.Progress
@@ -53,6 +57,9 @@ func (m *mockProgressRepo) FindByUserIDSince(context.Context, int64, time.Time) 
 }
 func (m *mockProgressRepo) SumPointsByUserIDSince(context.Context, int64, time.Time) (int, error) {
 	return 0, nil
+}
+func (m *mockProgressRepo) FindUsersWithTaskCompletionSince(context.Context, time.Time) ([]int64, error) {
+	return nil, nil
 }
 
 func TestPointsService_AwardPoints_Atomic(t *testing.T) {
