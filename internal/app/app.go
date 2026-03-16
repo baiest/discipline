@@ -89,6 +89,7 @@ func New(cfg *config.Config) (*App, error) {
 	registry.Register(commands.NewWaterCommand(bot, userSvc, hydrationSvc, loc))
 	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, loc))
 	registry.Register(commands.NewPomodoroCommand(bot, userSvc, pomodoroSvc))
+	registry.Register(commands.NewLinkCommand(bot, cfg.JWTSecret, cfg.AuthPublicURL))
 
 	// Push the command list to Telegram so it appears in the "/" menu.
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
@@ -102,6 +103,7 @@ func New(cfg *config.Config) (*App, error) {
 		{Command: "water", Description: "Set daily hydration goal — /water <glasses>"},
 		{Command: "exercise", Description: "Set daily exercise schedule — /exercise <HH:MM> <duration>"},
 		{Command: "pomodoro", Description: "Start a pomodoro session — /pomodoro <duration>"},
+		{Command: "login", Description: "Get a link to access the dashboard"},
 	}); err != nil {
 		return nil, err
 	}

@@ -34,6 +34,13 @@ type Config struct {
 	// marked overdue and nagging stops. Default: 3.
 	// Set via MAX_NAGS=5
 	MaxNags int
+	// JWTSecret is the shared HMAC secret used to sign Telegram link tokens.
+	// Must match the Auth Service's JWT_SECRET. If empty, /link is disabled.
+	JWTSecret string
+	// AuthPublicURL is the externally reachable base URL of the Auth Service.
+	// Used by /login to build the button URL sent to the user.
+	// e.g. "https://auth.yourdomain.com"  Default: "http://localhost:8081"
+	AuthPublicURL string
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -116,6 +123,13 @@ func Load() (*Config, error) {
 		maxNags = v
 	}
 
+	jwtSecret := os.Getenv("JWT_SECRET")
+
+	authPublicURL := os.Getenv("AUTH_PUBLIC_URL")
+	if authPublicURL == "" {
+		authPublicURL = "http://localhost:8081"
+	}
+
 	return &Config{
 		TelegramToken:    token,
 		DatabaseURL:      dbURL,
@@ -128,5 +142,7 @@ func Load() (*Config, error) {
 		MaxSchedulerJobs: maxJobs,
 		NagAfterMinutes:  nagAfterMinutes,
 		MaxNags:          maxNags,
+		JWTSecret:        jwtSecret,
+		AuthPublicURL:    authPublicURL,
 	}, nil
 }
