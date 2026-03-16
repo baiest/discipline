@@ -107,7 +107,7 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	// ── Router ────────────────────────────────────────────────────────────────
-	router := telegram.NewRouter(registry)
+	router := telegram.NewRouter(registry, bot)
 	router.RegisterCallback("done:", doneCmd.Execute)
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, loc))

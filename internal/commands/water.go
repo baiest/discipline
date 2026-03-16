@@ -57,7 +57,7 @@ func (c *waterCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 
 	ml := goal * 250
 	reply := tgbotapi.NewMessage(chatID, fmt.Sprintf(
-		"💧 *Hydration goal set!*\n\n🥅 %d glasses/day (%d ml)\nI'll remind you throughout the day\\.",
+		"💧 *Hydration goal set\\!*\n\n🥅 %d glasses/day \\(%d ml\\)\nI'll remind you throughout the day\\.",
 		goal, ml,
 	))
 	reply.ParseMode = tgbotapi.ModeMarkdownV2

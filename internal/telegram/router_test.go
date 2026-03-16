@@ -10,14 +10,19 @@ import (
 )
 
 type mockExecutor struct {
-	called     string
-	err        error
+	called string
+	err    error
 }
 
 func (m *mockExecutor) Execute(_ context.Context, name string, _ tgbotapi.Update) error {
 	m.called = name
 	return m.err
 }
+
+type mockSender struct{}
+
+func (m *mockSender) Send(_ context.Context, _ tgbotapi.Chattable) error { return nil }
+func (m *mockSender) AnswerCallback(_ context.Context, _, _ string) error { return nil }
 
 func makeCommandUpdate(cmd string) tgbotapi.Update {
 	return tgbotapi.Update{
@@ -35,7 +40,7 @@ func makeCommandUpdate(cmd string) tgbotapi.Update {
 func TestRouter_DispatchCommand(t *testing.T) {
 	c := require.New(t)
 	exec := &mockExecutor{}
-	router := NewRouter(exec)
+	router := NewRouter(exec, &mockSender{})
 
 	err := router.Handle(context.Background(), makeCommandUpdate("tasks"))
 	c.NoError(err)
@@ -45,7 +50,7 @@ func TestRouter_DispatchCommand(t *testing.T) {
 func TestRouter_CommandError(t *testing.T) {
 	c := require.New(t)
 	exec := &mockExecutor{err: errors.New("cmd fail")}
-	router := NewRouter(exec)
+	router := NewRouter(exec, &mockSender{})
 
 	err := router.Handle(context.Background(), makeCommandUpdate("boom"))
 	c.EqualError(err, "cmd fail")
@@ -54,7 +59,7 @@ func TestRouter_CommandError(t *testing.T) {
 func TestRouter_DispatchCallback(t *testing.T) {
 	c := require.New(t)
 	exec := &mockExecutor{}
-	router := NewRouter(exec)
+	router := NewRouter(exec, &mockSender{})
 
 	called := false
 	router.RegisterCallback("done:", func(_ context.Context, _ tgbotapi.Update) error {
@@ -75,7 +80,7 @@ func TestRouter_DispatchCallback(t *testing.T) {
 
 func TestRouter_UnmatchedCallback(t *testing.T) {
 	c := require.New(t)
-	router := NewRouter(&mockExecutor{})
+	router := NewRouter(&mockExecutor{}, &mockSender{})
 
 	update := tgbotapi.Update{
 		CallbackQuery: &tgbotapi.CallbackQuery{
@@ -89,14 +94,14 @@ func TestRouter_UnmatchedCallback(t *testing.T) {
 
 func TestRouter_EmptyUpdate(t *testing.T) {
 	c := require.New(t)
-	router := NewRouter(&mockExecutor{})
+	router := NewRouter(&mockExecutor{}, &mockSender{})
 	err := router.Handle(context.Background(), tgbotapi.Update{})
 	c.NoError(err)
 }
 
 func BenchmarkRouter_Handle(b *testing.B) {
 	exec := &mockExecutor{}
-	router := NewRouter(exec)
+	router := NewRouter(exec, &mockSender{})
 	router.RegisterCallback("done:", func(_ context.Context, _ tgbotapi.Update) error { return nil })
 	router.RegisterCallback("fail:", func(_ context.Context, _ tgbotapi.Update) error { return nil })
 	update := makeCommandUpdate("tasks")

@@ -18,13 +18,15 @@ type CommandExecutor interface {
 type Router struct {
 	commands  CommandExecutor
 	callbacks map[string]Handler // keyed by data prefix (e.g. "done:")
+	sender    Sender
 }
 
 // NewRouter creates a Router that routes commands through the given executor.
-func NewRouter(commands CommandExecutor) *Router {
+func NewRouter(commands CommandExecutor, sender Sender) *Router {
 	return &Router{
 		commands:  commands,
 		callbacks: make(map[string]Handler),
+		sender:    sender,
 	}
 }
 
@@ -41,6 +43,13 @@ func (r *Router) Handle(ctx context.Context, update tgbotapi.Update) error {
 		name := update.Message.Command()
 		if err := r.commands.Execute(ctx, name, update); err != nil {
 			log.Printf("router: command /%s error: %v", name, err)
+			errSend := r.sender.Send(ctx, tgbotapi.NewMessage(update.Message.Chat.ID,
+				"⚠️ Something went wrong. Please try again."))
+
+			if errSend != nil {
+				log.Printf("router: failed to send error message: %v", errSend)
+			}
+
 			return err
 		}
 
