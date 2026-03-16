@@ -66,3 +66,59 @@ type PointsService interface {
 type ReportService interface {
 	GenerateReport(ctx context.Context, userID int64) (*domain.Report, error)
 }
+
+// HydrationService manages daily water intake tracking per user.
+type HydrationService interface {
+	// SetGoal upserts the user's daily water goal and schedules the first reminder.
+	SetGoal(ctx context.Context, userID int64, glassesPerDay int) error
+	// DrinkGlass increments today's count (resetting on day rollover) and
+	// returns (newCount, goal, goalReached).
+	DrinkGlass(ctx context.Context, userID int64, today string) (current int, goal int, goalReached bool, err error)
+	// SnoozeReminder pushes next_remind_at forward by snoozeMinutes.
+	SnoozeReminder(ctx context.Context, userID int64, snoozeMinutes int) error
+	// GetHabit returns the user's hydration habit, or nil if not configured.
+	GetHabit(ctx context.Context, userID int64) (*domain.HydrationHabit, error)
+	// FindDueReminders returns all habits whose reminder is now due.
+	FindDueReminders(ctx context.Context) ([]*domain.HydrationHabit, error)
+	// SetNextRemindAt updates next_remind_at after a reminder has been sent.
+	SetNextRemindAt(ctx context.Context, userID int64, at time.Time) error
+}
+
+// ExerciseService manages daily exercise schedule and live session state.
+type ExerciseService interface {
+	// SetSchedule upserts the user's exercise time and session duration.
+	SetSchedule(ctx context.Context, userID int64, timeHHMM string, durationMinutes int) error
+	// GetHabit returns the user's exercise habit, or nil if not configured.
+	GetHabit(ctx context.Context, userID int64) (*domain.ExerciseHabit, error)
+	// FindAllEnabled returns all enabled exercise habits (used by the scheduler).
+	FindAllEnabled(ctx context.Context) ([]*domain.ExerciseHabit, error)
+	// MarkReminded stamps last_reminded_at and clears next_remind_at.
+	MarkReminded(ctx context.Context, userID int64) error
+	// SnoozeReminder sets next_remind_at = now + snoozeMinutes.
+	SnoozeReminder(ctx context.Context, userID int64, snoozeMinutes int) error
+	// StartSession records exercise_started_at = now.
+	StartSession(ctx context.Context, userID int64) error
+	// FindStartedBefore returns habits whose timer has elapsed (for the scheduler).
+	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
+	// CompleteSession clears exercise_started_at and records completion.
+	CompleteSession(ctx context.Context, userID int64) error
+}
+
+// PomodoroService manages pomodoro work sessions.
+type PomodoroService interface {
+	// StartSession creates a new session. Returns an error if the user already
+	// has an active session.
+	StartSession(ctx context.Context, userID, chatID int64, totalMinutes int) (*domain.PomodoroSession, error)
+	// CompleteFocus awards points for the completed focus pomodoro and
+	// transitions the session to break (or done if it was the last pomodoro).
+	// Returns the updated session.
+	CompleteFocus(ctx context.Context, sessionID, userID int64) (*domain.PomodoroSession, error)
+	// AdvanceFromBreak moves a break-phase session to the next focus pomodoro.
+	AdvanceFromBreak(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error)
+	// FindActiveSession returns the user's in-progress session, or nil.
+	FindActiveSession(ctx context.Context, userID int64) (*domain.PomodoroSession, error)
+	// FindBreaksEndedBefore returns break sessions whose 5-min timer has elapsed.
+	FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
+	// SetMessageID persists the Telegram message_id of the last sent message.
+	SetMessageID(ctx context.Context, sessionID int64, messageID int) error
+}
