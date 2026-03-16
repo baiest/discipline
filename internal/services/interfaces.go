@@ -65,6 +65,8 @@ type PointsService interface {
 // ReportService generates aggregated progress reports.
 type ReportService interface {
 	GenerateReport(ctx context.Context, userID int64) (*domain.Report, error)
+	// GetDailyPoints returns the sum of points earned by the user since the given time.
+	GetDailyPoints(ctx context.Context, userID int64, since time.Time) (int, error)
 }
 
 // HydrationService manages daily water intake tracking per user.

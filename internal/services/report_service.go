@@ -3,6 +3,7 @@ package services
 import (
 	"context"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/baiest/discipline/internal/domain"
@@ -22,6 +23,10 @@ func NewReportService(
 	progress repository.ProgressRepository,
 ) ReportService {
 	return &reportService{users: users, tasks: tasks, progress: progress}
+}
+
+func (s *reportService) GetDailyPoints(ctx context.Context, userID int64, since time.Time) (int, error) {
+	return s.progress.SumPointsByUserIDSince(ctx, userID, since)
 }
 
 func (s *reportService) GenerateReport(ctx context.Context, userID int64) (*domain.Report, error) {
@@ -61,5 +66,21 @@ func (s *reportService) GenerateReport(ctx context.Context, userID int64) (*doma
 			report.TasksOverdue++
 		}
 	}
+
+	// Count weekly habit completions from the progress log.
+	weeklyProgress, err := s.progress.FindByUserIDSince(ctx, userID, time.Now().AddDate(0, 0, -7))
+	if err == nil {
+		for _, p := range weeklyProgress {
+			switch {
+			case p.Description == "Hydration: drank a glass of water":
+				report.WeeklyHydrationGlasses++
+			case p.Description == "Exercise session completed":
+				report.WeeklyExerciseSessions++
+			case strings.HasPrefix(p.Description, "Pomodoro ") && strings.HasSuffix(p.Description, "completed"):
+				report.WeeklyPomodoroBlocks++
+			}
+		}
+	}
+
 	return report, nil
 }
