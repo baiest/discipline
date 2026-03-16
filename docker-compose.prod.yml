@@ -1,0 +1,8 @@
+services:
+  bot:
+    image: discipline:latest
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - ./discipline-data:/app/data
