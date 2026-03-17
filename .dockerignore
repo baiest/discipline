@@ -1,0 +1,9 @@
+mobile/
+.claude/
+*.exe
+.git/
+*.db
+*.db-shm
+*.db-wal
+.env
+*.log
