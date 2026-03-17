@@ -102,7 +102,7 @@ func NewServer(cfg Config) (*Server, error) {
 			http.Error(w, "missing token", http.StatusBadRequest)
 			return
 		}
-		deepLink := appScheme + "://register?token=" + token
+		deepLink := appScheme + ":///register?token=" + token
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.WriteHeader(http.StatusOK)
 		fmt.Fprintf(w, appRedirectHTML, deepLink, deepLink)
