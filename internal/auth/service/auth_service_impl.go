@@ -10,13 +10,19 @@ import (
 	"github.com/baiest/discipline/internal/auth/repository"
 )
 
+// BotUserLinker optionally links a bot user to an auth user during registration.
+type BotUserLinker interface {
+	LinkBotUser(ctx context.Context, telegramID, authUserID int64) error
+}
+
 type authService struct {
-	users  repository.AuthUserRepository
-	roles  repository.RoleRepository
-	perms  repository.PermissionRepository
-	plans  repository.PlanRepository
-	jwt    infrastructure.JWTManager
-	hasher infrastructure.PasswordHasher
+	users     repository.AuthUserRepository
+	roles     repository.RoleRepository
+	perms     repository.PermissionRepository
+	plans     repository.PlanRepository
+	jwt       infrastructure.JWTManager
+	hasher    infrastructure.PasswordHasher
+	botLinker BotUserLinker
 }
 
 // NewAuthService creates a new AuthService.
@@ -27,8 +33,9 @@ func NewAuthService(
 	plans repository.PlanRepository,
 	jwt infrastructure.JWTManager,
 	hasher infrastructure.PasswordHasher,
+	opts ...AuthServiceOption,
 ) AuthService {
-	return &authService{
+	s := &authService{
 		users:  users,
 		roles:  roles,
 		perms:  perms,
@@ -36,6 +43,19 @@ func NewAuthService(
 		jwt:    jwt,
 		hasher: hasher,
 	}
+	for _, opt := range opts {
+		opt(s)
+	}
+	return s
+}
+
+// AuthServiceOption configures optional AuthService dependencies.
+type AuthServiceOption func(*authService)
+
+// WithBotUserLinker sets the optional linker that associates bot users
+// with auth users during Telegram registration.
+func WithBotUserLinker(linker BotUserLinker) AuthServiceOption {
+	return func(s *authService) { s.botLinker = linker }
 }
 
 func (s *authService) Register(ctx context.Context, input domain.RegisterInput) (*domain.AuthUser, error) {
@@ -238,6 +258,14 @@ func (s *authService) RegisterFromTelegram(ctx context.Context, input domain.Tel
 
 	if err := s.users.Create(ctx, user); err != nil {
 		return nil, fmt.Errorf("create user: %w", err)
+	}
+
+	// Link the bot user to the newly created auth user.
+	if s.botLinker != nil {
+		if err := s.botLinker.LinkBotUser(ctx, tgClaims.TelegramID, user.ID); err != nil {
+			// Non-fatal: log and continue — the user can still authenticate.
+			fmt.Printf("auth: link bot user telegram_id=%d auth_id=%d: %v\n", tgClaims.TelegramID, user.ID, err)
+		}
 	}
 
 	claims, err := s.buildClaims(ctx, user)
