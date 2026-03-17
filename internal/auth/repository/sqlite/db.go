@@ -126,7 +126,7 @@ func migrate(db *sql.DB) error {
 		 SELECT 2, id FROM permissions WHERE slug NOT LIKE 'admin.%'`,
 
 		// Additive migration: telegram_id on auth_users.
-		`ALTER TABLE auth_users ADD COLUMN telegram_id INTEGER UNIQUE`,
+		`ALTER TABLE auth_users ADD COLUMN telegram_id INTEGER`,
 
 		// Seed free plan.
 		`INSERT OR IGNORE INTO plans (slug, name, max_tasks, max_habits, max_pomodoros, price_monthly)
