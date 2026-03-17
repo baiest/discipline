@@ -41,6 +41,11 @@ type Config struct {
 	// Used by /login to build the button URL sent to the user.
 	// e.g. "https://auth.yourdomain.com"  Default: "http://localhost:8081"
 	AuthPublicURL string
+	// LoginFlowMode controls how /login shows the link: "url" or "callback".
+	// "url": Opens a button with the URL (production mode, requires public AuthPublicURL).
+	// "callback": Shows the token in a message or sends via callback (development mode).
+	// Default: "url"
+	LoginFlowMode string
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -130,6 +135,14 @@ func Load() (*Config, error) {
 		authPublicURL = "http://localhost:8081"
 	}
 
+	loginFlowMode := os.Getenv("LOGIN_FLOW_MODE")
+	if loginFlowMode == "" {
+		loginFlowMode = "url"
+	}
+	if loginFlowMode != "url" && loginFlowMode != "callback" {
+		return nil, fmt.Errorf("LOGIN_FLOW_MODE must be 'url' or 'callback', got %q", loginFlowMode)
+	}
+
 	return &Config{
 		TelegramToken:    token,
 		DatabaseURL:      dbURL,
@@ -144,5 +157,6 @@ func Load() (*Config, error) {
 		MaxNags:          maxNags,
 		JWTSecret:        jwtSecret,
 		AuthPublicURL:    authPublicURL,
+		LoginFlowMode:    loginFlowMode,
 	}, nil
 }

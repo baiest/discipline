@@ -89,7 +89,7 @@ func New(cfg *config.Config) (*App, error) {
 	registry.Register(commands.NewWaterCommand(bot, userSvc, hydrationSvc, loc))
 	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, loc))
 	registry.Register(commands.NewPomodoroCommand(bot, userSvc, pomodoroSvc))
-	registry.Register(commands.NewLinkCommand(bot, cfg.JWTSecret, cfg.AuthPublicURL))
+	registry.Register(commands.NewLinkCommand(bot, cfg.JWTSecret, cfg.AuthPublicURL, cfg.LoginFlowMode))
 
 	// Push the command list to Telegram so it appears in the "/" menu.
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
