@@ -20,7 +20,7 @@ services:
       - .env.cloudflare
     volumes:
       - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
-      - ~/.cloudflared:/home/nonroot/.cloudflared:ro
+      - /root/.cloudflared:/home/nonroot/.cloudflared:ro
     networks:
       - discipline-net
     depends_on:
