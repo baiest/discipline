@@ -8,6 +8,8 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -28,6 +30,7 @@ func PomodoroTickerJob(
 	sender telegram.Sender,
 	users services.UserService,
 	pomodoro services.PomodoroService,
+	notif notifier.Notifier,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
 		now := time.Now().UTC()
@@ -63,6 +66,15 @@ func PomodoroTickerJob(
 				if err := sender.Send(ctx, msg); err != nil {
 					log.Printf("pomodoro ticker: send congrats user %d: %v", user.ID, err)
 				}
+
+				if notif != nil {
+					_ = notif.Notify(ctx, session.UserID, domain.EventPomodoroPhase, map[string]any{
+						"phase":            "done",
+						"total_pomodoros":   completed.TotalPomodoros,
+						"current_pomodoro":  completed.CurrentPomodoro,
+						"points":            totalPoints,
+					})
+				}
 			} else {
 				// More blocks left — start the break.
 				if _, err := pomodoro.StartBreak(ctx, session.ID); err != nil {
@@ -77,6 +89,14 @@ func PomodoroTickerJob(
 				msg.ParseMode = tgbotapi.ModeMarkdownV2
 				if err := sender.Send(ctx, msg); err != nil {
 					log.Printf("pomodoro ticker: send break user %d: %v", user.ID, err)
+				}
+
+				if notif != nil {
+					_ = notif.Notify(ctx, session.UserID, domain.EventPomodoroPhase, map[string]any{
+						"phase":            "break",
+						"total_pomodoros":   session.TotalPomodoros,
+						"current_pomodoro":  session.CurrentPomodoro,
+					})
 				}
 			}
 		}
@@ -108,6 +128,14 @@ func PomodoroTickerJob(
 			msg.ReplyMarkup = pomodoroStartKeyboard(updated.ID)
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("pomodoro ticker: send next block user %d: %v", user.ID, err)
+			}
+
+			if notif != nil {
+				_ = notif.Notify(ctx, session.UserID, domain.EventPomodoroPhase, map[string]any{
+					"phase":            "waiting",
+					"total_pomodoros":   updated.TotalPomodoros,
+					"current_pomodoro":  updated.CurrentPomodoro,
+				})
 			}
 		}
 	}

@@ -7,6 +7,8 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -19,6 +21,7 @@ func TaskReminderJob(
 	sender telegram.Sender,
 	users services.UserService,
 	tasks services.TaskService,
+	notif notifier.Notifier,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
 		due, err := tasks.FindDueAndUnreminded(ctx)
@@ -53,6 +56,14 @@ func TaskReminderJob(
 
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("task reminder job: send to user %d: %v", user.ID, err)
+			}
+
+			if notif != nil {
+				_ = notif.Notify(ctx, task.UserID, domain.EventTaskReminder, map[string]any{
+					"task_id": task.ID,
+					"title":   task.Title,
+					"points":  task.Points,
+				})
 			}
 		}
 	}

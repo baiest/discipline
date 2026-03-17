@@ -8,6 +8,8 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -26,6 +28,7 @@ func ExerciseJob(
 	exercise services.ExerciseService,
 	points services.PointsService,
 	loc *time.Location,
+	notif notifier.Notifier,
 ) func(ctx context.Context) {
 	if loc == nil {
 		loc = time.UTC
@@ -66,6 +69,13 @@ func ExerciseJob(
 					msg.ParseMode = tgbotapi.ModeMarkdownV2
 					if err := sender.Send(ctx, msg); err != nil {
 						log.Printf("exercise job: send completion user %d: %v", user.ID, err)
+					}
+
+					if notif != nil {
+						_ = notif.Notify(ctx, h.UserID, domain.EventExerciseComplete, map[string]any{
+							"duration_minutes": h.DurationMinutes,
+							"points":           exercisePoints,
+						})
 					}
 				}
 				// Don't send a reminder while a session is in progress.
@@ -131,6 +141,12 @@ func ExerciseJob(
 			)
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("exercise job: send user %d: %v", user.ID, err)
+			}
+
+			if notif != nil {
+				_ = notif.Notify(ctx, h.UserID, domain.EventExerciseReminder, map[string]any{
+					"duration_minutes": h.DurationMinutes,
+				})
 			}
 		}
 	}

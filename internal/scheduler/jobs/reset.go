@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/repository"
 	"github.com/baiest/discipline/internal/services"
 )
@@ -17,6 +18,7 @@ func DailyResetJob(
 	userRepo repository.UserRepository,
 	progRepo repository.ProgressRepository,
 	points services.PointsService,
+	notif notifier.Notifier,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
 		now := time.Now().UTC()
@@ -43,6 +45,14 @@ func DailyResetJob(
 			}
 			if err := points.DeductPoints(ctx, t.UserID, penalty, "Overdue penalty: "+t.Title); err != nil {
 				log.Printf("reset job: deduct points user %d: %v", t.UserID, err)
+			}
+
+			if notif != nil {
+				_ = notif.Notify(ctx, t.UserID, domain.EventPointsUpdate, map[string]any{
+					"task_id": t.ID,
+					"title":   t.Title,
+					"penalty": penalty,
+				})
 			}
 		}
 
@@ -71,6 +81,15 @@ func DailyResetJob(
 
 		if len(overdue) > 0 {
 			log.Printf("reset job: marked %d task(s) overdue", len(overdue))
+
+			// Notify all affected users about the daily reset.
+			for userID := range overdueUserIDs {
+				if notif != nil {
+					_ = notif.Notify(ctx, userID, domain.EventDailyReset, map[string]any{
+						"overdue_count": len(overdue),
+					})
+				}
+			}
 		}
 	}
 }

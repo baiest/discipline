@@ -9,6 +9,8 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -21,6 +23,7 @@ func NagJob(
 	tasks services.TaskService,
 	nagAfter time.Duration,
 	maxNags int,
+	notif notifier.Notifier,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
 		naggable, err := tasks.FindNaggable(ctx, nagAfter, maxNags)
@@ -79,6 +82,18 @@ func NagJob(
 
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("nag job: send to user %d: %v", user.ID, err)
+			}
+
+			if notif != nil {
+				evType := domain.EventNag
+				if isOverdue {
+					evType = domain.EventTaskOverdue
+				}
+				_ = notif.Notify(ctx, task.UserID, evType, map[string]any{
+					"task_id": task.ID,
+					"title":   task.Title,
+					"points":  task.Points,
+				})
 			}
 		}
 	}

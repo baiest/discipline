@@ -8,6 +8,8 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -24,6 +26,7 @@ func HydrationReminderJob(
 	hydration services.HydrationService,
 	loc *time.Location,
 	sleepStartHour, sleepEndHour int,
+	notif notifier.Notifier,
 ) func(ctx context.Context) {
 	if loc == nil {
 		loc = time.UTC
@@ -78,6 +81,13 @@ func HydrationReminderJob(
 			)
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("hydration reminder job: send user %d: %v", user.ID, err)
+			}
+
+			if notif != nil {
+				_ = notif.Notify(ctx, h.UserID, domain.EventHydrationReminder, map[string]any{
+					"current_count": h.CurrentCount + 1,
+					"daily_goal":    h.DailyGoal,
+				})
 			}
 		}
 	}
