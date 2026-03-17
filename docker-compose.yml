@@ -18,8 +18,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    ports:
-      - "${AUTH_PORT:-8081}:${AUTH_PORT:-8081}"
+    expose:
+      - "${AUTH_PORT:-8081}"
     volumes:
       - ./discipline-data:/app/data
     networks:
@@ -32,8 +32,8 @@ services:
     restart: unless-stopped
     env_file:
       - .env
-    ports:
-      - "${API_PORT:-8090}:${API_PORT:-8090}"
+    expose:
+      - "${API_PORT:-8090}"
     volumes:
       - ./discipline-data:/app/data
     depends_on:

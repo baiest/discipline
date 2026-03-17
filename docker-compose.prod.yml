@@ -12,12 +12,6 @@ services:
     networks:
       - discipline-net
 
-  auth:
-    ports: []
-
-  api:
-    ports: []
-
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
