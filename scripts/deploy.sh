@@ -13,10 +13,10 @@ echo "==> Loading images..."
 docker load < "${DEPLOY_DIR}/discipline-all.tar.gz"
 
 echo "==> Restarting services..."
-docker compose -f docker-compose.prod.yml up -d --remove-orphans
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans
 
 echo "==> Cleaning up archive..."
 rm -f "${DEPLOY_DIR}/discipline-all.tar.gz"
 
 echo "==> Done. Container status:"
-docker compose -f docker-compose.prod.yml ps
+docker compose -f docker-compose.yml -f docker-compose.prod.yml ps

@@ -62,15 +62,15 @@ docker-load:
 	docker load < discipline-images.tar.gz
 
 # ── Deploy ────────────────────────────────────────────────────────────────────
-# release: build images locally, upload to VPS and deploy (run from local machine)
-release: docker-build docker-save
-	scp discipline-images.tar.gz $(VPS_USER)@$(VPS_HOST):$(VPS_DIR)/
-	ssh $(VPS_USER)@$(VPS_HOST) "cd $(VPS_DIR) && make deploy"
+# release: build + upload + deploy to VPS (run from local machine)
+release:
+	VPS_HOST=$(VPS_HOST) VPS_USER=$(VPS_USER) VPS_DEPLOY_DIR=$(VPS_DIR) \
+		bash scripts/build.sh
 
 # deploy: load images and start production stack (run on VPS)
-deploy: docker-load
-	docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+deploy:
+	bash scripts/deploy.sh
 
 # deploy-restart: restart production stack without rebuilding (run on VPS)
 deploy-restart:
-	docker-compose -f docker-compose.yml -f docker-compose.prod.yml restart
+	docker compose -f docker-compose.yml -f docker-compose.prod.yml restart
