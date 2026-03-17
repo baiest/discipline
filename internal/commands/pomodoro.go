@@ -8,12 +8,12 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
-	"github.com/baiest/discipline/internal/domain"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
 
 const pomodoroDurationMinutes = 25
+const pomodoroBreakMins = 5
 
 type pomodoroCommand struct {
 	sender   telegram.Sender
@@ -55,25 +55,30 @@ func (c *pomodoroCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 	}
 
-	text := formatFocusMessage(session)
+	totalPoints := session.TotalPomodoros * 5
+	text := fmt.Sprintf(
+		"🍅 *Pomodoro session*\n\n%d blocks × %d min focus \\+ %d min break\nTotal: ~%d min \\| %d pts if completed\n\nReady to focus?",
+		session.TotalPomodoros,
+		pomodoroDurationMinutes,
+		pomodoroBreakMins,
+		session.TotalPomodoros*pomodoroDurationMinutes+(session.TotalPomodoros-1)*pomodoroBreakMins,
+		totalPoints,
+	)
 	reply := tgbotapi.NewMessage(chatID, text)
-	reply.ParseMode = tgbotapi.ModeMarkdown
-	reply.ReplyMarkup = pomodoroDoneKeyboard(session.ID)
-
-	if err := c.sender.Send(ctx, reply); err != nil {
-		return err
-	}
-	return nil
+	reply.ParseMode = tgbotapi.ModeMarkdownV2
+	reply.ReplyMarkup = pomodoroStartKeyboard(session.ID)
+	return c.sender.Send(ctx, reply)
 }
 
-// NewPomodoroDoneHandler returns the callback for "pomodoro_done:<sessionID>" buttons.
-func NewPomodoroDoneHandler(sender telegram.Sender, users services.UserService, pomodoro services.PomodoroService) telegram.Handler {
+// NewPomodoroStartHandler returns the callback for "pomodoro_start:<sessionID>" buttons.
+// Called when the user presses ▶ Start before a focus block.
+func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService, pomodoro services.PomodoroService) telegram.Handler {
 	return func(ctx context.Context, update tgbotapi.Update) error {
 		cb := update.CallbackQuery
 		chatID := cb.Message.Chat.ID
 
 		var sessionID int64
-		if _, err := fmt.Sscanf(cb.Data, "pomodoro_done:%d", &sessionID); err != nil {
+		if _, err := fmt.Sscanf(cb.Data, "pomodoro_start:%d", &sessionID); err != nil {
 			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Invalid callback")
 			return nil
 		}
@@ -83,58 +88,27 @@ func NewPomodoroDoneHandler(sender telegram.Sender, users services.UserService, 
 			return err
 		}
 
-		session, err := pomodoro.CompleteFocus(ctx, sessionID, user.ID)
+		session, err := pomodoro.StartFocus(ctx, sessionID, user.ID)
 		if err != nil {
 			_ = sender.AnswerCallback(ctx, cb.ID, "❌ "+err.Error())
 			return nil
 		}
 
-		var text string
-		if session.Phase == domain.PomodoroDone {
-			text = fmt.Sprintf(
-				"🎉 *Session complete\\!*\n\n%d pomodoros finished\\. Well done\\!\n\\+%d points total",
-				session.TotalPomodoros,
-				session.TotalPomodoros*5,
-			)
-			edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, text)
-			edit.ParseMode = tgbotapi.ModeMarkdownV2
-			if err := sender.Send(ctx, edit); err != nil {
-				return err
-			}
-		} else {
-			// Start break: edit current message to remove the button.
-			doneText := fmt.Sprintf("✅ Pomodoro %d/%d done — *\\+5 points\\!*",
-				session.CurrentPomodoro, session.TotalPomodoros)
-			edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, doneText)
-			edit.ParseMode = tgbotapi.ModeMarkdownV2
-			if err := sender.Send(ctx, edit); err != nil {
-				return err
-			}
+		_ = sender.AnswerCallback(ctx, cb.ID, "🔥 Focus!")
 
-			// Send break notification.
-			breakMsg := tgbotapi.NewMessage(chatID, fmt.Sprintf(
-				"☕ *Take a 5 minute break\\!*\n\nPomodoro %d/%d complete\\. Next one starts in 5 min\\.",
-				session.CurrentPomodoro, session.TotalPomodoros,
-			))
-			breakMsg.ParseMode = tgbotapi.ModeMarkdownV2
-			if err := sender.Send(ctx, breakMsg); err != nil {
-				return err
-			}
-		}
-
-		return sender.AnswerCallback(ctx, cb.ID, "✅ +5 points!")
+		// Edit the Start button message to remove the button.
+		editText := fmt.Sprintf("🔥 *Focus block %d/%d started* — %d minutes\n\nPut away distractions and focus\\!",
+			session.CurrentPomodoro, session.TotalPomodoros, pomodoroDurationMinutes)
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, editText)
+		edit.ParseMode = tgbotapi.ModeMarkdownV2
+		return sender.Send(ctx, edit)
 	}
 }
 
-func formatFocusMessage(s *domain.PomodoroSession) string {
-	return fmt.Sprintf("🍅 *Pomodoro %d/%d*\n%d minutes focus",
-		s.CurrentPomodoro, s.TotalPomodoros, pomodoroDurationMinutes)
-}
-
-func pomodoroDoneKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
+func pomodoroStartKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
 	return tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("pomodoro_done:%d", sessionID)),
+			tgbotapi.NewInlineKeyboardButtonData("▶ Start", fmt.Sprintf("pomodoro_start:%d", sessionID)),
 		),
 	)
 }

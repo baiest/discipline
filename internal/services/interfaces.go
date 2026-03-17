@@ -108,19 +108,24 @@ type ExerciseService interface {
 
 // PomodoroService manages pomodoro work sessions.
 type PomodoroService interface {
-	// StartSession creates a new session. Returns an error if the user already
-	// has an active session.
+	// StartSession creates a new session in the waiting phase. Returns an error
+	// if the user already has an active session.
 	StartSession(ctx context.Context, userID, chatID int64, totalMinutes int) (*domain.PomodoroSession, error)
-	// CompleteFocus awards points for the completed focus pomodoro and
-	// transitions the session to break (or done if it was the last pomodoro).
-	// Returns the updated session.
-	CompleteFocus(ctx context.Context, sessionID, userID int64) (*domain.PomodoroSession, error)
-	// AdvanceFromBreak moves a break-phase session to the next focus pomodoro.
-	AdvanceFromBreak(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error)
+	// StartFocus transitions a waiting session to focus (user pressed Start).
+	// Validates ownership. Returns the updated session.
+	StartFocus(ctx context.Context, sessionID, userID int64) (*domain.PomodoroSession, error)
+	// StartBreak transitions a focus session to break (called by ticker when
+	// the focus timer expires). No ownership check — internal use only.
+	StartBreak(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error)
+	// AdvanceToWaiting increments current_pomodoro and transitions break →
+	// waiting so the user can press Start for the next block.
+	AdvanceToWaiting(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error)
+	// CompleteSession marks the session done and awards all points at once.
+	CompleteSession(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error)
 	// FindActiveSession returns the user's in-progress session, or nil.
 	FindActiveSession(ctx context.Context, userID int64) (*domain.PomodoroSession, error)
+	// FindFocusEndedBefore returns focus sessions whose 25-min timer has elapsed.
+	FindFocusEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
 	// FindBreaksEndedBefore returns break sessions whose 5-min timer has elapsed.
 	FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
-	// SetMessageID persists the Telegram message_id of the last sent message.
-	SetMessageID(ctx context.Context, sessionID int64, messageID int) error
 }

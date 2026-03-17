@@ -125,4 +125,7 @@ type PomodoroRepository interface {
 	// FindBreaksEndedBefore returns break-phase sessions whose phase_started_at
 	// is older than before (5-minute break has elapsed).
 	FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
+	// FindFocusEndedBefore returns focus-phase sessions whose phase_started_at
+	// is older than before (25-minute focus block has elapsed).
+	FindFocusEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
 }

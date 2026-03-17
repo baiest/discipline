@@ -15,16 +15,25 @@ import (
 // HydrationReminderJob runs every minute. It finds users whose next_remind_at
 // has passed and sends a "drink water" notification with inline buttons.
 // It also resets the daily count for users whose day has rolled over.
+// sleepStartHour and sleepEndHour define the quiet window (e.g., 22 and 7);
+// no reminders are sent during that window and next_remind_at is always
+// advanced past it when the interval would land inside it.
 func HydrationReminderJob(
 	sender telegram.Sender,
 	users services.UserService,
 	hydration services.HydrationService,
 	loc *time.Location,
+	sleepStartHour, sleepEndHour int,
 ) func(ctx context.Context) {
 	if loc == nil {
 		loc = time.UTC
 	}
 	return func(ctx context.Context) {
+		// Never send reminders during the sleep window.
+		if inSleepWindow(time.Now(), loc, sleepStartHour, sleepEndHour) {
+			return
+		}
+
 		due, err := hydration.FindDueReminders(ctx)
 		if err != nil {
 			log.Printf("hydration reminder job: find due: %v", err)
@@ -49,8 +58,9 @@ func HydrationReminderJob(
 			}
 
 			// Set next_remind_at BEFORE sending so a crash doesn't duplicate the message.
+			// Always skip past the sleep window so the next reminder lands in waking hours.
 			interval := hydrationInterval(h.DailyGoal)
-			next := time.Now().UTC().Add(interval)
+			next := skipSleepHours(time.Now().UTC().Add(interval), loc, sleepStartHour, sleepEndHour)
 			if err := hydration.SetNextRemindAt(ctx, h.UserID, next); err != nil {
 				log.Printf("hydration reminder job: set next remind user %d: %v", h.UserID, err)
 				continue

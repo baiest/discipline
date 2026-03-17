@@ -46,6 +46,12 @@ type Config struct {
 	// "callback": Shows the token in a message or sends via callback (development mode).
 	// Default: "url"
 	LoginFlowMode string
+	// SleepStartHour and SleepEndHour define the quiet window where no
+	// hydration reminders are sent. Parsed from SLEEP_START and SLEEP_END
+	// (HH:MM format). The window wraps around midnight.
+	// Defaults: SLEEP_START=22:00, SLEEP_END=07:00.
+	SleepStartHour int
+	SleepEndHour   int
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -143,6 +149,30 @@ func Load() (*Config, error) {
 		return nil, fmt.Errorf("LOGIN_FLOW_MODE must be 'url' or 'callback', got %q", loginFlowMode)
 	}
 
+	sleepStartHour, sleepEndHour := 22, 7
+	if raw := os.Getenv("SLEEP_START"); raw != "" {
+		parts := strings.SplitN(raw, ":", 2)
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("SLEEP_START must be in HH:MM format, got %q", raw)
+		}
+		h, err := strconv.Atoi(parts[0])
+		if err != nil || h < 0 || h > 23 {
+			return nil, fmt.Errorf("SLEEP_START %q is not a valid time (00:00–23:59)", raw)
+		}
+		sleepStartHour = h
+	}
+	if raw := os.Getenv("SLEEP_END"); raw != "" {
+		parts := strings.SplitN(raw, ":", 2)
+		if len(parts) != 2 {
+			return nil, fmt.Errorf("SLEEP_END must be in HH:MM format, got %q", raw)
+		}
+		h, err := strconv.Atoi(parts[0])
+		if err != nil || h < 0 || h > 23 {
+			return nil, fmt.Errorf("SLEEP_END %q is not a valid time (00:00–23:59)", raw)
+		}
+		sleepEndHour = h
+	}
+
 	return &Config{
 		TelegramToken:    token,
 		DatabaseURL:      dbURL,
@@ -158,5 +188,7 @@ func Load() (*Config, error) {
 		JWTSecret:        jwtSecret,
 		AuthPublicURL:    authPublicURL,
 		LoginFlowMode:    loginFlowMode,
+		SleepStartHour:   sleepStartHour,
+		SleepEndHour:     sleepEndHour,
 	}, nil
 }

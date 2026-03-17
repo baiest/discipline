@@ -65,9 +65,9 @@ func (h *PomodoroHandler) Complete(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	updated, err := h.pomodoroService.CompleteFocus(r.Context(), session.ID, claims.UserID)
+	updated, err := h.pomodoroService.StartFocus(r.Context(), session.ID, claims.UserID)
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "internal", "Failed to complete focus block")
+		writeError(w, http.StatusInternalServerError, "internal", "Failed to start focus block")
 		return
 	}
 

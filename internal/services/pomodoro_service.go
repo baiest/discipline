@@ -30,7 +30,7 @@ func (s *pomodoroService) StartSession(ctx context.Context, userID, chatID int64
 		return nil, err
 	}
 	if existing != nil {
-		return nil, fmt.Errorf("you already have an active pomodoro session (pomodoro %d/%d). Complete it first",
+		return nil, fmt.Errorf("you already have an active pomodoro session (block %d/%d). Complete it first",
 			existing.CurrentPomodoro, existing.TotalPomodoros)
 	}
 
@@ -44,7 +44,7 @@ func (s *pomodoroService) StartSession(ctx context.Context, userID, chatID int64
 		UserID:          userID,
 		TotalPomodoros:  totalPomodoros,
 		CurrentPomodoro: 1,
-		Phase:           domain.PomodoroFocus,
+		Phase:           domain.PomodoroWaiting,
 		PhaseStartedAt:  now,
 		ChatID:          chatID,
 	}
@@ -54,7 +54,7 @@ func (s *pomodoroService) StartSession(ctx context.Context, userID, chatID int64
 	return session, nil
 }
 
-func (s *pomodoroService) CompleteFocus(ctx context.Context, sessionID, userID int64) (*domain.PomodoroSession, error) {
+func (s *pomodoroService) StartFocus(ctx context.Context, sessionID, userID int64) (*domain.PomodoroSession, error) {
 	session, err := s.repo.FindByID(ctx, sessionID)
 	if err != nil {
 		return nil, err
@@ -65,31 +65,19 @@ func (s *pomodoroService) CompleteFocus(ctx context.Context, sessionID, userID i
 	if session.UserID != userID {
 		return nil, fmt.Errorf("not your pomodoro session")
 	}
-	if session.Phase != domain.PomodoroFocus {
-		return nil, fmt.Errorf("session is not in focus phase")
+	if session.Phase != domain.PomodoroWaiting {
+		return nil, fmt.Errorf("session is not waiting to start")
 	}
 
-	// Award points for the completed focus block.
-	if err := s.points.AwardPoints(ctx, userID, pomodoroPoints,
-		fmt.Sprintf("Pomodoro %d/%d completed", session.CurrentPomodoro, session.TotalPomodoros)); err != nil {
-		return nil, err
-	}
-
-	now := time.Now().UTC()
-	if session.CurrentPomodoro >= session.TotalPomodoros {
-		session.Phase = domain.PomodoroDone
-	} else {
-		session.Phase = domain.PomodoroBreak
-	}
-	session.PhaseStartedAt = now
-
+	session.Phase = domain.PomodoroFocus
+	session.PhaseStartedAt = time.Now().UTC()
 	if err := s.repo.Update(ctx, session); err != nil {
 		return nil, err
 	}
 	return session, nil
 }
 
-func (s *pomodoroService) AdvanceFromBreak(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error) {
+func (s *pomodoroService) StartBreak(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error) {
 	session, err := s.repo.FindByID(ctx, sessionID)
 	if err != nil {
 		return nil, err
@@ -97,15 +85,51 @@ func (s *pomodoroService) AdvanceFromBreak(ctx context.Context, sessionID int64)
 	if session == nil {
 		return nil, fmt.Errorf("pomodoro session not found")
 	}
-	if session.Phase != domain.PomodoroBreak {
-		return nil, fmt.Errorf("session is not in break phase")
+
+	session.Phase = domain.PomodoroBreak
+	session.PhaseStartedAt = time.Now().UTC()
+	if err := s.repo.Update(ctx, session); err != nil {
+		return nil, err
+	}
+	return session, nil
+}
+
+func (s *pomodoroService) AdvanceToWaiting(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error) {
+	session, err := s.repo.FindByID(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil {
+		return nil, fmt.Errorf("pomodoro session not found")
 	}
 
-	now := time.Now().UTC()
 	session.CurrentPomodoro++
-	session.Phase = domain.PomodoroFocus
-	session.PhaseStartedAt = now
+	session.Phase = domain.PomodoroWaiting
+	session.PhaseStartedAt = time.Now().UTC()
+	if err := s.repo.Update(ctx, session); err != nil {
+		return nil, err
+	}
+	return session, nil
+}
 
+func (s *pomodoroService) CompleteSession(ctx context.Context, sessionID int64) (*domain.PomodoroSession, error) {
+	session, err := s.repo.FindByID(ctx, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	if session == nil {
+		return nil, fmt.Errorf("pomodoro session not found")
+	}
+
+	// Award all points at once at the end of the session.
+	totalPoints := session.TotalPomodoros * pomodoroPoints
+	if err := s.points.AwardPoints(ctx, session.UserID, totalPoints,
+		fmt.Sprintf("Pomodoro session completed (%d blocks)", session.TotalPomodoros)); err != nil {
+		return nil, err
+	}
+
+	session.Phase = domain.PomodoroDone
+	session.PhaseStartedAt = time.Now().UTC()
 	if err := s.repo.Update(ctx, session); err != nil {
 		return nil, err
 	}
@@ -116,18 +140,10 @@ func (s *pomodoroService) FindActiveSession(ctx context.Context, userID int64) (
 	return s.repo.FindActiveByUserID(ctx, userID)
 }
 
-func (s *pomodoroService) FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error) {
-	return s.repo.FindBreaksEndedBefore(ctx, before)
+func (s *pomodoroService) FindFocusEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error) {
+	return s.repo.FindFocusEndedBefore(ctx, before)
 }
 
-func (s *pomodoroService) SetMessageID(ctx context.Context, sessionID int64, messageID int) error {
-	session, err := s.repo.FindByID(ctx, sessionID)
-	if err != nil {
-		return err
-	}
-	if session == nil {
-		return nil
-	}
-	session.MessageID = messageID
-	return s.repo.Update(ctx, session)
+func (s *pomodoroService) FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error) {
+	return s.repo.FindBreaksEndedBefore(ctx, before)
 }

@@ -36,9 +36,10 @@ type ExerciseHabit struct {
 type PomodoroPhase string
 
 const (
-	PomodoroFocus PomodoroPhase = "focus"
-	PomodoroBreak PomodoroPhase = "break"
-	PomodoroDone  PomodoroPhase = "done"
+	PomodoroWaiting PomodoroPhase = "waiting" // session created or break ended; waiting for user to press Start
+	PomodoroFocus   PomodoroPhase = "focus"   // user pressed Start; 25-min timer running
+	PomodoroBreak   PomodoroPhase = "break"   // focus block done; 5-min break running
+	PomodoroDone    PomodoroPhase = "done"     // all blocks finished
 )
 
 // PomodoroSession represents an active pomodoro work session.

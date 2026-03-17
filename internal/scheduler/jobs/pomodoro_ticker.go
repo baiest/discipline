@@ -14,48 +14,109 @@ import (
 
 const pomodoroBreakMinutes = 5
 const pomodoroWorkMinutes = 25
+const pomodoroPoints = 5
 
-// PomodoroTickerJob runs every minute. It detects break sessions whose 5-minute
-// break has elapsed and automatically starts the next focus pomodoro.
+// PomodoroTickerJob runs every minute and drives the pomodoro state machine:
+//
+//  1. Focus blocks that have timed out (phase_started_at <= now-25min):
+//     – Last block  → CompleteSession: award all points, send congrats.
+//     – More blocks → StartBreak: send "take a break" message.
+//
+//  2. Breaks that have timed out (phase_started_at <= now-5min):
+//     → AdvanceToWaiting: increment pomodoro counter, send "ready?" with Start button.
 func PomodoroTickerJob(
 	sender telegram.Sender,
 	users services.UserService,
 	pomodoro services.PomodoroService,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
-		breakCutoff := time.Now().UTC().Add(-time.Duration(pomodoroBreakMinutes) * time.Minute)
+		now := time.Now().UTC()
 
-		ended, err := pomodoro.FindBreaksEndedBefore(ctx, breakCutoff)
+		// ── 1. Focus blocks that expired ─────────────────────────────────────
+		focusCutoff := now.Add(-time.Duration(pomodoroWorkMinutes) * time.Minute)
+		focusEnded, err := pomodoro.FindFocusEndedBefore(ctx, focusCutoff)
 		if err != nil {
-			log.Printf("pomodoro ticker: find ended breaks: %v", err)
-			return
+			log.Printf("pomodoro ticker: find focus ended: %v", err)
 		}
 
-		for _, session := range ended {
-			updated, err := pomodoro.AdvanceFromBreak(ctx, session.ID)
+		for _, session := range focusEnded {
+			user, err := users.GetByID(ctx, session.UserID)
+			if err != nil || user == nil {
+				log.Printf("pomodoro ticker: get user %d: %v", session.UserID, err)
+				continue
+			}
+
+			if session.CurrentPomodoro >= session.TotalPomodoros {
+				// Last block done — complete the session and award all points.
+				completed, err := pomodoro.CompleteSession(ctx, session.ID)
+				if err != nil {
+					log.Printf("pomodoro ticker: complete session %d: %v", session.ID, err)
+					continue
+				}
+				totalPoints := completed.TotalPomodoros * pomodoroPoints
+				text := fmt.Sprintf(
+					"🎉 *Session complete!*\n\n%d blocks finished\\. Great work\\!\n\\+%d points added to your score\\.",
+					completed.TotalPomodoros, totalPoints,
+				)
+				msg := tgbotapi.NewMessage(session.ChatID, text)
+				msg.ParseMode = tgbotapi.ModeMarkdownV2
+				if err := sender.Send(ctx, msg); err != nil {
+					log.Printf("pomodoro ticker: send congrats user %d: %v", user.ID, err)
+				}
+			} else {
+				// More blocks left — start the break.
+				if _, err := pomodoro.StartBreak(ctx, session.ID); err != nil {
+					log.Printf("pomodoro ticker: start break session %d: %v", session.ID, err)
+					continue
+				}
+				text := fmt.Sprintf(
+					"☕ *Break time\\!* \\(block %d/%d done\\)\n\nRest for %d minutes\\. You earned it\\.",
+					session.CurrentPomodoro, session.TotalPomodoros, pomodoroBreakMinutes,
+				)
+				msg := tgbotapi.NewMessage(session.ChatID, text)
+				msg.ParseMode = tgbotapi.ModeMarkdownV2
+				if err := sender.Send(ctx, msg); err != nil {
+					log.Printf("pomodoro ticker: send break user %d: %v", user.ID, err)
+				}
+			}
+		}
+
+		// ── 2. Breaks that expired ────────────────────────────────────────────
+		breakCutoff := now.Add(-time.Duration(pomodoroBreakMinutes) * time.Minute)
+		breaksEnded, err := pomodoro.FindBreaksEndedBefore(ctx, breakCutoff)
+		if err != nil {
+			log.Printf("pomodoro ticker: find breaks ended: %v", err)
+		}
+
+		for _, session := range breaksEnded {
+			user, err := users.GetByID(ctx, session.UserID)
+			if err != nil || user == nil {
+				log.Printf("pomodoro ticker: get user %d: %v", session.UserID, err)
+				continue
+			}
+
+			updated, err := pomodoro.AdvanceToWaiting(ctx, session.ID)
 			if err != nil {
 				log.Printf("pomodoro ticker: advance session %d: %v", session.ID, err)
 				continue
 			}
 
-			user, err := users.GetByID(ctx, updated.UserID)
-			if err != nil || user == nil {
-				log.Printf("pomodoro ticker: get user %d: %v", updated.UserID, err)
-				continue
-			}
-
-			text := fmt.Sprintf("🍅 *Pomodoro %d/%d*\n%d minutes focus",
+			text := fmt.Sprintf("🍅 *Focus block %d/%d* — %d minutes\n\nReady to go?",
 				updated.CurrentPomodoro, updated.TotalPomodoros, pomodoroWorkMinutes)
-			msg := tgbotapi.NewMessage(updated.ChatID, text)
+			msg := tgbotapi.NewMessage(session.ChatID, text)
 			msg.ParseMode = tgbotapi.ModeMarkdown
-			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
-				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("pomodoro_done:%d", updated.ID)),
-				),
-			)
+			msg.ReplyMarkup = pomodoroStartKeyboard(updated.ID)
 			if err := sender.Send(ctx, msg); err != nil {
-				log.Printf("pomodoro ticker: send user %d: %v", user.ID, err)
+				log.Printf("pomodoro ticker: send next block user %d: %v", user.ID, err)
 			}
 		}
 	}
+}
+
+func pomodoroStartKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
+	return tgbotapi.NewInlineKeyboardMarkup(
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("▶ Start", fmt.Sprintf("pomodoro_start:%d", sessionID)),
+		),
+	)
 }

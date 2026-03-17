@@ -207,19 +207,27 @@ type MockPomodoroService struct{}
 func (m *MockPomodoroService) StartSession(_ context.Context, _, _ int64, _ int) (*domain.PomodoroSession, error) {
 	return nil, nil
 }
-func (m *MockPomodoroService) CompleteFocus(_ context.Context, _, _ int64) (*domain.PomodoroSession, error) {
+func (m *MockPomodoroService) StartFocus(_ context.Context, _, _ int64) (*domain.PomodoroSession, error) {
 	return nil, nil
 }
-func (m *MockPomodoroService) AdvanceFromBreak(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
+func (m *MockPomodoroService) StartBreak(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) AdvanceToWaiting(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
+	return nil, nil
+}
+func (m *MockPomodoroService) CompleteSession(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
 	return nil, nil
 }
 func (m *MockPomodoroService) FindActiveSession(_ context.Context, _ int64) (*domain.PomodoroSession, error) {
 	return nil, nil
 }
+func (m *MockPomodoroService) FindFocusEndedBefore(_ context.Context, _ time.Time) ([]*domain.PomodoroSession, error) {
+	return nil, nil
+}
 func (m *MockPomodoroService) FindBreaksEndedBefore(_ context.Context, _ time.Time) ([]*domain.PomodoroSession, error) {
 	return nil, nil
 }
-func (m *MockPomodoroService) SetMessageID(_ context.Context, _ int64, _ int) error { return nil }
 
 // --- UserRepository mock ---
 

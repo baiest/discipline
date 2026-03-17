@@ -121,7 +121,7 @@ func New(cfg *config.Config) (*App, error) {
 	router.RegisterCallback("exercise_start:", commands.NewExerciseStartHandler(bot, userSvc, exerciseSvc))
 	router.RegisterCallback("exercise_snooze:", commands.NewExerciseSnoozeHandler(bot, userSvc, exerciseSvc))
 	// Pomodoro callbacks.
-	router.RegisterCallback("pomodoro_done:", commands.NewPomodoroDoneHandler(bot, userSvc, pomodoroSvc))
+	router.RegisterCallback("pomodoro_start:", commands.NewPomodoroStartHandler(bot, userSvc, pomodoroSvc))
 	bot.SetHandler(router.Handle)
 
 	// ── Scheduler ─────────────────────────────────────────────────────────────
@@ -156,7 +156,7 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	if err := sched.Register("hydration_reminder", "* * * * *",
-		jobs.HydrationReminderJob(bot, userSvc, hydrationSvc, loc)); err != nil {
+		jobs.HydrationReminderJob(bot, userSvc, hydrationSvc, loc, cfg.SleepStartHour, cfg.SleepEndHour)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("exercise_job", "* * * * *",

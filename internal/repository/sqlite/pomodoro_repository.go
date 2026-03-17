@@ -47,7 +47,7 @@ func (r *pomodoroRepository) FindByID(ctx context.Context, id int64) (*domain.Po
 func (r *pomodoroRepository) FindActiveByUserID(ctx context.Context, userID int64) (*domain.PomodoroSession, error) {
 	row := r.db.QueryRowContext(ctx,
 		`SELECT `+pomodoroCols+` FROM pomodoro_sessions
-		 WHERE user_id = ? AND phase != 'done'
+		 WHERE user_id = ? AND phase NOT IN ('done')
 		 ORDER BY created_at DESC LIMIT 1`, userID)
 	return scanPomodoro(row)
 }
@@ -71,6 +71,28 @@ func (r *pomodoroRepository) FindBreaksEndedBefore(ctx context.Context, before t
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT `+pomodoroCols+` FROM pomodoro_sessions
 		 WHERE phase = 'break' AND phase_started_at <= ?`,
+		fmtTime(before.UTC()),
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var out []*domain.PomodoroSession
+	for rows.Next() {
+		s, err := scanPomodoroRow(rows)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+func (r *pomodoroRepository) FindFocusEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+pomodoroCols+` FROM pomodoro_sessions
+		 WHERE phase = 'focus' AND phase_started_at <= ?`,
 		fmtTime(before.UTC()),
 	)
 	if err != nil {
