@@ -1,0 +1,13 @@
+tunnel: discipline
+credentials-file: /home/nonroot/.cloudflared/discipline.json
+
+ingress:
+  - hostname: auth.discipline.io
+    service: http://nginx:80
+    originRequest:
+      httpHostHeader: auth.discipline.io
+  - hostname: api.discipline.io
+    service: http://nginx:80
+    originRequest:
+      httpHostHeader: api.discipline.io
+  - service: http_status:404
