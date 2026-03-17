@@ -30,8 +30,13 @@ func (s *pomodoroService) StartSession(ctx context.Context, userID, chatID int64
 		return nil, err
 	}
 	if existing != nil {
-		return nil, fmt.Errorf("you already have an active pomodoro session (block %d/%d). Complete it first",
-			existing.CurrentPomodoro, existing.TotalPomodoros)
+		existing.Phase = domain.PomodoroWaiting
+		existing.PhaseStartedAt = time.Now().UTC()
+		if err := s.repo.Update(ctx, existing); err != nil {
+			return nil, err
+		}
+
+		return existing, nil
 	}
 
 	totalPomodoros := totalMinutes / pomodoroDuration
