@@ -18,9 +18,12 @@ services:
     command: tunnel run
     env_file:
       - .env.cloudflare
+    environment:
+      - TUNNEL_ORIGIN_CERT=/etc/cloudflared/cert.pem
     volumes:
       - ./cloudflared-config.yml:/etc/cloudflared/config.yml:ro
-      - /root/.cloudflared:/home/nonroot/.cloudflared:ro
+      - /root/.cloudflared/cert.pem:/etc/cloudflared/cert.pem:ro
+      - /root/.cloudflared:/etc/cloudflared/creds:ro
     networks:
       - discipline-net
     depends_on:

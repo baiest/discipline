@@ -1,5 +1,5 @@
 tunnel: discipline
-credentials-file: /home/nonroot/.cloudflared/discipline.json
+credentials-file: /etc/cloudflared/creds/discipline.json
 
 ingress:
   - hostname: auth.discipline.io
