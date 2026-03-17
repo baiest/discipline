@@ -17,16 +17,30 @@ func NewUserRepository(db *sql.DB) *userRepository { return &userRepository{db: 
 
 func (r *userRepository) FindByTelegramID(ctx context.Context, telegramID int64) (*domain.User, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT id, telegram_id, username, first_name, points, streak, created_at, updated_at
+		`SELECT id, telegram_id, username, first_name, points, streak, auth_user_id, created_at, updated_at
 		 FROM users WHERE telegram_id = ?`, telegramID)
 	return scanUser(row)
 }
 
 func (r *userRepository) FindByID(ctx context.Context, id int64) (*domain.User, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT id, telegram_id, username, first_name, points, streak, created_at, updated_at
+		`SELECT id, telegram_id, username, first_name, points, streak, auth_user_id, created_at, updated_at
 		 FROM users WHERE id = ?`, id)
 	return scanUser(row)
+}
+
+func (r *userRepository) FindByAuthUserID(ctx context.Context, authUserID int64) (*domain.User, error) {
+	row := r.db.QueryRowContext(ctx,
+		`SELECT id, telegram_id, username, first_name, points, streak, auth_user_id, created_at, updated_at
+		 FROM users WHERE auth_user_id = ?`, authUserID)
+	return scanUser(row)
+}
+
+func (r *userRepository) SetAuthUserID(ctx context.Context, userID, authUserID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE users SET auth_user_id = ?, updated_at = ? WHERE id = ?`,
+		authUserID, fmtTime(time.Now().UTC()), userID)
+	return err
 }
 
 func (r *userRepository) Create(ctx context.Context, u *domain.User) error {
@@ -83,7 +97,7 @@ func (r *userRepository) ResetStreak(ctx context.Context, userID int64) error {
 
 func (r *userRepository) FindAll(ctx context.Context) ([]*domain.User, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT id, telegram_id, username, first_name, points, streak, created_at, updated_at
+		`SELECT id, telegram_id, username, first_name, points, streak, auth_user_id, created_at, updated_at
 		 FROM users ORDER BY points DESC`)
 	if err != nil {
 		return nil, err
@@ -107,7 +121,7 @@ type scanner interface{ Scan(dest ...any) error }
 func scanUser(s scanner) (*domain.User, error) {
 	u := &domain.User{}
 	err := s.Scan(&u.ID, &u.TelegramID, &u.Username, &u.FirstName,
-		&u.Points, &u.Streak, &u.CreatedAt, &u.UpdatedAt)
+		&u.Points, &u.Streak, &u.AuthUserID, &u.CreatedAt, &u.UpdatedAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
