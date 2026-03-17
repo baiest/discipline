@@ -11,6 +11,7 @@ import (
 
 	"github.com/baiest/discipline/internal/commands"
 	"github.com/baiest/discipline/internal/config"
+	"github.com/baiest/discipline/internal/notifier"
 	sqliterepo "github.com/baiest/discipline/internal/repository/sqlite"
 	"github.com/baiest/discipline/internal/scheduler"
 	"github.com/baiest/discipline/internal/scheduler/jobs"
@@ -48,6 +49,10 @@ func New(cfg *config.Config) (*App, error) {
 	hydrationRepo := sqliterepo.NewHydrationRepository(db)
 	exerciseRepo := sqliterepo.NewExerciseHabitRepository(db)
 	pomodoroRepo := sqliterepo.NewPomodoroRepository(db)
+	notifRepo := sqliterepo.NewNotificationRepository(db)
+
+	// ── Notifier ─────────────────────────────────────────────────────────
+	appNotifier := notifier.NewQueueNotifier(notifRepo)
 
 	// ── Services ──────────────────────────────────────────────────────────────
 	userSvc := services.NewUserService(userRepo)
@@ -135,12 +140,12 @@ func New(cfg *config.Config) (*App, error) {
 
 	reminderExpr := fmt.Sprintf("%d %d * * *", cfg.ReminderMinute, cfg.ReminderHour)
 	if err := sched.Register("daily_reminder", reminderExpr,
-		jobs.DailyReminderJob(bot, userSvc, taskSvc)); err != nil {
+		jobs.DailyReminderJob(bot, userSvc, taskSvc, appNotifier)); err != nil {
 		return nil, err
 	}
 	log.Printf("app: daily reminder scheduled at %02d:%02d (%s)", cfg.ReminderHour, cfg.ReminderMinute, cfg.Timezone)
 	if err := sched.Register("daily_reset", "0 0 * * *",
-		jobs.DailyResetJob(taskRepo, userRepo, progRepo, pointsSvc)); err != nil {
+		jobs.DailyResetJob(taskRepo, userRepo, progRepo, pointsSvc, appNotifier)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("weekly_report", "0 9 * * 0",
@@ -148,23 +153,23 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	if err := sched.Register("task_reminder", "* * * * *",
-		jobs.TaskReminderJob(bot, userSvc, taskSvc)); err != nil {
+		jobs.TaskReminderJob(bot, userSvc, taskSvc, appNotifier)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("nag", "* * * * *",
-		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute, cfg.MaxNags)); err != nil {
+		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute, cfg.MaxNags, appNotifier)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("hydration_reminder", "* * * * *",
-		jobs.HydrationReminderJob(bot, userSvc, hydrationSvc, loc, cfg.SleepStartHour, cfg.SleepEndHour)); err != nil {
+		jobs.HydrationReminderJob(bot, userSvc, hydrationSvc, loc, cfg.SleepStartHour, cfg.SleepEndHour, appNotifier)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("exercise_job", "* * * * *",
-		jobs.ExerciseJob(bot, userSvc, exerciseSvc, pointsSvc, loc)); err != nil {
+		jobs.ExerciseJob(bot, userSvc, exerciseSvc, pointsSvc, loc, appNotifier)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("pomodoro_ticker", "* * * * *",
-		jobs.PomodoroTickerJob(bot, userSvc, pomodoroSvc)); err != nil {
+		jobs.PomodoroTickerJob(bot, userSvc, pomodoroSvc, appNotifier)); err != nil {
 		return nil, err
 	}
 
