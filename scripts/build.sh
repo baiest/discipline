@@ -24,13 +24,9 @@ done
 echo "==> Saving images to ${ARCHIVE}..."
 docker save "${IMAGES[@]/%/:latest}" | gzip > "${ARCHIVE}"
 
-echo "==> Sending files to ${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}..."
-ssh "${VPS_USER}@${VPS_HOST}" "mkdir -p ${VPS_DEPLOY_DIR}/scripts"
-scp "${ARCHIVE}" \
-    docker-compose.yml docker-compose.prod.yml \
-    nginx.conf cloudflared-config.yml \
-    "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/"
-scp scripts/deploy.sh "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/scripts/deploy.sh"
+echo "==> Sending images to ${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}..."
+ssh "${VPS_USER}@${VPS_HOST}" "mkdir -p ${VPS_DEPLOY_DIR}"
+scp "${ARCHIVE}" "${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}/discipline-all.tar.gz"
 
 echo "==> Triggering deploy on VPS..."
 ssh "${VPS_USER}@${VPS_HOST}" "DEPLOY_DIR=${VPS_DEPLOY_DIR} bash ${VPS_DEPLOY_DIR}/scripts/deploy.sh"
