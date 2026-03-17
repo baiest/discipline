@@ -19,17 +19,17 @@ type HydrationHabit struct {
 // One row per user; ExerciseStartedAt is set when the user taps ▶ Start and
 // cleared when the scheduler confirms completion.
 type ExerciseHabit struct {
-	ID                int64
-	UserID            int64
-	ExerciseTime      string     // HH:MM in configured app timezone (e.g. "07:40")
-	DurationMinutes   int        // session length in minutes
-	Enabled           bool
-	NextRemindAt      *time.Time // nil → use ExerciseTime; non-nil → snooze override
-	LastRemindedAt    *time.Time // most-recent reminder timestamp (dedup guard)
-	ExerciseStartedAt *time.Time // set when user taps ▶ Start
-	LastCompletedAt   *time.Time // set when the scheduler awards completion points
-	CreatedAt         time.Time
-	UpdatedAt         time.Time
+	ID                int64      `json:"-"`
+	UserID            int64      `json:"-"`
+	ExerciseTime      string     `json:"exercise_time"`      // HH:MM in configured app timezone (e.g. "07:40")
+	DurationMinutes   int        `json:"duration_minutes"`   // session length in minutes
+	Enabled           bool       `json:"enabled"`
+	NextRemindAt      *time.Time `json:"-"`
+	LastRemindedAt    *time.Time `json:"-"`
+	ExerciseStartedAt *time.Time `json:"exercise_started_at"`
+	LastCompletedAt   *time.Time `json:"last_completed_at"`
+	CreatedAt         time.Time  `json:"-"`
+	UpdatedAt         time.Time  `json:"-"`
 }
 
 // PomodoroPhase is the current state within a pomodoro session.

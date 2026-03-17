@@ -22,7 +22,7 @@ class ExerciseNotifier extends AsyncNotifier<ExerciseHabit> {
     final exercise = data['exercise'] as Map<String, dynamic>?;
     return ExerciseHabit(
       durationMinutes: exercise?['duration_minutes'] as int? ?? 0,
-      goalMinutes: exercise?['duration_minutes'] as int? ?? 30,
+      goalMinutes: exercise?['duration_minutes'] as int? ?? 0,
       isActive: false,
       isCompleted: false,
       lastUpdated: DateTime.now(),

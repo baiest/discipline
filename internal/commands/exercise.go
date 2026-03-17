@@ -16,15 +16,16 @@ type exerciseCommand struct {
 	sender   telegram.Sender
 	users    services.UserService
 	exercise services.ExerciseService
+	points   services.PointsService
 	loc      *time.Location
 }
 
 // NewExerciseCommand creates the /exercise command handler.
-func NewExerciseCommand(sender telegram.Sender, users services.UserService, exercise services.ExerciseService, loc *time.Location) Command {
+func NewExerciseCommand(sender telegram.Sender, users services.UserService, exercise services.ExerciseService, points services.PointsService, loc *time.Location) Command {
 	if loc == nil {
 		loc = time.UTC
 	}
-	return &exerciseCommand{sender: sender, users: users, exercise: exercise, loc: loc}
+	return &exerciseCommand{sender: sender, users: users, exercise: exercise, points: points, loc: loc}
 }
 
 func (c *exerciseCommand) Name() string { return "exercise" }
@@ -64,6 +65,22 @@ func (c *exerciseCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 		}
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "🏃 Exercise reminders disabled."))
+	}
+
+	// /exercise done → manually log a completed session.
+	if len(args) == 1 && strings.ToLower(args[0]) == "done" {
+		const exercisePoints = 10
+		if err := c.exercise.CompleteSession(ctx, user.ID); err != nil {
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
+		}
+		if err := c.points.AwardPoints(ctx, user.ID, exercisePoints, "Exercise session completed"); err != nil {
+			return err
+		}
+		reply := tgbotapi.NewMessage(chatID, fmt.Sprintf(
+			"💪 *Exercise logged\\!*\n\n\\+%d points — great work\\!", exercisePoints,
+		))
+		reply.ParseMode = tgbotapi.ModeMarkdownV2
+		return c.sender.Send(ctx, reply)
 	}
 
 	// /exercise <HH:MM> <duration> → set schedule.

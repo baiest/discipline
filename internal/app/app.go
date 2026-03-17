@@ -87,7 +87,7 @@ func New(cfg *config.Config) (*App, error) {
 	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
 	registry.Register(doneCmd)
 	registry.Register(commands.NewWaterCommand(bot, userSvc, hydrationSvc, pointsSvc, loc))
-	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, loc))
+	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, pointsSvc, loc))
 	registry.Register(commands.NewPomodoroCommand(bot, userSvc, pomodoroSvc))
 	registry.Register(commands.NewLinkCommand(bot, cfg.JWTSecret, cfg.AuthPublicURL, cfg.LoginFlowMode))
 
