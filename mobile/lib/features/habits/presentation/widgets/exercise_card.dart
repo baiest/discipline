@@ -30,22 +30,36 @@ class ExerciseCard extends ConsumerWidget {
           onPressed: () => ref.invalidate(exerciseProvider),
         ),
       ),
-      data: (exercise) => HabitCard(
-        icon: Icons.fitness_center_outlined,
-        title: 'Exercise',
-        subtitle:
-            '${exercise.durationMinutes}/${exercise.goalMinutes} minutes${exercise.isActive ? ' - Active' : ''}',
-        actionWidget: ElevatedButton(
-          onPressed: () {
-            if (exercise.isActive) {
-              ref.read(exerciseProvider.notifier).completeSession();
-            } else {
-              ref.read(exerciseProvider.notifier).startSession();
-            }
-          },
-          child: Text(exercise.isActive ? 'Done' : 'Start'),
-        ),
-      ),
+      data: (exercise) {
+        if (exercise.goalMinutes == 0) {
+          return const HabitCard(
+            icon: Icons.fitness_center_outlined,
+            title: 'Exercise',
+            subtitle: 'Not configured — use /exercise in the bot',
+            actionWidget: SizedBox.shrink(),
+          );
+        }
+        final subtitle = exercise.isCompleted
+            ? '${exercise.goalMinutes} min — done today ✓'
+            : '${exercise.durationMinutes}/${exercise.goalMinutes} min${exercise.isActive ? ' — active' : ''}';
+        return HabitCard(
+          icon: Icons.fitness_center_outlined,
+          title: 'Exercise',
+          subtitle: subtitle,
+          actionWidget: exercise.isCompleted
+              ? const SizedBox.shrink()
+              : ElevatedButton(
+                  onPressed: () {
+                    if (exercise.isActive) {
+                      ref.read(exerciseProvider.notifier).completeSession();
+                    } else {
+                      ref.read(exerciseProvider.notifier).startSession();
+                    }
+                  },
+                  child: Text(exercise.isActive ? 'Done' : 'Start'),
+                ),
+        );
+      },
     );
   }
 }

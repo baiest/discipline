@@ -20,11 +20,23 @@ class ExerciseNotifier extends AsyncNotifier<ExerciseHabit> {
     final result = await _api.getHabits();
     final data = result['data'] as Map<String, dynamic>;
     final exercise = data['exercise'] as Map<String, dynamic>?;
+    final goalMinutes = exercise?['duration_minutes'] as int? ?? 0;
+
+    // Check if completed today using last_completed_at from backend.
+    final lastCompletedRaw = exercise?['last_completed_at'] as String?;
+    final completedToday = lastCompletedRaw != null &&
+        DateTime.tryParse(lastCompletedRaw)
+                ?.toLocal()
+                .difference(DateTime.now())
+                .inDays
+                .abs() ==
+            0;
+
     return ExerciseHabit(
-      durationMinutes: exercise?['duration_minutes'] as int? ?? 0,
-      goalMinutes: exercise?['duration_minutes'] as int? ?? 0,
+      durationMinutes: completedToday ? goalMinutes : 0,
+      goalMinutes: goalMinutes,
       isActive: false,
-      isCompleted: false,
+      isCompleted: completedToday,
       lastUpdated: DateTime.now(),
     );
   }
