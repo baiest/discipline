@@ -9,14 +9,16 @@ DEPLOY_DIR="${DEPLOY_DIR:-/opt/discipline}"
 mkdir -p "${DEPLOY_DIR}"
 cd "${DEPLOY_DIR}"
 
+ARCHIVE="discipline-all.tar.gz"
+
 echo "==> Loading images..."
-docker load < "${DEPLOY_DIR}/discipline-all.tar.gz"
+docker load < "${DEPLOY_DIR}/${ARCHIVE}"
 
 echo "==> Restarting services..."
 docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --remove-orphans
 
 echo "==> Cleaning up archive..."
-rm -f "${DEPLOY_DIR}/discipline-all.tar.gz"
+rm -f "${DEPLOY_DIR}/${ARCHIVE}"
 
 echo "==> Done. Container status:"
 docker compose -f docker-compose.yml -f docker-compose.prod.yml ps

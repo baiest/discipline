@@ -18,8 +18,8 @@ coverage.html
 # Logs
 *.log
 
-# Docker images
-*.tar.gz
+# Docker image archives
+discipline-all.tar.gz
 
 # Data
 discipline-data/
