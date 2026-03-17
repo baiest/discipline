@@ -60,7 +60,7 @@ func (r *taskRepository) FindPendingByUserID(ctx context.Context, userID int64) 
 	now := time.Now().In(r.loc)
 	endOfDay := time.Date(now.Year(), now.Month(), now.Day(), 23, 59, 59, 0, r.loc).UTC()
 	return r.queryTasks(ctx,
-		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? AND status NOT IN ('done', 'failed')
+		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? AND status NOT IN ('done', 'failed', 'overdue')
 		   AND (due_at IS NULL OR due_at <= ?)
 		 ORDER BY (due_at IS NULL) ASC, due_at ASC, created_at DESC`, userID, fmtTime(endOfDay))
 }
