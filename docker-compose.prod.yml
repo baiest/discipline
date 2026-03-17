@@ -15,6 +15,7 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:latest
     restart: unless-stopped
+    user: root
     command: tunnel run
     env_file:
       - .env.cloudflare
