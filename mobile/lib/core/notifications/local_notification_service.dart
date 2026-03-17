@@ -13,7 +13,7 @@ class LocalNotificationService {
     );
 
     await _plugin.initialize(
-      const InitializationSettings(
+      settings: InitializationSettings(
         android: androidSettings,
         iOS: iosSettings,
       ),
@@ -49,10 +49,10 @@ class LocalNotificationService {
     );
 
     await _plugin.show(
-      taskId,
-      '⏰ Task Reminder',
-      '$title · $points pts',
-      const NotificationDetails(
+      id: taskId,
+      title: '⏰ Task Reminder',
+      body: '$title · $points pts',
+      notificationDetails: NotificationDetails(
         android: androidDetails,
         iOS: iosDetails,
       ),
