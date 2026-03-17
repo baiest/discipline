@@ -33,10 +33,43 @@ func (c *exerciseCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 	msg := update.Message
 	chatID := msg.Chat.ID
 
+	user, err := c.users.GetOrCreate(ctx, msg.From.ID, msg.From.UserName, msg.From.FirstName)
+	if err != nil {
+		return err
+	}
+
 	args := strings.Fields(msg.CommandArguments())
+
+	// /exercise with no args → show current schedule.
+	if len(args) == 0 {
+		habit, err := c.exercise.GetHabit(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		if habit == nil || !habit.Enabled {
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
+				"No active exercise schedule.\n\nUsage: /exercise <HH:MM> <duration>\nExample: /exercise 07:40 10m"))
+		}
+		reply := tgbotapi.NewMessage(chatID, fmt.Sprintf(
+			"🏃 *Exercise schedule*\n\n⏰ Daily at *%s*\n⏱ *%d minutes*\n\nUse /exercise off to disable\\.",
+			escapeMD(habit.ExerciseTime), habit.DurationMinutes,
+		))
+		reply.ParseMode = tgbotapi.ModeMarkdownV2
+		return c.sender.Send(ctx, reply)
+	}
+
+	// /exercise off → disable.
+	if len(args) == 1 && strings.ToLower(args[0]) == "off" {
+		if err := c.exercise.DisableHabit(ctx, user.ID); err != nil {
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
+		}
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "🏃 Exercise reminders disabled."))
+	}
+
+	// /exercise <HH:MM> <duration> → set schedule.
 	if len(args) != 2 {
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"Usage: /exercise <HH:MM> <duration>\nExample: /exercise 07:40 10m"))
+			"Usage: /exercise <HH:MM> <duration>\nExample: /exercise 07:40 10m\n\nUse /exercise off to disable."))
 	}
 
 	timeStr := args[0]
@@ -51,11 +84,6 @@ func (c *exerciseCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 			"❌ Invalid duration. Use e.g. 10m, 30m, 1h"))
 	}
 	durationMinutes := int(dur.Minutes())
-
-	user, err := c.users.GetOrCreate(ctx, msg.From.ID, msg.From.UserName, msg.From.FirstName)
-	if err != nil {
-		return err
-	}
 
 	if err := c.exercise.SetSchedule(ctx, user.ID, timeStr, durationMinutes); err != nil {
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
@@ -104,25 +132,26 @@ func NewExerciseStartHandler(sender telegram.Sender, users services.UserService,
 	}
 }
 
-// NewExerciseSnoozeHandler returns the callback for "exercise_snooze:" buttons.
-func NewExerciseSnoozeHandler(sender telegram.Sender, users services.UserService, exercise services.ExerciseService) telegram.Handler {
+// NewExerciseSkipHandler returns the callback for "exercise_skip:" buttons.
+// Cancels the 15-min nag and acknowledges that the user can't exercise today.
+func NewExerciseSkipHandler(sender telegram.Sender, users services.UserService, exercise services.ExerciseService) telegram.Handler {
 	return func(ctx context.Context, update tgbotapi.Update) error {
 		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
 
 		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
 		if err != nil {
 			return err
 		}
 
-		if err := exercise.SnoozeReminder(ctx, user.ID, 5); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Error")
-			return err
-		}
+		// MarkReminded clears next_remind_at, cancelling the 15-min nag.
+		_ = exercise.MarkReminded(ctx, user.ID)
 
-		edit := tgbotapi.NewEditMessageReplyMarkup(cb.Message.Chat.ID, cb.Message.MessageID,
-			tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
+			"🏃 No worries — see you tomorrow\\! 💪")
+		edit.ParseMode = tgbotapi.ModeMarkdownV2
 		_ = sender.Send(ctx, edit)
 
-		return sender.AnswerCallback(ctx, cb.ID, "⏰ Reminder in 5 minutes")
+		return sender.AnswerCallback(ctx, cb.ID, "See you tomorrow!")
 	}
 }

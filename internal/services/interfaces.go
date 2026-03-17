@@ -104,6 +104,8 @@ type ExerciseService interface {
 	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
 	// CompleteSession clears exercise_started_at and records completion.
 	CompleteSession(ctx context.Context, userID int64) error
+	// DisableHabit turns off daily reminders without removing the schedule.
+	DisableHabit(ctx context.Context, userID int64) error
 }
 
 // PomodoroService manages pomodoro work sessions.

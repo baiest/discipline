@@ -59,3 +59,7 @@ func (s *exerciseService) FindStartedBefore(ctx context.Context, before time.Tim
 func (s *exerciseService) CompleteSession(ctx context.Context, userID int64) error {
 	return s.repo.MarkCompleted(ctx, userID, time.Now().UTC())
 }
+
+func (s *exerciseService) DisableHabit(ctx context.Context, userID int64) error {
+	return s.repo.UpdateEnabled(ctx, userID, false)
+}

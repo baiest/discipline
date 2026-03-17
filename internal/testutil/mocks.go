@@ -199,6 +199,7 @@ func (m *MockExerciseService) FindStartedBefore(_ context.Context, _ time.Time) 
 	return nil, nil
 }
 func (m *MockExerciseService) CompleteSession(_ context.Context, _ int64) error { return nil }
+func (m *MockExerciseService) DisableHabit(_ context.Context, _ int64) error    { return nil }
 
 // --- PomodoroService mock ---
 

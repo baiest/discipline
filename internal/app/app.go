@@ -119,7 +119,7 @@ func New(cfg *config.Config) (*App, error) {
 	router.RegisterCallback("water_snooze:", commands.NewWaterSnoozeHandler(bot, userSvc, hydrationSvc))
 	// Exercise callbacks.
 	router.RegisterCallback("exercise_start:", commands.NewExerciseStartHandler(bot, userSvc, exerciseSvc))
-	router.RegisterCallback("exercise_snooze:", commands.NewExerciseSnoozeHandler(bot, userSvc, exerciseSvc))
+	router.RegisterCallback("exercise_skip:", commands.NewExerciseSkipHandler(bot, userSvc, exerciseSvc))
 	// Pomodoro callbacks.
 	router.RegisterCallback("pomodoro_start:", commands.NewPomodoroStartHandler(bot, userSvc, pomodoroSvc))
 	bot.SetHandler(router.Handle)

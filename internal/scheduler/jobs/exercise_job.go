@@ -13,12 +13,13 @@ import (
 )
 
 const exercisePoints = 10
+const exerciseNagMinutes = 15
 
 // ExerciseJob runs every minute and handles two phases:
-//  1. Reminder phase: finds enabled habits whose time has come and sends a
-//     "🏃 Exercise time" notification with ▶ Start and ⏰ Snooze buttons.
-//  2. Completion phase: finds habits where the session timer has elapsed and
-//     awards +10 points.
+//  1. Reminder phase: sends a "🏃 Exercise time" notification with ▶ Start and
+//     ❌ Now I can't buttons. A 15-min nag is scheduled after the first reminder
+//     so ignored messages get a follow-up; "Now I can't" cancels the nag.
+//  2. Completion phase: awards +10 points when the session timer elapses.
 func ExerciseJob(
 	sender telegram.Sender,
 	users services.UserService,
@@ -33,7 +34,6 @@ func ExerciseJob(
 		now := time.Now()
 		nowLocal := now.In(loc)
 		today := nowLocal.Format("2006-01-02")
-		nowHHMM := nowLocal.Format("15:04")
 
 		habits, err := exercise.FindAllEnabled(ctx)
 		if err != nil {
@@ -78,18 +78,22 @@ func ExerciseJob(
 				continue
 			}
 
+			// isFirstReminder distinguishes the scheduled daily reminder (first)
+			// from the 15-min nag follow-up (second, via next_remind_at).
+			isFirstReminder := h.LastRemindedAt == nil ||
+				h.LastRemindedAt.In(loc).Format("2006-01-02") != today
+
 			shouldRemind := false
 			if h.NextRemindAt != nil {
-				// Snooze override: fire when the snooze time has elapsed.
+				// Nag path: next_remind_at was set after the first reminder.
 				if !now.UTC().Before(*h.NextRemindAt) {
 					shouldRemind = true
 				}
-			} else {
-				// Normal schedule: fire when current HH:MM matches exercise_time
-				// and we haven't reminded today.
-				remindedToday := h.LastRemindedAt != nil &&
-					h.LastRemindedAt.In(loc).Format("2006-01-02") == today
-				if nowHHMM == h.ExerciseTime && !remindedToday {
+			} else if isFirstReminder {
+				// Normal schedule: fire once the scheduled time has passed today.
+				// Using >= instead of == recovers from missed minutes (restarts, etc.).
+				scheduledToday, err := time.ParseInLocation("2006-01-02 15:04", today+" "+h.ExerciseTime, loc)
+				if err == nil && !now.Before(scheduledToday) {
 					shouldRemind = true
 				}
 			}
@@ -110,13 +114,19 @@ func ExerciseJob(
 				continue
 			}
 
+			// For the first daily reminder, schedule a 15-min nag in case the
+			// message is ignored. "Now I can't" clears next_remind_at explicitly.
+			if isFirstReminder {
+				_ = exercise.SnoozeReminder(ctx, h.UserID, exerciseNagMinutes)
+			}
+
 			text := fmt.Sprintf("🏃 *Exercise time*\n\n%d minute workout", h.DurationMinutes)
 			msg := tgbotapi.NewMessage(user.TelegramID, text)
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
 					tgbotapi.NewInlineKeyboardButtonData("▶ Start", "exercise_start:"),
-					tgbotapi.NewInlineKeyboardButtonData("⏰ Remind 5 minutes", "exercise_snooze:"),
+					tgbotapi.NewInlineKeyboardButtonData("❌ Now I can't", "exercise_skip:"),
 				),
 			)
 			if err := sender.Send(ctx, msg); err != nil {

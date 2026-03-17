@@ -108,6 +108,8 @@ type ExerciseHabitRepository interface {
 	// FindStartedBefore returns habits where exercise_started_at <= before
 	// (workout timer has expired).
 	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
+	// UpdateEnabled enables or disables the habit without touching the schedule.
+	UpdateEnabled(ctx context.Context, userID int64, enabled bool) error
 }
 
 // PomodoroRepository manages pomodoro work sessions.

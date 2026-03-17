@@ -112,6 +112,18 @@ func (r *exerciseHabitRepository) MarkCompleted(ctx context.Context, userID int6
 	return err
 }
 
+func (r *exerciseHabitRepository) UpdateEnabled(ctx context.Context, userID int64, enabled bool) error {
+	v := 0
+	if enabled {
+		v = 1
+	}
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE exercise_habits SET enabled = ?, updated_at = ? WHERE user_id = ?`,
+		v, fmtTime(time.Now().UTC()), userID,
+	)
+	return err
+}
+
 func (r *exerciseHabitRepository) FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error) {
 	rows, err := r.db.QueryContext(ctx,
 		`SELECT `+exerciseCols+` FROM exercise_habits
