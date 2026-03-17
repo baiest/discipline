@@ -18,6 +18,10 @@ type UserRepository interface {
 	IncrementStreak(ctx context.Context, userID int64) error
 	// ResetStreak sets the user's streak counter to 0.
 	ResetStreak(ctx context.Context, userID int64) error
+	// FindByAuthUserID returns the bot user linked to the given auth service user.
+	FindByAuthUserID(ctx context.Context, authUserID int64) (*domain.User, error)
+	// SetAuthUserID links a bot user to an auth service user.
+	SetAuthUserID(ctx context.Context, userID, authUserID int64) error
 }
 
 // TaskRepository defines persistence operations for tasks.
@@ -110,6 +114,18 @@ type ExerciseHabitRepository interface {
 	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
 	// UpdateEnabled enables or disables the habit without touching the schedule.
 	UpdateEnabled(ctx context.Context, userID int64, enabled bool) error
+}
+
+// NotificationRepository manages the notification queue for real-time delivery.
+type NotificationRepository interface {
+	// Enqueue inserts a notification event into the queue.
+	Enqueue(ctx context.Context, userID int64, eventType string, payload string) error
+	// FetchPending returns up to limit undelivered events ordered by creation time.
+	FetchPending(ctx context.Context, limit int) ([]*domain.NotificationEvent, error)
+	// MarkDelivered marks the given event IDs as delivered.
+	MarkDelivered(ctx context.Context, ids []int64) error
+	// Cleanup deletes delivered events older than the given time.
+	Cleanup(ctx context.Context, olderThan time.Time) error
 }
 
 // PomodoroRepository manages pomodoro work sessions.

@@ -10,6 +10,7 @@ type User struct {
 	FirstName  string
 	Points     int
 	Streak     int
+	AuthUserID *int64 // linked auth service user; nil = not linked
 	CreatedAt  time.Time
 	UpdatedAt  time.Time
 }

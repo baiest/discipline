@@ -98,6 +98,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN recurrence TEXT NOT NULL DEFAULT ''`)
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN reminded_at DATETIME`)
 	_, _ = db.ExecContext(ctx, `ALTER TABLE tasks ADD COLUMN nag_count INTEGER NOT NULL DEFAULT 0`)
+	_, _ = db.ExecContext(ctx, `ALTER TABLE users ADD COLUMN auth_user_id INTEGER`)
 
 	habitsSchema := `
 	CREATE TABLE IF NOT EXISTS hydration (
@@ -145,6 +146,21 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	`
 	if _, err := db.ExecContext(ctx, habitsSchema); err != nil {
 		return fmt.Errorf("habits schema: %w", err)
+	}
+
+	notifSchema := `
+	CREATE TABLE IF NOT EXISTS notification_queue (
+		id         INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id    INTEGER  NOT NULL REFERENCES users(id),
+		event_type TEXT     NOT NULL,
+		payload    TEXT     NOT NULL DEFAULT '{}',
+		delivered  INTEGER  NOT NULL DEFAULT 0,
+		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+	);
+	CREATE INDEX IF NOT EXISTS idx_nq_pending ON notification_queue(delivered, created_at);
+	`
+	if _, err := db.ExecContext(ctx, notifSchema); err != nil {
+		return fmt.Errorf("notification schema: %w", err)
 	}
 
 	return nil
