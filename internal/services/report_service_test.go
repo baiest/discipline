@@ -23,6 +23,8 @@ func (r *reportUserRepo) Update(context.Context, *domain.User) error            
 func (r *reportUserRepo) FindAll(context.Context) ([]*domain.User, error)               { return nil, nil }
 func (r *reportUserRepo) IncrementStreak(context.Context, int64) error                  { return nil }
 func (r *reportUserRepo) ResetStreak(context.Context, int64) error                      { return nil }
+func (r *reportUserRepo) FindByAuthUserID(context.Context, int64) (*domain.User, error) { return nil, nil }
+func (r *reportUserRepo) SetAuthUserID(context.Context, int64, int64) error             { return nil }
 
 type reportTaskRepo struct {
 	tasks   []*domain.Task

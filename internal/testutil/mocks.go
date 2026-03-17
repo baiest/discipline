@@ -264,8 +264,10 @@ func (m *MockUserRepo) FindAll(_ context.Context) ([]*domain.User, error) {
 func (m *MockUserRepo) AddPoints(_ context.Context, _ int64, _ int) error {
 	return m.PointsErr
 }
-func (m *MockUserRepo) IncrementStreak(_ context.Context, _ int64) error { return nil }
-func (m *MockUserRepo) ResetStreak(_ context.Context, _ int64) error     { return nil }
+func (m *MockUserRepo) IncrementStreak(_ context.Context, _ int64) error                  { return nil }
+func (m *MockUserRepo) ResetStreak(_ context.Context, _ int64) error                      { return nil }
+func (m *MockUserRepo) FindByAuthUserID(_ context.Context, _ int64) (*domain.User, error) { return nil, nil }
+func (m *MockUserRepo) SetAuthUserID(_ context.Context, _, _ int64) error                 { return nil }
 
 // --- TaskRepository mock ---
 
