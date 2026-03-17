@@ -11,18 +11,25 @@ set -euo pipefail
 VPS_USER="${VPS_USER:-root}"
 VPS_DEPLOY_DIR="${VPS_DEPLOY_DIR:-/opt/discipline}"
 
-IMAGES=("discipline-bot" "discipline-auth" "discipline-api")
+APP_IMAGES=("discipline-bot" "discipline-auth" "discipline-api")
 TARGETS=("bot" "auth" "api")
+INFRA_IMAGES=("nginx:alpine" "cloudflare/cloudflared:latest")
 ARCHIVE="discipline-all.tar.gz"
 
-echo "==> Building images..."
-for i in "${!IMAGES[@]}"; do
-    echo "    → ${IMAGES[$i]}:latest (target: ${TARGETS[$i]})"
-    docker build --target "${TARGETS[$i]}" -t "${IMAGES[$i]}:latest" .
+echo "==> Building app images..."
+for i in "${!APP_IMAGES[@]}"; do
+    echo "    → ${APP_IMAGES[$i]}:latest (target: ${TARGETS[$i]})"
+    docker build --target "${TARGETS[$i]}" -t "${APP_IMAGES[$i]}:latest" .
 done
 
-echo "==> Saving images to ${ARCHIVE}..."
-docker save "${IMAGES[@]/%/:latest}" | gzip > "${ARCHIVE}"
+echo "==> Pulling infra images..."
+for image in "${INFRA_IMAGES[@]}"; do
+    echo "    → ${image}"
+    docker pull "${image}"
+done
+
+echo "==> Saving all images to ${ARCHIVE}..."
+docker save "${APP_IMAGES[@]/%/:latest}" "${INFRA_IMAGES[@]}" | gzip > "${ARCHIVE}"
 
 echo "==> Sending images to ${VPS_USER}@${VPS_HOST}:${VPS_DEPLOY_DIR}..."
 ssh "${VPS_USER}@${VPS_HOST}" "mkdir -p ${VPS_DEPLOY_DIR}"
