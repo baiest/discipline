@@ -9,6 +9,9 @@ DEPLOY_DIR="${DEPLOY_DIR:-/opt/discipline}"
 mkdir -p "${DEPLOY_DIR}"
 cd "${DEPLOY_DIR}"
 
+echo "==> Pulling latest code..."
+git pull
+
 ARCHIVE="discipline-all.tar.gz"
 
 echo "==> Loading images..."
