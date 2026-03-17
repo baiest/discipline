@@ -168,6 +168,9 @@ it reads the task ID directly (no positional resolution needed).
 | `NAG_AFTER_MINUTES` | `15` | Minutes after due-time before first nag |
 | `MAX_NAGS` | `3` | Max nag messages before task → overdue |
 | `MAX_SCHEDULER_JOBS` | `10` | Hard cap on registered cron jobs |
+| `JWT_SECRET` | `` (disabled) | HMAC secret for Telegram account linking JWTs; if empty, `/login` is disabled |
+| `AUTH_PUBLIC_URL` | `http://localhost:8081` | Base URL of Auth Service (must be public if `LOGIN_FLOW_MODE=url`) |
+| `LOGIN_FLOW_MODE` | `url` | `url` (production, Telegram URL button) or `callback` (development, sends token in callback) |
 
 ## Key implementation patterns
 
