@@ -30,6 +30,9 @@ type Config struct {
 	PublicURL string
 	// AppScheme is the Flutter deep link scheme. e.g. "discipline"
 	AppScheme string
+	// BotDatabaseURL is the path to the bot's SQLite database. If set, the auth
+	// service will link bot users to auth users during Telegram registration.
+	BotDatabaseURL string
 }
 
 // Server is the Auth Service HTTP server.
@@ -59,7 +62,17 @@ func NewServer(cfg Config) (*Server, error) {
 	hasher := infrastructure.NewBcryptHasher()
 
 	// Services.
-	authSvc := service.NewAuthService(userRepo, roleRepo, permRepo, planRepo, jwtMgr, hasher)
+	var authOpts []service.AuthServiceOption
+	if cfg.BotDatabaseURL != "" {
+		linker, err := newBotUserLinker(cfg.BotDatabaseURL)
+		if err != nil {
+			log.Printf("[auth] WARNING: failed to init bot user linker: %v", err)
+		} else {
+			authOpts = append(authOpts, service.WithBotUserLinker(linker))
+			log.Printf("[auth] bot user linker enabled (db=%s)", cfg.BotDatabaseURL)
+		}
+	}
+	authSvc := service.NewAuthService(userRepo, roleRepo, permRepo, planRepo, jwtMgr, hasher, authOpts...)
 	planSvc := service.NewPlanService(planRepo, subRepo, quotaRepo, userRepo)
 	_ = service.NewPermissionService(userRepo, roleRepo, permRepo)
 

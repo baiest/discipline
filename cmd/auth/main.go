@@ -23,8 +23,9 @@ func main() {
 		JWTSecret:     requiredEnv("JWT_SECRET"),
 		AccessExpiry:  parseDuration(envOrDefault("JWT_EXPIRY", "1h")),
 		RefreshExpiry: parseDuration(envOrDefault("JWT_REFRESH_EXPIRY", "168h")),
-		PublicURL:     envOrDefault("AUTH_PUBLIC_URL", "http://localhost:"+port),
-		AppScheme:     envOrDefault("APP_SCHEME", "discipline"),
+		PublicURL:      envOrDefault("AUTH_PUBLIC_URL", "http://localhost:"+port),
+		AppScheme:      envOrDefault("APP_SCHEME", "discipline"),
+		BotDatabaseURL: os.Getenv("DATABASE_URL"), // empty = linker disabled
 	}
 
 	srv, err := auth.NewServer(cfg)
