@@ -18,8 +18,8 @@ class AppColors {
   static const Color surfaceDark = Color(0xFF1A1A2E);
   static const Color cardDark = Color(0xFF252542);
   static const Color textLightDark = Color(0xFFFAFAFF);
-  static const Color textMediumDark = Color(0xFFB0B0C0);
-  static const Color textLightDark2 = Color(0xFF7A7A8F);
+  static const Color textMediumDark = Color(0xFFCCCCDD);
+  static const Color textLightDark2 = Color(0xFFAAABBF);
   static const Color dividerDark = Color(0xFF3A3A52);
 
   // Accent colors

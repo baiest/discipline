@@ -60,7 +60,7 @@ class AppTheme {
       useMaterial3: true,
       brightness: Brightness.dark,
       colorScheme: ColorScheme.dark(
-        primary: AppColors.primary,
+        primary: AppColors.primaryLight,
         primaryContainer: AppColors.cardDark,
         secondary: AppColors.info,
         surface: AppColors.surfaceDark,
