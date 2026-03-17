@@ -70,14 +70,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         },
       ),
       ShellRoute(
-        builder: (context, state, child) {
-          return Scaffold(
-            body: SafeArea(child: child),
-            bottomNavigationBar: BottomNavBar(
-              currentLocation: state.uri.path,
-            ),
-          );
-        },
+        builder: (context, state, child) =>
+            _SwipeShell(currentLocation: state.uri.path),
         routes: [
           GoRoute(
             path: '/home',
@@ -121,6 +115,75 @@ class _SplashScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
+
+class _SwipeShell extends StatefulWidget {
+  final String currentLocation;
+  const _SwipeShell({required this.currentLocation});
+
+  @override
+  State<_SwipeShell> createState() => _SwipeShellState();
+}
+
+class _SwipeShellState extends State<_SwipeShell> {
+  static const _paths = ['/home', '/habits', '/stats', '/settings'];
+  static const _screens = [
+    HomeScreen(),
+    HabitsScreen(),
+    StatsScreen(),
+    SettingsScreen(),
+  ];
+
+  late final PageController _pageController;
+
+  int get _indexForLocation {
+    final i = _paths.indexWhere((p) => widget.currentLocation.startsWith(p));
+    return i == -1 ? 0 : i;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _pageController = PageController(initialPage: _indexForLocation);
+  }
+
+  @override
+  void didUpdateWidget(_SwipeShell old) {
+    super.didUpdateWidget(old);
+    if (old.currentLocation != widget.currentLocation) {
+      final target = _indexForLocation;
+      if (_pageController.hasClients &&
+          _pageController.page?.round() != target) {
+        _pageController.animateToPage(
+          target,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeInOut,
+        );
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _pageController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: PageView(
+          controller: _pageController,
+          onPageChanged: (i) => context.go(_paths[i]),
+          children: _screens,
+        ),
+      ),
+      bottomNavigationBar: BottomNavBar(
+        currentLocation: widget.currentLocation,
+      ),
     );
   }
 }
