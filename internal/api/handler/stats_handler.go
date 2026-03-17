@@ -84,8 +84,14 @@ func (h *StatsHandler) Today(w http.ResponseWriter, r *http.Request) {
 		streak = user.Streak
 	}
 
+	totalPoints := 0
+	if user != nil {
+		totalPoints = user.Points
+	}
+
 	writeData(w, http.StatusOK, map[string]any{
 		"points_today":    pointsToday,
+		"total_points":    totalPoints,
 		"tasks_completed": completedToday,
 		"tasks_pending":   len(pending),
 		"water_glasses":   waterCurrent,

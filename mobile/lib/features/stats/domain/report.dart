@@ -1,5 +1,6 @@
 class Report {
   final int totalPoints;
+  final int pointsToday;
   final int streak;
   final int completedToday;
   final int totalToday;
@@ -9,6 +10,7 @@ class Report {
 
   Report({
     required this.totalPoints,
+    required this.pointsToday,
     required this.streak,
     required this.completedToday,
     required this.totalToday,

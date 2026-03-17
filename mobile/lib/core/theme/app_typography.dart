@@ -15,32 +15,32 @@ class AppTypography {
       );
 
   static TextStyle get headingMedium => GoogleFonts.inter(
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: FontWeight.w600,
         letterSpacing: 0,
       );
 
   static TextStyle get body => GoogleFonts.inter(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w400,
         letterSpacing: 0,
       );
 
   static TextStyle get bodySmall => GoogleFonts.inter(
-        fontSize: 12,
+        fontSize: 14,
         fontWeight: FontWeight.w400,
         letterSpacing: 0,
       );
 
   static TextStyle get caption => GoogleFonts.inter(
-        fontSize: 11,
-        fontWeight: FontWeight.w400,
-        letterSpacing: 0.3,
+        fontSize: 13,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.2,
       );
 
   static TextStyle get button => GoogleFonts.inter(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
-        letterSpacing: 0.5,
+        letterSpacing: 0.3,
       );
 }

@@ -11,7 +11,8 @@ final statsProvider = FutureProvider<Report>((ref) async {
   final waterGoal = data['water_goal'] as int? ?? 8;
 
   return Report(
-    totalPoints: data['points_today'] as int? ?? 0,
+    totalPoints: data['total_points'] as int? ?? 0,
+    pointsToday: data['points_today'] as int? ?? 0,
     streak: data['streak'] as int? ?? 0,
     completedToday: data['tasks_completed'] as int? ?? 0,
     totalToday: (data['tasks_completed'] as int? ?? 0) +

@@ -16,33 +16,60 @@ class HomeScreen extends ConsumerWidget {
     final reportAsync = ref.watch(homeStatsProvider);
     final tasksAsync = ref.watch(pendingTasksProvider);
 
+    Future<void> onRefresh() async {
+      ref.invalidate(homeStatsProvider);
+      ref.invalidate(pendingTasksProvider);
+      // Wait for both to complete.
+      await Future.wait([
+        ref.read(homeStatsProvider.future).catchError((_) => Report(
+              totalPoints: 0,
+              pointsToday: 0,
+              streak: 0,
+              completedToday: 0,
+              totalToday: 0,
+              hydrationPercentage: 0,
+              exercisePercentage: 0,
+              pomodoroPercentage: 0,
+            )),
+        ref.read(pendingTasksProvider.future).catchError((_) => <PendingTask>[]),
+      ]);
+    }
+
     return AppScaffold(
       title: 'Dashboard',
-      body: reportAsync.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (error, stack) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+      body: RefreshIndicator(
+        onRefresh: onRefresh,
+        child: reportAsync.when(
+          loading: () => const Center(child: CircularProgressIndicator()),
+          error: (error, stack) => ListView(
             children: [
-              Text('Error: $error'),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => ref.invalidate(homeStatsProvider),
-                child: const Text('Retry'),
+              const SizedBox(height: 120),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Error: $error'),
+                    const SizedBox(height: 12),
+                    FilledButton(
+                      onPressed: () => ref.invalidate(homeStatsProvider),
+                      child: const Text('Retry'),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-        ),
-        data: (report) {
-          final tasks = tasksAsync.value ?? [];
-          final isTasksLoading = tasksAsync.isLoading;
+          data: (report) {
+            final tasks = tasksAsync.value ?? [];
+            final isTasksLoading = tasksAsync.isLoading;
 
-          return _HomeBody(
-            report: report,
-            tasks: tasks,
-            isTasksLoading: isTasksLoading,
-          );
-        },
+            return _HomeBody(
+              report: report,
+              tasks: tasks,
+              isTasksLoading: isTasksLoading,
+            );
+          },
+        ),
       ),
     );
   }
@@ -76,7 +103,8 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
   @override
   void didUpdateWidget(_HomeBody oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (widget.tasks != oldWidget.tasks && widget.tasks.length != _tasks.length) {
+    if (widget.tasks != oldWidget.tasks &&
+        widget.tasks.length != _tasks.length) {
       setState(() => _tasks = List.from(widget.tasks));
     }
   }
@@ -116,11 +144,16 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
       ),
       duration: const Duration(milliseconds: 350),
     );
+
     await ref.read(pendingTasksProvider.notifier).complete(task.id);
+    // Refresh stats so points update immediately after completing a task.
+    ref.invalidate(homeStatsProvider);
   }
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -128,7 +161,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
           children: [
             Expanded(
               child: StatCard(
-                label: 'Points',
+                label: 'Total Points',
                 value: '${widget.report.totalPoints}',
                 icon: Icons.star,
                 iconColor: Colors.amber,
@@ -145,6 +178,19 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
             ),
           ],
         ),
+        if (widget.report.pointsToday > 0) ...[
+          const SizedBox(height: 8),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Text(
+              '+${widget.report.pointsToday} pts earned today',
+              style: AppTypography.bodySmall.copyWith(
+                color: colorScheme.primary,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
         const SizedBox(height: 24),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -159,7 +205,9 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
             else
               Text(
                 '${_tasks.length} left',
-                style: Theme.of(context).textTheme.bodySmall,
+                style: AppTypography.bodySmall.copyWith(
+                  color: colorScheme.onSurfaceVariant,
+                ),
               ),
           ],
         ),
@@ -199,6 +247,7 @@ class _TaskTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colorScheme = Theme.of(context).colorScheme;
     final hour = task.dueAt?.hour.toString().padLeft(2, '0');
     final min = task.dueAt?.minute.toString().padLeft(2, '0');
 
@@ -215,18 +264,16 @@ class _TaskTile extends StatelessWidget {
                 : BorderSide.none,
           ),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             leading: CircleAvatar(
               backgroundColor: task.isOverdue
                   ? Colors.red.shade50
-                  : Theme.of(context).colorScheme.primaryContainer,
+                  : colorScheme.primaryContainer,
               child: Text(
                 '+${task.points}',
                 style: AppTypography.caption.copyWith(
-                  color: task.isOverdue
-                      ? Colors.red
-                      : Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w700,
+                  color: task.isOverdue ? Colors.red : colorScheme.primary,
                 ),
               ),
             ),
@@ -240,7 +287,9 @@ class _TaskTile extends StatelessWidget {
                   child: Text(
                     task.title,
                     style: AppTypography.headingMedium.copyWith(
-                      color: task.isOverdue ? Colors.red : null,
+                      color: task.isOverdue
+                          ? Colors.red
+                          : colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -251,29 +300,34 @@ class _TaskTile extends StatelessWidget {
                 if (task.dueAt != null) ...[
                   Icon(
                     Icons.schedule,
-                    size: 12,
-                    color: task.isOverdue ? Colors.red : null,
+                    size: 14,
+                    color: task.isOverdue
+                        ? Colors.red
+                        : colorScheme.onSurfaceVariant,
                   ),
                   const SizedBox(width: 4),
                   Text(
                     '$hour:$min',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: task.isOverdue ? Colors.red : null,
-                        ),
+                    style: AppTypography.bodySmall.copyWith(
+                      color: task.isOverdue
+                          ? Colors.red
+                          : colorScheme.onSurfaceVariant,
+                    ),
                   ),
                   const SizedBox(width: 8),
                 ],
                 if (task.recurrence != null)
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                     decoration: BoxDecoration(
-                      color: Theme.of(context).colorScheme.primaryContainer,
+                      color: colorScheme.primaryContainer,
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
                       task.recurrence!,
                       style: AppTypography.caption.copyWith(
-                        color: Theme.of(context).colorScheme.primary,
+                        color: colorScheme.primary,
                       ),
                     ),
                   ),
@@ -282,6 +336,7 @@ class _TaskTile extends StatelessWidget {
             trailing: IconButton(
               icon: const Icon(Icons.check_circle_outline),
               color: Colors.green,
+              iconSize: 28,
               onPressed: onDone,
             ),
           ),
@@ -295,14 +350,24 @@ class _EmptyTasks extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 32),
+      padding: const EdgeInsets.symmetric(vertical: 40),
       child: Column(
         children: [
-          Icon(Icons.check_circle, size: 48, color: Colors.green.shade300),
-          const SizedBox(height: 12),
-          Text('All done for today!', style: AppTypography.headingMedium),
-          const SizedBox(height: 4),
-          Text('No pending tasks', style: Theme.of(context).textTheme.bodySmall),
+          Icon(Icons.check_circle, size: 56, color: Colors.green.shade300),
+          const SizedBox(height: 16),
+          Text(
+            'All done for today!',
+            style: AppTypography.headingMedium.copyWith(
+              color: Theme.of(context).colorScheme.onSurface,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            'No pending tasks',
+            style: AppTypography.body.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          ),
         ],
       ),
     );

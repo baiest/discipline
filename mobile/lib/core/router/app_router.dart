@@ -10,29 +10,46 @@ import 'package:discipline/features/auth/presentation/screens/login_screen.dart'
 import 'package:discipline/features/auth/presentation/screens/register_screen.dart';
 import 'package:discipline/features/auth/providers/auth_provider.dart';
 
-GoRouter createAppRouter(Ref ref) {
-  return GoRouter(
-    initialLocation: '/login',
-    redirect: (context, state) {
-      final auth = ref.watch(authProvider);
-      final isAuth = auth.status == AuthStatus.authenticated;
+/// Bridges Riverpod's AuthNotifier to GoRouter's refreshListenable.
+/// The router instance is created once and this notifier triggers redirect
+/// re-evaluation without recreating the router (which would reset all state).
+class _AuthListenable extends ChangeNotifier {
+  _AuthListenable(Ref ref) {
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      if (prev?.status != next.status) notifyListeners();
+    });
+  }
+}
 
-      String path = state.uri.path;
-      // Handle deep links: discipline:///register becomes path=/register
-      // But discipline://register becomes host=register, path=/
-      if ((path == '/' || path.isEmpty) && state.uri.host.isNotEmpty) {
-        path = '/' + state.uri.host;
+final appRouterProvider = Provider<GoRouter>((ref) {
+  final listenable = _AuthListenable(ref);
+  ref.onDispose(listenable.dispose);
+
+  return GoRouter(
+    initialLocation: '/splash',
+    refreshListenable: listenable,
+    redirect: (context, state) {
+      // Use ref.read (not watch) — refresh is driven by listenable above.
+      final auth = ref.read(authProvider);
+      final path = _resolvePath(state);
+
+      if (auth.status == AuthStatus.unknown) {
+        return path == '/splash' ? null : '/splash';
       }
 
-      final isAuthRoute = path == '/login' || path == '/register' ||
-                          path == 'login' || path == 'register';
+      final isAuth = auth.status == AuthStatus.authenticated;
+      final isAuthRoute =
+          path == '/login' || path == '/register' || path == '/splash';
 
-      if (auth.status == AuthStatus.unknown) return null;
       if (!isAuth && !isAuthRoute) return '/login';
       if (isAuth && isAuthRoute) return '/home';
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/splash',
+        builder: (_, __) => const _SplashScreen(),
+      ),
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
@@ -44,7 +61,7 @@ GoRouter createAppRouter(Ref ref) {
           return RegisterScreen(telegramToken: token);
         },
       ),
-      // Deep link fallback: discipline://register comes as 'register' without leading /
+      // Deep link fallback: discipline://register (host=register, path=/)
       GoRoute(
         path: 'register',
         builder: (context, state) {
@@ -81,27 +98,29 @@ GoRouter createAppRouter(Ref ref) {
         ],
       ),
     ],
-    errorBuilder: (context, state) {
-      print('DEBUG: URI scheme=${state.uri.scheme}, host=${state.uri.host}, path=${state.uri.path}');
-      return Scaffold(
-        body: Center(
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Text('Route not found'),
-              SizedBox(height: 20),
-              Text('Scheme: ${state.uri.scheme}', textAlign: TextAlign.center),
-              Text('Host: ${state.uri.host}', textAlign: TextAlign.center),
-              Text('Path: ${state.uri.path}', textAlign: TextAlign.center),
-              Text('Full URI: ${state.uri}', textAlign: TextAlign.center),
-            ],
-          ),
-        ),
-      );
-    },
+    errorBuilder: (context, state) => Scaffold(
+      body: Center(
+        child: Text('Route not found: ${state.uri}'),
+      ),
+    ),
   );
+});
+
+String _resolvePath(GoRouterState state) {
+  final path = state.uri.path;
+  if ((path == '/' || path.isEmpty) && state.uri.host.isNotEmpty) {
+    return '/${state.uri.host}';
+  }
+  return path;
 }
 
-final appRouterProvider = Provider<GoRouter>((ref) {
-  return createAppRouter(ref);
-});
+class _SplashScreen extends StatelessWidget {
+  const _SplashScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(
+      body: Center(child: CircularProgressIndicator()),
+    );
+  }
+}
