@@ -44,6 +44,7 @@ func main() {
 	hydrationRepo := reposqlite.NewHydrationRepository(db)
 	exerciseRepo := reposqlite.NewExerciseHabitRepository(db)
 	pomodoroRepo := reposqlite.NewPomodoroRepository(db)
+	notifRepo := reposqlite.NewNotificationRepository(db)
 
 	// Build services (reusing existing service implementations).
 	userSvc := services.NewUserService(userRepo)
@@ -64,7 +65,12 @@ func main() {
 		Pomodoro:  pomodoroSvc,
 	}
 
-	srv, err := api.NewServer(cfg, db, svc)
+	repos := api.Repos{
+		Users:         userRepo,
+		Notifications: notifRepo,
+	}
+
+	srv, err := api.NewServer(cfg, db, svc, repos)
 	if err != nil {
 		log.Fatalf("[api] failed to start: %v", err)
 	}

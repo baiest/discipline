@@ -14,6 +14,7 @@ import (
 	"github.com/baiest/discipline/internal/api/client"
 	"github.com/baiest/discipline/internal/api/handler"
 	apimw "github.com/baiest/discipline/internal/api/middleware"
+	"github.com/baiest/discipline/internal/api/ws"
 	"github.com/baiest/discipline/internal/docs"
 	"github.com/baiest/discipline/internal/repository"
 	"github.com/baiest/discipline/internal/services"
@@ -29,13 +30,14 @@ type Config struct {
 
 // Repos groups all repositories needed by the Task API.
 type Repos struct {
-	Users      repository.UserRepository
-	Tasks      repository.TaskRepository
-	Points     repository.AtomicPointsRepository
-	Progress   repository.ProgressRepository
-	Hydration  repository.HydrationRepository
-	Exercise   repository.ExerciseHabitRepository
-	Pomodoro   repository.PomodoroRepository
+	Users         repository.UserRepository
+	Tasks         repository.TaskRepository
+	Points        repository.AtomicPointsRepository
+	Progress      repository.ProgressRepository
+	Hydration     repository.HydrationRepository
+	Exercise      repository.ExerciseHabitRepository
+	Pomodoro      repository.PomodoroRepository
+	Notifications repository.NotificationRepository
 }
 
 // Services groups all services needed by the Task API.
@@ -54,10 +56,12 @@ type Server struct {
 	config Config
 	db     *sql.DB
 	router chi.Router
+	hub    *ws.Hub
+	poller *ws.Poller
 }
 
 // NewServer creates and wires the Task API.
-func NewServer(cfg Config, db *sql.DB, svc Services) (*Server, error) {
+func NewServer(cfg Config, db *sql.DB, svc Services, repos Repos) (*Server, error) {
 	authClient := client.NewHTTPAuthClient(cfg.AuthServiceURL)
 
 	// Handlers.
@@ -103,6 +107,14 @@ func NewServer(cfg Config, db *sql.DB, svc Services) (*Server, error) {
 		r.Get("/stats/today", statsHandler.Today)
 	})
 
+	// ── WebSocket ────────────────────────────────────────────────────────────
+	hub := ws.NewHub()
+	var poller *ws.Poller
+	if repos.Notifications != nil && repos.Users != nil {
+		r.Get("/ws", ws.HandleUpgrade(hub, authClient, repos.Users))
+		poller = ws.NewPoller(hub, repos.Notifications)
+	}
+
 	// Docs & health (public).
 	r.Get("/docs", docs.SwaggerHandler("openapi_api.yaml"))
 	r.Get("/health", func(w http.ResponseWriter, r *http.Request) {
@@ -110,11 +122,16 @@ func NewServer(cfg Config, db *sql.DB, svc Services) (*Server, error) {
 		w.Write([]byte(`{"status":"ok"}`))
 	})
 
-	return &Server{config: cfg, db: db, router: r}, nil
+	return &Server{config: cfg, db: db, router: r, hub: hub, poller: poller}, nil
 }
 
 // Run starts the HTTP server. Blocks until ctx is cancelled.
 func (s *Server) Run(ctx context.Context) error {
+	if s.poller != nil {
+		go s.poller.Run(ctx)
+		log.Println("[api] WebSocket notification poller started")
+	}
+
 	srv := &http.Server{
 		Addr:    ":" + s.config.Port,
 		Handler: s.router,
