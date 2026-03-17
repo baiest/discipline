@@ -57,7 +57,7 @@ func (c *pomodoroCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 
 	totalPoints := session.TotalPomodoros * 5
 	text := fmt.Sprintf(
-		"🍅 *Pomodoro session*\n\n%d blocks × %d min focus \\+ %d min break\nTotal: ~%d min \\| %d pts if completed\n\nReady to focus?",
+		"🍅 *Pomodoro session*\n\n%d blocks × %d min focus \\+ %d min break\nTotal: \\~%d min \\| %d pts if completed\n\nReady to focus?",
 		session.TotalPomodoros,
 		pomodoroDurationMinutes,
 		pomodoroBreakMins,

@@ -55,7 +55,7 @@ func PomodoroTickerJob(
 				}
 				totalPoints := completed.TotalPomodoros * pomodoroPoints
 				text := fmt.Sprintf(
-					"🎉 *Session complete!*\n\n%d blocks finished\\. Great work\\!\n\\+%d points added to your score\\.",
+					"🎉 *Session complete\\!*\n\n%d blocks finished\\. Great work\\!\n\\+%d points added to your score\\.",
 					completed.TotalPomodoros, totalPoints,
 				)
 				msg := tgbotapi.NewMessage(session.ChatID, text)
