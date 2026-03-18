@@ -180,6 +180,20 @@ func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) e
 	return err
 }
 
+func (r *taskRepository) ReviveOverdue(ctx context.Context) (int64, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE tasks
+		 SET status = 'pending', reminded_at = NULL, nag_count = 0, updated_at = ?
+		 WHERE status = 'overdue'`,
+		fmtTime(time.Now().UTC()),
+	)
+	if err != nil {
+		return 0, fmt.Errorf("revive overdue tasks: %w", err)
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
 func (r *taskRepository) SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET due_at = ?, reminded_at = NULL, updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'`,

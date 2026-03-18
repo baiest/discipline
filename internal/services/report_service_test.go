@@ -46,6 +46,7 @@ func (r *reportTaskRepo) FindNaggable(context.Context, time.Time, int) ([]*domai
 func (r *reportTaskRepo) MarkNagged(context.Context, int64, time.Time) error                       { return nil }
 func (r *reportTaskRepo) MarkOverdue(context.Context, int64) error                                 { return nil }
 func (r *reportTaskRepo) MarkFailed(context.Context, int64, int64) error                           { return nil }
+func (r *reportTaskRepo) ReviveOverdue(context.Context) (int64, error)                             { return 0, nil }
 
 type reportProgressRepo struct {
 	sum    int

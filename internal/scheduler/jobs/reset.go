@@ -91,5 +91,17 @@ func DailyResetJob(
 				}
 			}
 		}
+
+		// Revive all overdue tasks (including those just penalised above) so
+		// users get a fresh chance each day. reminded_at and nag_count are
+		// cleared so the reminder/nag cycle can fire again from scratch.
+		revived, err := taskRepo.ReviveOverdue(ctx)
+		if err != nil {
+			log.Printf("reset job: revive overdue tasks: %v", err)
+			return
+		}
+		if revived > 0 {
+			log.Printf("reset job: revived %d overdue task(s) to pending", revived)
+		}
 	}
 }

@@ -333,6 +333,9 @@ func (m *MockTaskRepo) MarkOverdue(_ context.Context, _ int64) error {
 func (m *MockTaskRepo) MarkFailed(_ context.Context, _, _ int64) error {
 	return m.MarkErr
 }
+func (m *MockTaskRepo) ReviveOverdue(_ context.Context) (int64, error) {
+	return 0, m.MarkErr
+}
 
 // --- ProgressRepository mock ---
 

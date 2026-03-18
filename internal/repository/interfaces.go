@@ -55,6 +55,10 @@ type TaskRepository interface {
 	// MarkFailed sets the task status to "failed" (ownership-checked).
 	// Only pending tasks are affected; already-done tasks are left untouched.
 	MarkFailed(ctx context.Context, taskID, userID int64) error
+	// ReviveOverdue resets every overdue task back to pending so users get a
+	// fresh chance each day. reminded_at and nag_count are cleared so the
+	// reminder/nag cycle can fire again. Returns the number of revived tasks.
+	ReviveOverdue(ctx context.Context) (int64, error)
 }
 
 // UserRepository defines persistence operations for users.
