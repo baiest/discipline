@@ -112,25 +112,36 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 }
 
 // nextDueAt calculates the next due date for a recurring task.
-// If the current due date is in the past (or nil), it advances from now.
+// It always starts from the original due date to preserve the time-of-day
+// (e.g. a daily task at 20:00 stays at 20:00 regardless of when it was completed).
+// If no due date exists, it advances from now.
 func nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
-	base := time.Now().UTC()
-	if current != nil && current.After(base) {
+	now := time.Now().UTC()
+
+	// Use the original due time as base to preserve HH:MM:SS.
+	base := now
+	if current != nil {
 		base = current.UTC()
 	}
 
-	var next time.Time
+	var add func(time.Time) time.Time
 	switch r {
 	case domain.RecurrenceDaily:
-		next = base.AddDate(0, 0, 1)
+		add = func(t time.Time) time.Time { return t.AddDate(0, 0, 1) }
 	case domain.RecurrenceWeekly:
-		next = base.AddDate(0, 0, 7)
+		add = func(t time.Time) time.Time { return t.AddDate(0, 0, 7) }
 	case domain.RecurrenceBiweekly:
-		next = base.AddDate(0, 0, 14)
+		add = func(t time.Time) time.Time { return t.AddDate(0, 0, 14) }
 	case domain.RecurrenceMonthly:
-		next = base.AddDate(0, 1, 0)
+		add = func(t time.Time) time.Time { return t.AddDate(0, 1, 0) }
 	default:
 		return nil
+	}
+
+	next := add(base)
+	// Advance further if still in the past (task was very overdue).
+	for !next.After(now) {
+		next = add(next)
 	}
 	return &next
 }
