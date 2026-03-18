@@ -8,6 +8,7 @@ import (
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
@@ -44,8 +45,7 @@ func TaskReminderJob(
 				continue
 			}
 
-			text := fmt.Sprintf("⏰ *Task reminder*\n\n%s\n_%d pts_", task.Title, task.Points)
-			msg := tgbotapi.NewMessage(user.TelegramID, text)
+			msg := tgbotapi.NewMessage(user.TelegramID, messages.TaskReminder(task.Title, task.Points))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(

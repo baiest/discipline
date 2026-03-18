@@ -2,12 +2,12 @@ package jobs
 
 import (
 	"context"
-	"fmt"
 	"log"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
@@ -37,16 +37,7 @@ func DailyReminderJob(
 			}
 			log.Printf("reminder job: user %d (%s) has %d pending task(s)", u.ID, u.FirstName, len(pending))
 
-			var text string
-			if len(pending) == 0 {
-				text = fmt.Sprintf("☀️ *Good morning, %s!*\n\nYou have no pending tasks today. Great job keeping up! 🎉", u.FirstName)
-			} else {
-				text = fmt.Sprintf(
-					"⏰ *Good morning, %s!*\n\nYou have *%d* pending task(s). Let's get moving! 💪\n\nUse /tasks to view them.",
-					u.FirstName, len(pending),
-				)
-			}
-			msg := tgbotapi.NewMessage(u.TelegramID, text)
+			msg := tgbotapi.NewMessage(u.TelegramID, messages.DailyReminder(u.FirstName, len(pending)))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("reminder job: send to user %d: %v", u.ID, err)

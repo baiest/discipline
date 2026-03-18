@@ -2,13 +2,13 @@ package jobs
 
 import (
 	"context"
-	"fmt"
 	"log"
 	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
@@ -61,11 +61,7 @@ func ExerciseJob(
 					if err := points.AwardPoints(ctx, h.UserID, exercisePoints, "Exercise session completed"); err != nil {
 						log.Printf("exercise job: award points user %d: %v", h.UserID, err)
 					}
-					text := fmt.Sprintf(
-						"🎉 *Workout completed\\!*\n\n%d minutes done\\. \\+%d points\\!",
-						h.DurationMinutes, exercisePoints,
-					)
-					msg := tgbotapi.NewMessage(user.TelegramID, text)
+					msg := tgbotapi.NewMessage(user.TelegramID, messages.ExerciseComplete(h.DurationMinutes, exercisePoints))
 					msg.ParseMode = tgbotapi.ModeMarkdownV2
 					if err := sender.Send(ctx, msg); err != nil {
 						log.Printf("exercise job: send completion user %d: %v", user.ID, err)
@@ -130,8 +126,7 @@ func ExerciseJob(
 				_ = exercise.SnoozeReminder(ctx, h.UserID, exerciseNagMinutes)
 			}
 
-			text := fmt.Sprintf("🏃 *Exercise time*\n\n%d minute workout", h.DurationMinutes)
-			msg := tgbotapi.NewMessage(user.TelegramID, text)
+			msg := tgbotapi.NewMessage(user.TelegramID, messages.ExerciseReminder(h.DurationMinutes))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
