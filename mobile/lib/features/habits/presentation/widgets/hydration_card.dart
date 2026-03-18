@@ -34,6 +34,7 @@ class HydrationCard extends ConsumerWidget {
         icon: Icons.water_drop_outlined,
         title: 'Hydration',
         subtitle: '${hydration.currentGlasses}/${hydration.goalGlasses} glasses',
+        isCompleted: hydration.isCompleted,
         actionWidget: ElevatedButton(
           onPressed: hydration.isCompleted
               ? null

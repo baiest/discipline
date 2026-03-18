@@ -7,6 +7,7 @@ class HabitCard extends StatelessWidget {
   final String subtitle;
   final Widget actionWidget;
   final VoidCallback? onTap;
+  final bool isCompleted;
 
   const HabitCard({
     super.key,
@@ -15,13 +16,21 @@ class HabitCard extends StatelessWidget {
     required this.subtitle,
     required this.actionWidget,
     this.onTap,
+    this.isCompleted = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final iconBg = isCompleted
+        ? Colors.green.shade100
+        : Theme.of(context).colorScheme.primaryContainer;
+    final iconColor =
+        isCompleted ? Colors.green.shade700 : Theme.of(context).colorScheme.primary;
+
     return GestureDetector(
       onTap: onTap,
       child: Card(
+        color: isCompleted ? Colors.green.shade50 : null,
         child: Padding(
           padding: const EdgeInsets.all(16),
           child: Row(
@@ -30,12 +39,12 @@ class HabitCard extends StatelessWidget {
                 width: 56,
                 height: 56,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.primaryContainer,
+                  color: iconBg,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Icon(
-                  icon,
-                  color: Theme.of(context).colorScheme.primary,
+                  isCompleted ? Icons.check_circle : icon,
+                  color: iconColor,
                   size: 28,
                 ),
               ),

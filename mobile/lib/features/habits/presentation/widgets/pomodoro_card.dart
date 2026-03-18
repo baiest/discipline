@@ -40,9 +40,11 @@ class PomodoroCard extends ConsumerWidget {
           title: 'Pomodoro',
           subtitle:
               '${pomodoro.current}/${pomodoro.total} - $phaseLabel ($minutes:${seconds.toString().padLeft(2, '0')})',
+          isCompleted: pomodoro.isCompleted,
           actionWidget: ElevatedButton(
-            onPressed: () =>
-                ref.read(pomodoroProvider.notifier).startSession(),
+            onPressed: pomodoro.isCompleted
+                ? null
+                : () => ref.read(pomodoroProvider.notifier).startSession(),
             child: const Text('Start'),
           ),
         );

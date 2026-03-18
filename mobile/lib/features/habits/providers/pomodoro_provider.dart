@@ -20,29 +20,10 @@ class PomodoroNotifier extends AsyncNotifier<PomodoroHabit> {
   }
 
   Future<PomodoroHabit> _fetch() async {
-    try {
-      final result = await _api.getActivePomodoro();
-      final data = result['data'] as Map<String, dynamic>;
-      final phaseStr = data['phase'] as String? ?? 'focus';
-      PomodoroPhase phase;
-      switch (phaseStr) {
-        case 'short_break':
-          phase = PomodoroPhase.shortBreak;
-          break;
-        case 'long_break':
-          phase = PomodoroPhase.longBreak;
-          break;
-        default:
-          phase = PomodoroPhase.focus;
-      }
-      return PomodoroHabit(
-        current: data['current_pomodoro'] as int? ?? 0,
-        total: data['total_pomodoros'] as int? ?? 4,
-        phase: phase,
-        elapsedSeconds: 0,
-        lastUpdated: DateTime.now(),
-      );
-    } catch (_) {
+    final result = await _api.getActivePomodoro();
+    final raw = result['data'];
+    // No active session → API returns null data.
+    if (raw == null) {
       return PomodoroHabit(
         current: 0,
         total: 4,
@@ -51,6 +32,26 @@ class PomodoroNotifier extends AsyncNotifier<PomodoroHabit> {
         lastUpdated: DateTime.now(),
       );
     }
+    final data = raw as Map<String, dynamic>;
+    final phaseStr = data['phase'] as String? ?? 'focus';
+    PomodoroPhase phase;
+    switch (phaseStr) {
+      case 'short_break':
+        phase = PomodoroPhase.shortBreak;
+        break;
+      case 'long_break':
+        phase = PomodoroPhase.longBreak;
+        break;
+      default:
+        phase = PomodoroPhase.focus;
+    }
+    return PomodoroHabit(
+      current: data['current_pomodoro'] as int? ?? 0,
+      total: data['total_pomodoros'] as int? ?? 4,
+      phase: phase,
+      elapsedSeconds: 0,
+      lastUpdated: DateTime.now(),
+    );
   }
 
   Future<void> startSession({int minutes = 25}) async {
