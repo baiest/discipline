@@ -88,9 +88,9 @@ func New(cfg *config.Config) (*App, error) {
 	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
 	registry.Register(commands.NewDelTaskCommand(bot, userSvc, taskSvc))
 
-	// /done handles both text commands and inline-button callbacks; create once.
+	// doneCmd handles "done:<id>" callbacks from reminder/nag buttons (direct completion).
+	// It is NOT registered as a text command — use /tasks done <position> instead.
 	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
-	registry.Register(doneCmd)
 	registry.Register(commands.NewWaterCommand(bot, userSvc, hydrationSvc, pointsSvc, loc))
 	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, pointsSvc, loc))
 	registry.Register(commands.NewPomodoroCommand(bot, userSvc, pomodoroSvc))
@@ -100,8 +100,7 @@ func New(cfg *config.Config) (*App, error) {
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
 		{Command: "start", Description: "Register and see the welcome message"},
 		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [date] [HH:MM] <title>"},
-		{Command: "tasks", Description: "List pending tasks"},
-		{Command: "done", Description: "Mark a task complete — /done <position>"},
+		{Command: "tasks", Description: "List pending tasks · /tasks done <position> to mark one done"},
 		{Command: "status", Description: "Show your points and streak"},
 		{Command: "report", Description: "Weekly summary"},
 		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
@@ -116,6 +115,9 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Router ────────────────────────────────────────────────────────────────
 	router := telegram.NewRouter(registry, bot)
 	router.RegisterCallback("done:", doneCmd.Execute)
+	router.RegisterCallback("done_preview:", commands.NewDonePreviewHandler(bot, userSvc, taskSvc, loc))
+	router.RegisterCallback("done_confirm:", commands.NewDoneConfirmHandler(bot, userSvc, taskSvc))
+	router.RegisterCallback("done_cancel:", commands.NewDoneCancelHandler(bot))
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, loc))
 	router.RegisterCallback("cancel_task:", commands.NewCancelTaskHandler(bot))

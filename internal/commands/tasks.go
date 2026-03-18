@@ -38,6 +38,14 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 		return err
 	}
 
+	args := strings.Fields(msg.CommandArguments())
+
+	// /tasks done <position> — show confirmation before completing
+	if len(args) >= 2 && strings.ToLower(args[0]) == "done" {
+		return c.sendDonePreview(ctx, msg.Chat.ID, user.ID, args[1])
+	}
+
+	// /tasks — list view with one inline "Done" button per task
 	tasks, err := c.tasks.ListPendingTasks(ctx, user.ID)
 	if err != nil {
 		return err
@@ -54,12 +62,13 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 		sb.WriteString(taskLine(i+1, t, c.loc))
 	}
 
-	// Build one inline "Done" button per task so users can complete without typing.
+	// Build one inline "Done" button per task. Tapping it shows a confirmation
+	// step before the task is actually marked done.
 	rows := make([][]tgbotapi.InlineKeyboardButton, 0, len(tasks))
 	for i, t := range tasks {
 		btn := tgbotapi.NewInlineKeyboardButtonData(
 			fmt.Sprintf("✓ %d. %s (%d pts)", i+1, truncate(t.Title, 22), t.Points),
-			fmt.Sprintf("done:%d", t.ID),
+			fmt.Sprintf("done_preview:%d", t.ID),
 		)
 		rows = append(rows, tgbotapi.NewInlineKeyboardRow(btn))
 	}
@@ -68,6 +77,28 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	reply.ParseMode = tgbotapi.ModeMarkdown
 	reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(rows...)
 	return c.sender.Send(ctx, reply)
+}
+
+// sendDonePreview resolves the positional index and shows a confirmation message
+// with the task details before actually marking it done. Used by /tasks done <pos>.
+func (c *tasksCommand) sendDonePreview(ctx context.Context, chatID int64, userID int64, rawPos string) error {
+	pos, err := strconv.Atoi(rawPos)
+	if err != nil || pos < 1 {
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
+			"❌ Invalid position — use the number shown in /tasks"))
+	}
+
+	list, err := c.tasks.ListPendingTasks(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if pos > len(list) {
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
+			fmt.Sprintf("❌ No task at position %d (you have %d pending task(s))", pos, len(list))))
+	}
+
+	task := list[pos-1]
+	return sendDoneConfirmationMsg(ctx, c.sender, chatID, task, c.loc)
 }
 
 func taskLine(i int, t *domain.Task, loc *time.Location) string {

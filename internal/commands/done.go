@@ -5,29 +5,145 @@ import (
 	"fmt"
 	"strconv"
 	"strings"
+	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/domain"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
 
-type doneCommand struct {
+// ── done_preview: callback ────────────────────────────────────────────────────
+
+// NewDonePreviewHandler returns the callback handler for "done_preview:<taskID>".
+// It is registered for the inline buttons shown in /tasks. Instead of completing
+// the task immediately, it sends a confirmation message so the user can verify
+// the task details before committing.
+func NewDonePreviewHandler(
+	sender telegram.Sender,
+	users services.UserService,
+	tasks services.TaskService,
+	loc *time.Location,
+) telegram.Handler {
+	if loc == nil {
+		loc = time.UTC
+	}
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+
+		rawID := strings.TrimPrefix(cb.Data, "done_preview:")
+		taskID, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Invalid task ID")
+			return nil
+		}
+
+		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
+		if err != nil {
+			return err
+		}
+
+		// Re-fetch from the pending list to get up-to-date task details.
+		list, err := tasks.ListPendingTasks(ctx, user.ID)
+		if err != nil {
+			return err
+		}
+		var task *domain.Task
+		for _, t := range list {
+			if t.ID == taskID {
+				task = t
+				break
+			}
+		}
+		if task == nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Task not found or already done")
+			return nil
+		}
+
+		_ = sender.AnswerCallback(ctx, cb.ID, "")
+		return sendDoneConfirmationMsg(ctx, sender, chatID, task, loc)
+	}
+}
+
+// ── done_confirm: callback ────────────────────────────────────────────────────
+
+// NewDoneConfirmHandler returns the callback handler for "done_confirm:<taskID>".
+// It actually completes the task and replaces the confirmation message with the
+// success text.
+func NewDoneConfirmHandler(
+	sender telegram.Sender,
+	users services.UserService,
+	tasks services.TaskService,
+) telegram.Handler {
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+
+		rawID := strings.TrimPrefix(cb.Data, "done_confirm:")
+		taskID, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Invalid task ID")
+			return nil
+		}
+
+		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
+		if err != nil {
+			return err
+		}
+
+		task, err := tasks.CompleteTask(ctx, taskID, user.ID)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Could not complete task")
+			return err
+		}
+
+		_ = sender.AnswerCallback(ctx, cb.ID, "✅ Task done!")
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
+			fmt.Sprintf("✅ %s completed! +%d pts 🎉", task.Title, task.Points))
+		return sender.Send(ctx, edit)
+	}
+}
+
+// ── done_cancel: callback ─────────────────────────────────────────────────────
+
+// NewDoneCancelHandler returns the callback handler for "done_cancel:".
+// It collapses the confirmation message without taking any action.
+func NewDoneCancelHandler(sender telegram.Sender) telegram.Handler {
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, "❌ Cancelled.")
+		if err := sender.Send(ctx, edit); err != nil {
+			return err
+		}
+		return sender.AnswerCallback(ctx, cb.ID, "Cancelled")
+	}
+}
+
+// ── done: callback (reminder / nag buttons) ───────────────────────────────────
+
+// doneDirectCommand handles the "done:<taskID>" callback emitted by reminder
+// and nag inline buttons. These buttons already show the task context so no
+// extra confirmation step is needed — the task is completed immediately.
+// It also handles the legacy /done <position> text command for back-compat.
+type doneDirectCommand struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
 }
 
-// NewDoneCommand creates the /done command handler.
-// The same instance is registered in the command registry (for /done <id>)
-// AND as a callback handler (for done:<id> inline button presses).
+// NewDoneCommand creates the handler used for "done:" callbacks (reminder/nag)
+// and the /done text command.
 func NewDoneCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService) Command {
-	return &doneCommand{sender: sender, users: users, tasks: tasks}
+	return &doneDirectCommand{sender: sender, users: users, tasks: tasks}
 }
 
-func (c *doneCommand) Name() string { return "done" }
+func (c *doneDirectCommand) Name() string { return "done" }
 
-func (c *doneCommand) Execute(ctx context.Context, update tgbotapi.Update) error {
+func (c *doneDirectCommand) Execute(ctx context.Context, update tgbotapi.Update) error {
 	var (
 		chatID         int64
 		userTelegramID int64
@@ -85,13 +201,10 @@ func (c *doneCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 
 	task, err := c.tasks.CompleteTask(ctx, taskID, user.ID)
 	if err != nil {
-		// L3 fix: return a generic message — internal error details stay in logs only.
 		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ Could not complete task. Check the ID and try again."))
-		return err // let middleware log the real error
+		return err
 	}
 
-	// L3 fix: don't expose internal error details; already logged by middleware.
-	// Acknowledge the inline button press and remove the keyboard (must happen within 10 s).
 	if callbackID != "" {
 		_ = c.sender.AnswerCallback(ctx, callbackID, "✅ Task done!")
 		edit := tgbotapi.NewEditMessageReplyMarkup(chatID, update.CallbackQuery.Message.MessageID,
@@ -99,7 +212,35 @@ func (c *doneCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 		_ = c.sender.Send(ctx, edit)
 	}
 
-	// M1 fix: task.Title is user-supplied — use plain text to prevent Markdown injection.
 	reply := tgbotapi.NewMessage(chatID, fmt.Sprintf("✅ %s completed! +%d pts 🎉", task.Title, task.Points))
 	return c.sender.Send(ctx, reply)
+}
+
+// ── shared helper ─────────────────────────────────────────────────────────────
+
+// sendDoneConfirmationMsg sends the confirmation preview used by both the
+// /tasks done <pos> text command and the done_preview: inline callback.
+func sendDoneConfirmationMsg(ctx context.Context, sender telegram.Sender, chatID int64, task *domain.Task, loc *time.Location) error {
+	lines := []string{
+		"✅ *Mark as done?*",
+		"",
+		fmt.Sprintf("📝 %s", escapeMD(task.Title)),
+		fmt.Sprintf("🏆 %d pts", task.Points),
+	}
+	if task.DueAt != nil {
+		lines = append(lines, fmt.Sprintf("⏰ %s", task.DueAt.In(loc).Format("Mon 02 Jan, 15:04")))
+	}
+	if task.Recurrence != "" {
+		lines = append(lines, fmt.Sprintf("🔁 %s", task.Recurrence))
+	}
+
+	msg := tgbotapi.NewMessage(chatID, strings.Join(lines, "\n"))
+	msg.ParseMode = tgbotapi.ModeMarkdown
+	msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("✅ Yes, done!", fmt.Sprintf("done_confirm:%d", task.ID)),
+			tgbotapi.NewInlineKeyboardButtonData("❌ Cancel", "done_cancel:"),
+		),
+	)
+	return sender.Send(ctx, msg)
 }
