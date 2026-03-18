@@ -15,7 +15,12 @@ class StatsScreen extends ConsumerWidget {
 
     return AppScaffold(
       title: 'Statistics',
-      body: reportAsync.when(
+      body: RefreshIndicator(
+        onRefresh: () async {
+          ref.invalidate(statsProvider);
+          await ref.read(statsProvider.future).catchError((_) {});
+        },
+        child: reportAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(child: Text('Error: $error')),
         data: (report) {
@@ -101,6 +106,7 @@ class StatsScreen extends ConsumerWidget {
             ],
           );
         },
+      ),
       ),
     );
   }
