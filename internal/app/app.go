@@ -118,6 +118,7 @@ func New(cfg *config.Config) (*App, error) {
 	router.RegisterCallback("done_preview:", commands.NewDonePreviewHandler(bot, userSvc, taskSvc, loc))
 	router.RegisterCallback("done_confirm:", commands.NewDoneConfirmHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("done_cancel:", commands.NewDoneCancelHandler(bot))
+	router.RegisterCallback("undo:", commands.NewUndoHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, loc))
 	router.RegisterCallback("cancel_task:", commands.NewCancelTaskHandler(bot))

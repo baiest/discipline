@@ -121,6 +121,9 @@ func (m *MockTaskService) ListPendingTasks(_ context.Context, _ int64) ([]*domai
 func (m *MockTaskService) ListAllTasks(_ context.Context, _ int64) ([]*domain.Task, error) {
 	return m.AllTasks, m.ListErr
 }
+func (m *MockTaskService) ReopenTask(_ context.Context, _, _ int64) (*domain.Task, error) {
+	return m.CompletedTask, m.CompleteErr
+}
 
 // --- PointsService mock ---
 
@@ -335,6 +338,9 @@ func (m *MockTaskRepo) MarkFailed(_ context.Context, _, _ int64) error {
 }
 func (m *MockTaskRepo) ReviveOverdue(_ context.Context) (int64, error) {
 	return 0, m.MarkErr
+}
+func (m *MockTaskRepo) ReopenIfDone(_ context.Context, _, _ int64) (bool, error) {
+	return true, m.MarkErr
 }
 
 // --- ProgressRepository mock ---

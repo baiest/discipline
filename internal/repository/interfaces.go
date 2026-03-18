@@ -59,6 +59,10 @@ type TaskRepository interface {
 	// fresh chance each day. reminded_at and nag_count are cleared so the
 	// reminder/nag cycle can fire again. Returns the number of revived tasks.
 	ReviveOverdue(ctx context.Context) (int64, error)
+	// ReopenIfDone atomically resets a done task back to pending only when its
+	// current status is "done" and it belongs to userID. Returns false (no error)
+	// when the task is not in done state or does not belong to the user.
+	ReopenIfDone(ctx context.Context, taskID, userID int64) (ok bool, err error)
 }
 
 // UserRepository defines persistence operations for users.

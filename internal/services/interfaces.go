@@ -54,6 +54,9 @@ type TaskService interface {
 	FailTask(ctx context.Context, taskID, userID int64) error
 	ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
 	ListAllTasks(ctx context.Context, userID int64) ([]*domain.Task, error)
+	// ReopenTask reverts a completed task back to pending, deducts the points
+	// that were previously awarded, and logs a reversal progress entry.
+	ReopenTask(ctx context.Context, taskID, userID int64) (*domain.Task, error)
 }
 
 // PointsService manages manual points adjustments and penalties.

@@ -180,6 +180,23 @@ func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) e
 	return err
 }
 
+func (r *taskRepository) ReopenIfDone(ctx context.Context, taskID, userID int64) (bool, error) {
+	res, err := r.db.ExecContext(ctx,
+		`UPDATE tasks
+		 SET status = 'pending', completed_at = NULL, reminded_at = NULL, nag_count = 0, updated_at = ?
+		 WHERE id = ? AND user_id = ? AND status = 'done'`,
+		fmtTime(time.Now().UTC()), taskID, userID,
+	)
+	if err != nil {
+		return false, fmt.Errorf("reopen task: %w", err)
+	}
+	n, err := res.RowsAffected()
+	if err != nil {
+		return false, fmt.Errorf("rows affected: %w", err)
+	}
+	return n == 1, nil
+}
+
 func (r *taskRepository) ReviveOverdue(ctx context.Context) (int64, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE tasks

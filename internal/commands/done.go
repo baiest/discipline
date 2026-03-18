@@ -100,8 +100,14 @@ func NewDoneConfirmHandler(
 		}
 
 		_ = sender.AnswerCallback(ctx, cb.ID, "✅ Task done!")
-		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
-			fmt.Sprintf("✅ %s completed! +%d pts 🎉", task.Title, task.Points))
+		edit := tgbotapi.NewEditMessageTextAndMarkup(chatID, cb.Message.MessageID,
+			fmt.Sprintf("✅ %s completed! +%d pts 🎉", task.Title, task.Points),
+			tgbotapi.NewInlineKeyboardMarkup(
+				tgbotapi.NewInlineKeyboardRow(
+					tgbotapi.NewInlineKeyboardButtonData("↩️ Undo", fmt.Sprintf("undo:%d", task.ID)),
+				),
+			),
+		)
 		return sender.Send(ctx, edit)
 	}
 }
@@ -120,6 +126,46 @@ func NewDoneCancelHandler(sender telegram.Sender) telegram.Handler {
 			return err
 		}
 		return sender.AnswerCallback(ctx, cb.ID, "Cancelled")
+	}
+}
+
+// ── undo: callback ────────────────────────────────────────────────────────────
+
+// NewUndoHandler returns the callback handler for "undo:<taskID>".
+// It reverts a completed task back to pending and deducts the points that were
+// previously awarded. The handler is registered for the ↩️ Undo button shown
+// in every task-completion success message.
+func NewUndoHandler(
+	sender telegram.Sender,
+	users services.UserService,
+	tasks services.TaskService,
+) telegram.Handler {
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+
+		rawID := strings.TrimPrefix(cb.Data, "undo:")
+		taskID, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Invalid task ID")
+			return nil
+		}
+
+		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
+		if err != nil {
+			return err
+		}
+
+		task, err := tasks.ReopenTask(ctx, taskID, user.ID)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Could not undo")
+			return err
+		}
+
+		_ = sender.AnswerCallback(ctx, cb.ID, "↩️ Undone")
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
+			fmt.Sprintf("↩️ %s moved back to pending. -%d pts", task.Title, task.Points))
+		return sender.Send(ctx, edit)
 	}
 }
 
@@ -205,14 +251,22 @@ func (c *doneDirectCommand) Execute(ctx context.Context, update tgbotapi.Update)
 		return err
 	}
 
+	successText := fmt.Sprintf("✅ %s completed! +%d pts 🎉", task.Title, task.Points)
+	undoMarkup := tgbotapi.NewInlineKeyboardMarkup(
+		tgbotapi.NewInlineKeyboardRow(
+			tgbotapi.NewInlineKeyboardButtonData("↩️ Undo", fmt.Sprintf("undo:%d", task.ID)),
+		),
+	)
+
 	if callbackID != "" {
 		_ = c.sender.AnswerCallback(ctx, callbackID, "✅ Task done!")
-		edit := tgbotapi.NewEditMessageReplyMarkup(chatID, update.CallbackQuery.Message.MessageID,
-			tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
-		_ = c.sender.Send(ctx, edit)
+		edit := tgbotapi.NewEditMessageTextAndMarkup(chatID, update.CallbackQuery.Message.MessageID,
+			successText, undoMarkup)
+		return c.sender.Send(ctx, edit)
 	}
 
-	reply := tgbotapi.NewMessage(chatID, fmt.Sprintf("✅ %s completed! +%d pts 🎉", task.Title, task.Points))
+	reply := tgbotapi.NewMessage(chatID, successText)
+	reply.ReplyMarkup = undoMarkup
 	return c.sender.Send(ctx, reply)
 }
 

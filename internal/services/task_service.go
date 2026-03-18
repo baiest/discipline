@@ -208,6 +208,48 @@ func (s *taskService) SnoozeTask(ctx context.Context, taskID, userID int64) erro
 	return s.tasks.SnoozeTask(ctx, taskID, userID, time.Now().UTC().Add(5*time.Minute))
 }
 
+func (s *taskService) ReopenTask(ctx context.Context, taskID, userID int64) (*domain.Task, error) {
+	// Fetch first to capture the points value before the status changes.
+	task, err := s.tasks.FindByID(ctx, taskID)
+	if err != nil {
+		return nil, fmt.Errorf("find task: %w", err)
+	}
+	if task == nil {
+		return nil, fmt.Errorf("task %d not found", taskID)
+	}
+	if task.UserID != userID {
+		return nil, fmt.Errorf("task does not belong to this user")
+	}
+
+	ok, err := s.tasks.ReopenIfDone(ctx, taskID, userID)
+	if err != nil {
+		return nil, fmt.Errorf("reopen task: %w", err)
+	}
+	if !ok {
+		return nil, fmt.Errorf("task is not in done state")
+	}
+
+	// Reverse the points awarded when the task was completed.
+	if atomicRepo, ok := s.users.(interface {
+		AddPoints(ctx context.Context, userID int64, delta int) error
+	}); ok {
+		_ = atomicRepo.AddPoints(ctx, userID, -task.Points)
+	}
+
+	// Log the reversal so the progress history is accurate.
+	now := time.Now().UTC()
+	entry := &domain.Progress{
+		UserID:      userID,
+		TaskID:      &task.ID,
+		Description: fmt.Sprintf("Reopened: %s", task.Title),
+		Points:      -task.Points,
+		CreatedAt:   now,
+	}
+	_ = s.progress.Create(ctx, entry)
+
+	return task, nil
+}
+
 func (s *taskService) ListPendingTasks(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return s.tasks.FindPendingByUserID(ctx, userID)
 }

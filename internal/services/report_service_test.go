@@ -47,6 +47,7 @@ func (r *reportTaskRepo) MarkNagged(context.Context, int64, time.Time) error    
 func (r *reportTaskRepo) MarkOverdue(context.Context, int64) error                                 { return nil }
 func (r *reportTaskRepo) MarkFailed(context.Context, int64, int64) error                           { return nil }
 func (r *reportTaskRepo) ReviveOverdue(context.Context) (int64, error)                             { return 0, nil }
+func (r *reportTaskRepo) ReopenIfDone(context.Context, int64, int64) (bool, error)                 { return false, nil }
 
 type reportProgressRepo struct {
 	sum    int
