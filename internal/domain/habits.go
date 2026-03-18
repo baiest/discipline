@@ -45,14 +45,14 @@ const (
 // PomodoroSession represents an active pomodoro work session.
 // TotalPomodoros = floor(requestedMinutes / pomodoroDuration).
 type PomodoroSession struct {
-	ID              int64
-	UserID          int64
-	TotalPomodoros  int
-	CurrentPomodoro int           // 1-based index of the currently active pomodoro
-	Phase           PomodoroPhase // focus | break | done
-	PhaseStartedAt  time.Time     // when the current phase began
-	ChatID          int64         // Telegram chat to send messages to
-	MessageID       int           // message_id of last bot message (for reference)
-	CreatedAt       time.Time
-	UpdatedAt       time.Time
+	ID              int64         `json:"id"`
+	UserID          int64         `json:"user_id"`
+	TotalPomodoros  int           `json:"total_pomodoros"`
+	CurrentPomodoro int           `json:"current_pomodoro"` // 1-based index of the currently active pomodoro
+	Phase           PomodoroPhase `json:"phase"`            // focus | break | done
+	PhaseStartedAt  time.Time     `json:"phase_started_at"` // when the current phase began
+	ChatID          int64         `json:"chat_id"`          // Telegram chat to send messages to
+	MessageID       int           `json:"message_id"`       // message_id of last bot message (for reference)
+	CreatedAt       time.Time     `json:"created_at"`
+	UpdatedAt       time.Time     `json:"updated_at"`
 }
