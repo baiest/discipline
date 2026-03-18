@@ -91,7 +91,7 @@ class _HomeBody extends ConsumerStatefulWidget {
 }
 
 class _HomeBodyState extends ConsumerState<_HomeBody> {
-  final _listKey = GlobalKey<AnimatedListState>();
+  GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
   late List<PendingTask> _tasks;
 
   @override
@@ -105,7 +105,13 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
     super.didUpdateWidget(oldWidget);
     if (widget.tasks != oldWidget.tasks &&
         widget.tasks.length != _tasks.length) {
-      setState(() => _tasks = List.from(widget.tasks));
+      setState(() {
+        _tasks = List.from(widget.tasks);
+        // Reset the AnimatedList so it reinitializes with the correct item
+        // count. This handles the initial load where the list starts empty
+        // and tasks arrive after the report resolves.
+        _listKey = GlobalKey<AnimatedListState>();
+      });
     }
   }
 
