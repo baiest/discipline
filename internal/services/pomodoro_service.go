@@ -32,6 +32,8 @@ func (s *pomodoroService) StartSession(ctx context.Context, userID, chatID int64
 	if existing != nil {
 		existing.Phase = domain.PomodoroWaiting
 		existing.PhaseStartedAt = time.Now().UTC()
+		existing.CurrentPomodoro = 1
+
 		if err := s.repo.Update(ctx, existing); err != nil {
 			return nil, err
 		}
