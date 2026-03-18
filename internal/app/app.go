@@ -172,6 +172,18 @@ func New(cfg *config.Config) (*App, error) {
 		jobs.PomodoroTickerJob(bot, userSvc, pomodoroSvc, appNotifier)); err != nil {
 		return nil, err
 	}
+	goodMorningExpr := fmt.Sprintf("0 %d * * *", cfg.SleepEndHour)
+	if err := sched.Register("good_morning", goodMorningExpr,
+		jobs.GoodMorningJob(bot, userSvc, taskSvc, appNotifier)); err != nil {
+		return nil, err
+	}
+	log.Printf("app: good morning greeting scheduled at %02d:00 (%s)", cfg.SleepEndHour, cfg.Timezone)
+	goodNightExpr := fmt.Sprintf("0 %d * * *", cfg.SleepStartHour)
+	if err := sched.Register("good_night", goodNightExpr,
+		jobs.GoodNightJob(bot, userSvc, taskSvc, reportSvc, loc, appNotifier)); err != nil {
+		return nil, err
+	}
+	log.Printf("app: good night greeting scheduled at %02d:00 (%s)", cfg.SleepStartHour, cfg.Timezone)
 
 	log.Printf("app: %d scheduler job(s) registered:", sched.Len())
 	for _, j := range sched.Jobs() {

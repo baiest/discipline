@@ -48,7 +48,7 @@ func TestLoad_Defaults(t *testing.T) {
 	c.Empty(cfg.AllowedUserIDs)
 	c.Equal(8, cfg.ReminderHour)
 	c.Equal(0, cfg.ReminderMinute)
-	c.Equal(10, cfg.MaxSchedulerJobs)
+	c.Equal(12, cfg.MaxSchedulerJobs)
 	c.Equal(15, cfg.NagAfterMinutes)
 	c.Equal(3, cfg.MaxNags)
 }

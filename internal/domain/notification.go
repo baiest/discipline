@@ -16,6 +16,8 @@ const (
 	EventPointsUpdate     NotificationEventType = "points_update"
 	EventDailyReminder    NotificationEventType = "daily_reminder"
 	EventDailyReset       NotificationEventType = "daily_reset"
+	EventGoodMorning      NotificationEventType = "good_morning"
+	EventGoodNight        NotificationEventType = "good_night"
 )
 
 // NotificationEvent is a queued event destined for real-time delivery.

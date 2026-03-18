@@ -107,7 +107,7 @@ func Load() (*Config, error) {
 		reminderHour, reminderMinute = h, m
 	}
 
-	maxJobs := 10
+	maxJobs := 12
 	if raw := os.Getenv("MAX_SCHEDULER_JOBS"); raw != "" {
 		v, err := strconv.Atoi(raw)
 		if err != nil || v < 1 {
