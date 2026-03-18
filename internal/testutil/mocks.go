@@ -59,13 +59,14 @@ func (m *MockUserService) AllUsers(_ context.Context) ([]*domain.User, error) {
 // --- TaskService mock ---
 
 type MockTaskService struct {
-	PendingTasks []*domain.Task
-	AllTasks     []*domain.Task
-	DueTasks     []*domain.Task
-	NaggableList []*domain.Task
-	CompletedTask *domain.Task
-	CreatedTask   *domain.Task
-	FoundTask     *domain.Task
+	PendingTasks     []*domain.Task
+	AllTasks         []*domain.Task
+	DueTasks         []*domain.Task
+	NaggableList     []*domain.Task
+	CompletedTask    *domain.Task
+	CreatedTask      *domain.Task
+	FoundTask        *domain.Task
+	RecentlyCompleted []*domain.Task
 
 	CompleteErr error
 	CreateErr   error
@@ -128,6 +129,9 @@ func (m *MockTaskService) ReopenTask(_ context.Context, _, _ int64) (*domain.Tas
 }
 func (m *MockTaskService) FindByID(_ context.Context, _ int64) (*domain.Task, error) {
 	return m.FoundTask, m.FindErr
+}
+func (m *MockTaskService) ListRecentlyCompleted(_ context.Context, _ int64, _ int, _ time.Time) ([]*domain.Task, error) {
+	return m.RecentlyCompleted, m.ListErr
 }
 
 // --- PointsService mock ---
@@ -346,6 +350,9 @@ func (m *MockTaskRepo) ReviveOverdue(_ context.Context) (int64, error) {
 }
 func (m *MockTaskRepo) ReopenIfDone(_ context.Context, _, _ int64) (bool, error) {
 	return true, m.MarkErr
+}
+func (m *MockTaskRepo) FindCompletedByUserID(_ context.Context, _ int64, _ int, _ time.Time) ([]*domain.Task, error) {
+	return m.Tasks, m.FindErr
 }
 
 // --- ProgressRepository mock ---

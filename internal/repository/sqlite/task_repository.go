@@ -222,6 +222,12 @@ func (r *taskRepository) SnoozeTask(ctx context.Context, taskID, userID int64, u
 	return err
 }
 
+func (r *taskRepository) FindCompletedByUserID(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT `+taskColumns+` FROM tasks WHERE user_id = ? AND status = 'done' AND completed_at >= ? ORDER BY completed_at DESC LIMIT ?`,
+		userID, fmtTime(since), limit)
+}
+
 func scanTask(s scanner) (*domain.Task, error) {
 	t := &domain.Task{}
 	err := s.Scan(

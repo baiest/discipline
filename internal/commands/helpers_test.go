@@ -106,6 +106,7 @@ func (m *mockTaskSvc) FailTask(context.Context, int64, int64) error { return nil
 func (m *mockTaskSvc) ListAllTasks(context.Context, int64) ([]*domain.Task, error) { return nil, nil }
 func (m *mockTaskSvc) ReopenTask(context.Context, int64, int64) (*domain.Task, error) { return nil, nil }
 func (m *mockTaskSvc) FindByID(context.Context, int64) (*domain.Task, error) { return nil, nil }
+func (m *mockTaskSvc) ListRecentlyCompleted(context.Context, int64, int, time.Time) ([]*domain.Task, error) { return nil, nil }
 
 func TestResolveTaskID(t *testing.T) {
 	c := require.New(t)

@@ -268,3 +268,7 @@ func (s *taskService) ListAllTasks(ctx context.Context, userID int64) ([]*domain
 func (s *taskService) FindByID(ctx context.Context, taskID int64) (*domain.Task, error) {
 	return s.tasks.FindByID(ctx, taskID)
 }
+
+func (s *taskService) ListRecentlyCompleted(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error) {
+	return s.tasks.FindCompletedByUserID(ctx, userID, limit, since)
+}

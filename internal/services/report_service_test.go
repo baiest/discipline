@@ -48,6 +48,7 @@ func (r *reportTaskRepo) MarkOverdue(context.Context, int64) error              
 func (r *reportTaskRepo) MarkFailed(context.Context, int64, int64) error                           { return nil }
 func (r *reportTaskRepo) ReviveOverdue(context.Context) (int64, error)                             { return 0, nil }
 func (r *reportTaskRepo) ReopenIfDone(context.Context, int64, int64) (bool, error)                 { return false, nil }
+func (r *reportTaskRepo) FindCompletedByUserID(context.Context, int64, int, time.Time) ([]*domain.Task, error) { return nil, nil }
 
 type reportProgressRepo struct {
 	sum    int

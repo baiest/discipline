@@ -188,6 +188,56 @@ func NewUndoHandler(
 	}
 }
 
+// ── undo_history: callback ────────────────────────────────────────────────────
+
+// NewUndoHistoryHandler returns the callback handler for "undo_history:<taskID>".
+// It is similar to NewUndoHandler but does NOT validate the undo expiration window —
+// it allows reverting completed tasks from the undo history at any time.
+func NewUndoHistoryHandler(
+	sender telegram.Sender,
+	users services.UserService,
+	tasks services.TaskService,
+) telegram.Handler {
+	return func(ctx context.Context, update tgbotapi.Update) error {
+		cb := update.CallbackQuery
+		chatID := cb.Message.Chat.ID
+
+		rawID := strings.TrimPrefix(cb.Data, "undo_history:")
+		taskID, err := strconv.ParseInt(rawID, 10, 64)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Invalid task ID")
+			return nil
+		}
+
+		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
+		if err != nil {
+			return err
+		}
+
+		// Fetch the task to verify ownership (but no time validation).
+		tempTask, err := tasks.FindByID(ctx, taskID)
+		if err != nil || tempTask == nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Task not found")
+			return err
+		}
+		if tempTask.UserID != user.ID {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Not your task")
+			return nil
+		}
+
+		task, err := tasks.ReopenTask(ctx, taskID, user.ID)
+		if err != nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Could not undo")
+			return err
+		}
+
+		_ = sender.AnswerCallback(ctx, cb.ID, "↩️ Undone")
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
+			fmt.Sprintf("↩️ %s moved back to pending. -%d pts", task.Title, task.Points))
+		return sender.Send(ctx, edit)
+	}
+}
+
 // ── done: callback (reminder / nag buttons) ───────────────────────────────────
 
 // doneDirectCommand handles the "done:<taskID>" callback emitted by reminder

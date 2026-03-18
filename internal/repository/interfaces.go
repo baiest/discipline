@@ -64,6 +64,9 @@ type TaskRepository interface {
 	// current status is "done" and it belongs to userID. Returns false (no error)
 	// when the task is not in done state or does not belong to the user.
 	ReopenIfDone(ctx context.Context, taskID, userID int64) (ok bool, err error)
+	// FindCompletedByUserID returns recently completed tasks for the user,
+	// limited to those completed since the given time, ordered by completed_at DESC.
+	FindCompletedByUserID(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error)
 }
 
 // UserRepository defines persistence operations for users.

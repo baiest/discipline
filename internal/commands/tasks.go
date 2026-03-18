@@ -45,6 +45,17 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 		return c.sendDonePreview(ctx, msg.Chat.ID, user.ID, args[1])
 	}
 
+	// /tasks undo [limit] — show history of recently completed tasks with undo buttons
+	if len(args) >= 1 && strings.ToLower(args[0]) == "undo" {
+		limit := 5
+		if len(args) >= 2 {
+			if n, err := strconv.Atoi(args[1]); err == nil && n > 0 {
+				limit = n
+			}
+		}
+		return c.sendUndoHistory(ctx, msg.Chat.ID, user.ID, limit)
+	}
+
 	// /tasks — list view with one inline "Done" button per task
 	tasks, err := c.tasks.ListPendingTasks(ctx, user.ID)
 	if err != nil {
@@ -61,6 +72,7 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	for i, t := range tasks {
 		sb.WriteString(taskLine(i+1, t, c.loc))
 	}
+	sb.WriteString("\n_Complete a task: /tasks done <pos> · View completed: /tasks undo_")
 
 	// Build one inline "Done" button per task. Tapping it shows a confirmation
 	// step before the task is actually marked done.
@@ -99,6 +111,79 @@ func (c *tasksCommand) sendDonePreview(ctx context.Context, chatID int64, userID
 
 	task := list[pos-1]
 	return sendDoneConfirmationMsg(ctx, c.sender, chatID, task, c.loc)
+}
+
+// sendUndoHistory shows recently completed tasks with undo buttons (no time limit).
+// Used by /tasks undo [limit].
+func (c *tasksCommand) sendUndoHistory(ctx context.Context, chatID int64, userID int64, limit int) error {
+	since := time.Now().UTC().Add(-72 * time.Hour) // 3 days
+	tasks, err := c.tasks.ListRecentlyCompleted(ctx, userID, limit, since)
+	if err != nil {
+		return err
+	}
+
+	if len(tasks) == 0 {
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "No tasks completed in the last 3 days."))
+	}
+
+	var sb strings.Builder
+	sb.WriteString("↩️ *Recently Completed*\n\n")
+	for i, t := range tasks {
+		sb.WriteString(completedTaskLine(i+1, t, c.loc))
+	}
+
+	// Build one inline "Undo" button per task.
+	rows := make([][]tgbotapi.InlineKeyboardButton, 0, len(tasks))
+	for _, t := range tasks {
+		btn := tgbotapi.NewInlineKeyboardButtonData(
+			fmt.Sprintf("↩️ Undo — %s", truncate(t.Title, 20)),
+			fmt.Sprintf("undo_history:%d", t.ID),
+		)
+		rows = append(rows, tgbotapi.NewInlineKeyboardRow(btn))
+	}
+
+	reply := tgbotapi.NewMessage(chatID, sb.String())
+	reply.ParseMode = tgbotapi.ModeMarkdown
+	reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(rows...)
+	return c.sender.Send(ctx, reply)
+}
+
+// completedTaskLine formats a single completed task with relative time display.
+func completedTaskLine(i int, t *domain.Task, _ *time.Location) string {
+	relTime := formatRelativeTime(t.CompletedAt)
+	return fmt.Sprintf("%d. ✅ %s — %s\n", i, escapeMD(t.Title), relTime)
+}
+
+// formatRelativeTime converts a completion time to a human-readable relative time.
+func formatRelativeTime(completedAt *time.Time) string {
+	if completedAt == nil {
+		return "unknown"
+	}
+
+	elapsed := time.Since(*completedAt)
+	minutes := int(elapsed.Minutes())
+	hours := int(elapsed.Hours())
+	days := hours / 24
+
+	if minutes < 1 {
+		return "just now"
+	}
+	if minutes < 60 {
+		if minutes == 1 {
+			return "1 minute ago"
+		}
+		return fmt.Sprintf("%d minutes ago", minutes)
+	}
+	if hours < 24 {
+		if hours == 1 {
+			return "1 hour ago"
+		}
+		return fmt.Sprintf("%d hours ago", hours)
+	}
+	if days == 1 {
+		return "yesterday"
+	}
+	return fmt.Sprintf("%d days ago", days)
 }
 
 func taskLine(i int, t *domain.Task, loc *time.Location) string {

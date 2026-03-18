@@ -59,6 +59,9 @@ type TaskService interface {
 	// ReopenTask reverts a completed task back to pending, deducts the points
 	// that were previously awarded, and logs a reversal progress entry.
 	ReopenTask(ctx context.Context, taskID, userID int64) (*domain.Task, error)
+	// ListRecentlyCompleted returns recently completed tasks for the user,
+	// limited to the given limit and only those completed since the given time.
+	ListRecentlyCompleted(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error)
 }
 
 // PointsService manages manual points adjustments and penalties.
