@@ -10,7 +10,7 @@ import (
 	"github.com/baiest/discipline/internal/domain"
 )
 
-const taskColumns = `id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, created_at, updated_at`
+const taskColumns = `id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, undo_expires_at, created_at, updated_at`
 
 type taskRepository struct {
 	db  *sql.DB
@@ -87,13 +87,16 @@ func (r *taskRepository) Delete(ctx context.Context, id int64) error {
 // CompleteIfPending fixes the TOCTOU race: the check and the write happen in a
 // single atomic SQL statement. If two goroutines race, only one gets
 // rows_affected == 1; the other receives ok=false with no error.
-func (r *taskRepository) CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time) (bool, error) {
+// UndoExpiresAt is set to undoExpiresMinutes in the future, allowing the user to revert
+// the completion via the undo button within that window.
+func (r *taskRepository) CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time, undoExpiresMinutes int) (bool, error) {
 	now := time.Now().UTC()
+	undoExpires := now.Add(time.Duration(undoExpiresMinutes) * time.Minute)
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE tasks
-		 SET status='done', completed_at=?, updated_at=?
+		 SET status='done', completed_at=?, undo_expires_at=?, updated_at=?
 		 WHERE id=? AND user_id=? AND status != 'done'`,
-		fmtTime(completedAt), fmtTime(now), id, userID,
+		fmtTime(completedAt), fmtTime(undoExpires), fmtTime(now), id, userID,
 	)
 	if err != nil {
 		return false, fmt.Errorf("complete task: %w", err)
@@ -183,7 +186,7 @@ func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) e
 func (r *taskRepository) ReopenIfDone(ctx context.Context, taskID, userID int64) (bool, error) {
 	res, err := r.db.ExecContext(ctx,
 		`UPDATE tasks
-		 SET status = 'pending', completed_at = NULL, reminded_at = NULL, nag_count = 0, updated_at = ?
+		 SET status = 'pending', completed_at = NULL, undo_expires_at = NULL, reminded_at = NULL, nag_count = 0, updated_at = ?
 		 WHERE id = ? AND user_id = ? AND status = 'done'`,
 		fmtTime(time.Now().UTC()), taskID, userID,
 	)
@@ -223,7 +226,7 @@ func scanTask(s scanner) (*domain.Task, error) {
 	t := &domain.Task{}
 	err := s.Scan(
 		&t.ID, &t.UserID, &t.Title, &t.Description, &t.Points,
-		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.RemindedAt, &t.NagCount, &t.CreatedAt, &t.UpdatedAt,
+		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.RemindedAt, &t.NagCount, &t.UndoExpiresAt, &t.CreatedAt, &t.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil

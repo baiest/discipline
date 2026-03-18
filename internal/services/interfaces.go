@@ -29,6 +29,8 @@ type CreateTaskInput struct {
 // TaskService manages task lifecycle.
 type TaskService interface {
 	CreateTask(ctx context.Context, input CreateTaskInput) (*domain.Task, error)
+	// FindByID returns a single task by ID, or nil if not found.
+	FindByID(ctx context.Context, taskID int64) (*domain.Task, error)
 	// CompleteTask marks the task done, logs a progress entry, awards points,
 	// and schedules the next occurrence for recurring tasks.
 	CompleteTask(ctx context.Context, taskID, userID int64) (*domain.Task, error)

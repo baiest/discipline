@@ -35,8 +35,9 @@ type TaskRepository interface {
 	FindOverdue(ctx context.Context, before time.Time) ([]*domain.Task, error)
 	// CompleteIfPending atomically marks the task done only when its current
 	// status is not already "done". Returns false (no error) if another
-	// concurrent request won the race (TOCTOU protection).
-	CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time) (ok bool, err error)
+	// concurrent request won the race (TOCTOU protection). undoExpiresMinutes
+	// controls how long the undo button remains active after completion.
+	CompleteIfPending(ctx context.Context, id, userID int64, completedAt time.Time, undoExpiresMinutes int) (ok bool, err error)
 	// FindDueAndUnreminded returns pending tasks whose due_at <= before and
 	// whose reminded_at is NULL (notification not yet sent).
 	FindDueAndUnreminded(ctx context.Context, before time.Time) ([]*domain.Task, error)

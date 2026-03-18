@@ -49,7 +49,7 @@ func main() {
 	// Build services (reusing existing service implementations).
 	userSvc := services.NewUserService(userRepo)
 	pointsSvc := services.NewPointsService(userRepo, progressRepo)
-	taskSvc := services.NewTaskService(taskRepo, progressRepo, userRepo)
+	taskSvc := services.NewTaskService(taskRepo, progressRepo, userRepo, 2) // default 2 minutes
 	reportSvc := services.NewReportService(userRepo, taskRepo, progressRepo)
 	hydrationSvc := services.NewHydrationService(hydrationRepo)
 	exerciseSvc := services.NewExerciseService(exerciseRepo)

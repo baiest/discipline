@@ -10,9 +10,10 @@ import (
 )
 
 type taskService struct {
-	tasks    repository.TaskRepository
-	progress repository.ProgressRepository
-	users    repository.UserRepository
+	tasks               repository.TaskRepository
+	progress            repository.ProgressRepository
+	users               repository.UserRepository
+	undoExpiresMinutes  int
 }
 
 // NewTaskService creates a TaskService.
@@ -20,8 +21,14 @@ func NewTaskService(
 	tasks repository.TaskRepository,
 	progress repository.ProgressRepository,
 	users repository.UserRepository,
+	undoExpiresMinutes int,
 ) TaskService {
-	return &taskService{tasks: tasks, progress: progress, users: users}
+	return &taskService{
+		tasks:              tasks,
+		progress:           progress,
+		users:              users,
+		undoExpiresMinutes: undoExpiresMinutes,
+	}
 }
 
 const maxTaskPoints = 10_000
@@ -53,7 +60,7 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 	// CompleteIfPending does: UPDATE ... WHERE id=? AND user_id=? AND status!='done'
 	// Only one concurrent goroutine will get rows_affected==1.
 	now := time.Now().UTC()
-	ok, err := s.tasks.CompleteIfPending(ctx, taskID, userID, now)
+	ok, err := s.tasks.CompleteIfPending(ctx, taskID, userID, now, s.undoExpiresMinutes)
 	if err != nil {
 		return nil, fmt.Errorf("complete task: %w", err)
 	}
@@ -256,4 +263,8 @@ func (s *taskService) ListPendingTasks(ctx context.Context, userID int64) ([]*do
 
 func (s *taskService) ListAllTasks(ctx context.Context, userID int64) ([]*domain.Task, error) {
 	return s.tasks.FindByUserID(ctx, userID)
+}
+
+func (s *taskService) FindByID(ctx context.Context, taskID int64) (*domain.Task, error) {
+	return s.tasks.FindByID(ctx, taskID)
 }

@@ -139,6 +139,7 @@ func NewUndoHandler(
 	sender telegram.Sender,
 	users services.UserService,
 	tasks services.TaskService,
+	undoExpiresMinutes int,
 ) telegram.Handler {
 	return func(ctx context.Context, update tgbotapi.Update) error {
 		cb := update.CallbackQuery
@@ -154,6 +155,24 @@ func NewUndoHandler(
 		user, err := users.GetOrCreate(ctx, cb.From.ID, cb.From.UserName, cb.From.FirstName)
 		if err != nil {
 			return err
+		}
+
+		// Fetch the task to check if undo window has expired.
+		// We need to get the task before calling ReopenTask because ReopenTask
+		// will clear undo_expires_at.
+		tempTask, err := tasks.FindByID(ctx, taskID)
+		if err != nil || tempTask == nil {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Task not found")
+			return err
+		}
+		if tempTask.UserID != user.ID {
+			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Not your task")
+			return nil
+		}
+		if tempTask.UndoExpiresAt != nil && time.Now().UTC().After(*tempTask.UndoExpiresAt) {
+			expiredMsg := fmt.Sprintf("⏰ %d-minute undo window expired", undoExpiresMinutes)
+			_ = sender.AnswerCallback(ctx, cb.ID, expiredMsg)
+			return nil
 		}
 
 		task, err := tasks.ReopenTask(ctx, taskID, user.ID)

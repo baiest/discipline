@@ -40,19 +40,20 @@ const (
 
 // Task represents a trackable habit or to-do assigned to a user.
 type Task struct {
-	ID          int64
-	UserID      int64
-	Title       string
-	Description string
-	Points      int
-	Status      TaskStatus
-	Recurrence  Recurrence
-	DueAt       *time.Time
-	CompletedAt *time.Time
-	RemindedAt  *time.Time // set when the due-time notification has been sent
-	NagCount    int        // number of nag messages sent; resets to 0 on snooze
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
+	ID            int64
+	UserID        int64
+	Title         string
+	Description   string
+	Points        int
+	Status        TaskStatus
+	Recurrence    Recurrence
+	DueAt         *time.Time
+	CompletedAt   *time.Time
+	RemindedAt    *time.Time // set when the due-time notification has been sent
+	NagCount      int        // number of nag messages sent; resets to 0 on snooze
+	UndoExpiresAt *time.Time // deadline after which the task cannot be reopened via undo
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // Progress is an immutable log entry of a completed action or points adjustment.

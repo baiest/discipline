@@ -65,6 +65,7 @@ type MockTaskService struct {
 	NaggableList []*domain.Task
 	CompletedTask *domain.Task
 	CreatedTask   *domain.Task
+	FoundTask     *domain.Task
 
 	CompleteErr error
 	CreateErr   error
@@ -76,6 +77,7 @@ type MockTaskService struct {
 	NagErr      error
 	OverdueErr  error
 	SnoozeErr   error
+	FindErr     error
 
 	RemindedIDs []int64
 	NaggedIDs   []int64
@@ -123,6 +125,9 @@ func (m *MockTaskService) ListAllTasks(_ context.Context, _ int64) ([]*domain.Ta
 }
 func (m *MockTaskService) ReopenTask(_ context.Context, _, _ int64) (*domain.Task, error) {
 	return m.CompletedTask, m.CompleteErr
+}
+func (m *MockTaskService) FindByID(_ context.Context, _ int64) (*domain.Task, error) {
+	return m.FoundTask, m.FindErr
 }
 
 // --- PointsService mock ---
@@ -312,7 +317,7 @@ func (m *MockTaskRepo) Delete(_ context.Context, _ int64) error {
 func (m *MockTaskRepo) FindOverdue(_ context.Context, _ time.Time) ([]*domain.Task, error) {
 	return m.Tasks, m.FindErr
 }
-func (m *MockTaskRepo) CompleteIfPending(_ context.Context, _, _ int64, _ time.Time) (bool, error) {
+func (m *MockTaskRepo) CompleteIfPending(_ context.Context, _, _ int64, _ time.Time, _ int) (bool, error) {
 	return m.CompleteOK, m.CompleteErr
 }
 func (m *MockTaskRepo) FindDueAndUnreminded(_ context.Context, _ time.Time) ([]*domain.Task, error) {

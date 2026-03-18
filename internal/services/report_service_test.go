@@ -38,7 +38,7 @@ func (r *reportTaskRepo) FindPendingByUserID(context.Context, int64) ([]*domain.
 func (r *reportTaskRepo) Update(context.Context, *domain.Task) error                           { return nil }
 func (r *reportTaskRepo) Delete(context.Context, int64) error                                  { return nil }
 func (r *reportTaskRepo) FindOverdue(context.Context, time.Time) ([]*domain.Task, error)       { return nil, nil }
-func (r *reportTaskRepo) CompleteIfPending(context.Context, int64, int64, time.Time) (bool, error) { return false, nil }
+func (r *reportTaskRepo) CompleteIfPending(context.Context, int64, int64, time.Time, int) (bool, error) { return false, nil }
 func (r *reportTaskRepo) FindDueAndUnreminded(context.Context, time.Time) ([]*domain.Task, error)  { return nil, nil }
 func (r *reportTaskRepo) MarkReminded(context.Context, int64, time.Time) error                     { return nil }
 func (r *reportTaskRepo) SnoozeTask(context.Context, int64, int64, time.Time) error                { return nil }

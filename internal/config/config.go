@@ -52,6 +52,10 @@ type Config struct {
 	// Defaults: SLEEP_START=22:00, SLEEP_END=07:00.
 	SleepStartHour int
 	SleepEndHour   int
+	// UndoExpiresMinutes is how many minutes the undo button remains active
+	// after a task is marked done. Default: 2.
+	// Set via UNDO_EXPIRES_MINUTES=2
+	UndoExpiresMinutes int
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -173,22 +177,32 @@ func Load() (*Config, error) {
 		sleepEndHour = h
 	}
 
+	undoExpiresMinutes := 2
+	if raw := os.Getenv("UNDO_EXPIRES_MINUTES"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 {
+			return nil, fmt.Errorf("UNDO_EXPIRES_MINUTES must be a positive integer, got %q", raw)
+		}
+		undoExpiresMinutes = v
+	}
+
 	return &Config{
-		TelegramToken:    token,
-		DatabaseURL:      dbURL,
-		DatabaseDriver:   driver,
-		Debug:            debug,
-		Timezone:         tz,
-		AllowedUserIDs:   allowedIDs,
-		ReminderHour:     reminderHour,
-		ReminderMinute:   reminderMinute,
-		MaxSchedulerJobs: maxJobs,
-		NagAfterMinutes:  nagAfterMinutes,
-		MaxNags:          maxNags,
-		JWTSecret:        jwtSecret,
-		AuthPublicURL:    authPublicURL,
-		LoginFlowMode:    loginFlowMode,
-		SleepStartHour:   sleepStartHour,
-		SleepEndHour:     sleepEndHour,
+		TelegramToken:      token,
+		DatabaseURL:        dbURL,
+		DatabaseDriver:     driver,
+		Debug:              debug,
+		Timezone:           tz,
+		AllowedUserIDs:     allowedIDs,
+		ReminderHour:       reminderHour,
+		ReminderMinute:     reminderMinute,
+		MaxSchedulerJobs:   maxJobs,
+		NagAfterMinutes:    nagAfterMinutes,
+		MaxNags:            maxNags,
+		JWTSecret:          jwtSecret,
+		AuthPublicURL:      authPublicURL,
+		LoginFlowMode:      loginFlowMode,
+		SleepStartHour:     sleepStartHour,
+		SleepEndHour:       sleepEndHour,
+		UndoExpiresMinutes: undoExpiresMinutes,
 	}, nil
 }
