@@ -34,7 +34,8 @@ final webSocketConnectionProvider = Provider<void>((ref) {
   }
 });
 
-Future<void> _connectWhenReady(WebSocketService ws, TokenStorage storage) async {
+Future<void> _connectWhenReady(
+    WebSocketService ws, TokenStorage storage) async {
   final token = await storage.accessToken;
   if (token != null && token.isNotEmpty) {
     ws.connect(token);
@@ -51,6 +52,7 @@ void _listenForEvents(Ref ref, WebSocketService ws) {
 }
 
 void _invalidateProviders(Ref ref, NotificationEvent event) {
+  print('[ws] received event: ${event.eventType}, payload: ${event.payload}');
   switch (event.eventType) {
     case 'task_reminder':
       _showTaskReminder(event.payload);
@@ -79,15 +81,19 @@ void _invalidateProviders(Ref ref, NotificationEvent event) {
 }
 
 void _showTaskReminder(Map<String, dynamic> payload) {
+  print('[ws] showing task reminder: $payload');
   final taskId = payload['task_id'] as int?;
   final title = payload['title'] as String? ?? 'Task';
   final points = payload['points'] as int? ?? 0;
+  print('[ws] showing task reminder: $taskId, $title, $points');
 
   if (taskId != null) {
+    print('[ws] showing task reminder: $taskId, $title, $points');
     LocalNotificationService.showTaskReminder(
       taskId: taskId,
       title: title,
       points: points,
     );
   }
+  print('[ws] task reminder shown');
 }

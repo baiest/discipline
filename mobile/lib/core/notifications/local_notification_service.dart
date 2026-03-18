@@ -19,6 +19,20 @@ class LocalNotificationService {
       ),
     );
 
+    // Request Android 13+ notification permission and create channel
+    final androidImpl = _plugin
+        .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin>();
+    await androidImpl?.requestNotificationsPermission();
+    await androidImpl?.createNotificationChannel(
+      const AndroidNotificationChannel(
+        'task_reminders',
+        'Task Reminders',
+        description: 'Notifications for task reminders',
+        importance: Importance.high,
+      ),
+    );
+
     // Request iOS notification permissions
     await _plugin
         .resolvePlatformSpecificImplementation<
