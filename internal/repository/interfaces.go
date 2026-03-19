@@ -105,27 +105,33 @@ type HydrationRepository interface {
 	FindDueReminders(ctx context.Context, now time.Time) ([]*domain.HydrationHabit, error)
 }
 
-// ExerciseHabitRepository manages per-user exercise schedule and session state.
-type ExerciseHabitRepository interface {
-	// Upsert inserts or replaces the habit row for the user.
-	Upsert(ctx context.Context, e *domain.ExerciseHabit) error
-	// FindByUserID returns the user's exercise habit, or nil if not set.
-	FindByUserID(ctx context.Context, userID int64) (*domain.ExerciseHabit, error)
-	// FindAllEnabled returns all habits with enabled = 1.
-	FindAllEnabled(ctx context.Context) ([]*domain.ExerciseHabit, error)
+// ExerciseSessionRepository manages per-user named exercise sessions.
+// Multiple sessions per user are supported (e.g. "morning", "evening").
+type ExerciseSessionRepository interface {
+	// Create inserts a new session and sets its ID.
+	Create(ctx context.Context, s *domain.ExerciseSession) error
+	// FindByID returns the session by primary key, or nil if not found.
+	FindByID(ctx context.Context, id int64) (*domain.ExerciseSession, error)
+	// FindByUserAndName returns the named session for a user, or nil.
+	FindByUserAndName(ctx context.Context, userID int64, name string) (*domain.ExerciseSession, error)
+	// FindByUserID returns all sessions for the user ordered by exercise_time.
+	FindByUserID(ctx context.Context, userID int64) ([]*domain.ExerciseSession, error)
+	// FindAllEnabled returns all enabled sessions across all users.
+	FindAllEnabled(ctx context.Context) ([]*domain.ExerciseSession, error)
+	// Update persists schedule fields (exercise_time, duration_minutes, enabled).
+	Update(ctx context.Context, s *domain.ExerciseSession) error
+	// Delete removes the session (ownership-checked via userID).
+	Delete(ctx context.Context, id, userID int64) error
 	// MarkReminded stamps last_reminded_at and clears next_remind_at.
-	MarkReminded(ctx context.Context, userID int64, at time.Time) error
-	// SetNextRemindAt overrides the schedule for a single snooze window.
-	SetNextRemindAt(ctx context.Context, userID int64, at time.Time) error
+	MarkReminded(ctx context.Context, id int64, at time.Time) error
+	// SetNextRemindAt schedules the next nag timestamp.
+	SetNextRemindAt(ctx context.Context, id int64, at time.Time) error
 	// MarkStarted records when the user pressed ▶ Start.
-	MarkStarted(ctx context.Context, userID int64, at time.Time) error
+	MarkStarted(ctx context.Context, id int64, at time.Time) error
 	// MarkCompleted clears exercise_started_at and records the completion time.
-	MarkCompleted(ctx context.Context, userID int64, at time.Time) error
-	// FindStartedBefore returns habits where exercise_started_at <= before
-	// (workout timer has expired).
-	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
-	// UpdateEnabled enables or disables the habit without touching the schedule.
-	UpdateEnabled(ctx context.Context, userID int64, enabled bool) error
+	MarkCompleted(ctx context.Context, id int64, at time.Time) error
+	// UpdateEnabled enables or disables the session (ownership-checked via userID).
+	UpdateEnabled(ctx context.Context, id, userID int64, enabled bool) error
 }
 
 // NotificationRepository manages the notification queue for real-time delivery.

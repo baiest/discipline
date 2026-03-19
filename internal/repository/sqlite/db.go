@@ -127,6 +127,22 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
 
+	CREATE TABLE IF NOT EXISTS exercise_sessions (
+		id                  INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id             INTEGER  NOT NULL REFERENCES users(id),
+		name                TEXT     NOT NULL,
+		exercise_time       TEXT     NOT NULL DEFAULT '07:00',
+		duration_minutes    INTEGER  NOT NULL DEFAULT 10,
+		enabled             INTEGER  NOT NULL DEFAULT 1,
+		next_remind_at      DATETIME,
+		last_reminded_at    DATETIME,
+		exercise_started_at DATETIME,
+		last_completed_at   DATETIME,
+		created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(user_id, name)
+	);
+
 	CREATE TABLE IF NOT EXISTS pomodoro_sessions (
 		id               INTEGER  PRIMARY KEY AUTOINCREMENT,
 		user_id          INTEGER  NOT NULL REFERENCES users(id),
@@ -140,14 +156,27 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		updated_at       DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 	);
 
-	CREATE INDEX IF NOT EXISTS idx_hydration_user ON hydration(user_id);
-	CREATE INDEX IF NOT EXISTS idx_exercise_user  ON exercise_habits(user_id);
-	CREATE INDEX IF NOT EXISTS idx_pomodoro_user  ON pomodoro_sessions(user_id);
+	CREATE INDEX IF NOT EXISTS idx_hydration_user       ON hydration(user_id);
+	CREATE INDEX IF NOT EXISTS idx_exercise_user        ON exercise_habits(user_id);
+	CREATE INDEX IF NOT EXISTS idx_exercise_sessions_user ON exercise_sessions(user_id);
+	CREATE INDEX IF NOT EXISTS idx_pomodoro_user        ON pomodoro_sessions(user_id);
 	CREATE INDEX IF NOT EXISTS idx_pomodoro_phase ON pomodoro_sessions(phase);
 	`
 	if _, err := db.ExecContext(ctx, habitsSchema); err != nil {
 		return fmt.Errorf("habits schema: %w", err)
 	}
+
+	// Migrate existing exercise_habits rows to exercise_sessions as "default".
+	_, _ = db.ExecContext(ctx, `
+		INSERT OR IGNORE INTO exercise_sessions
+			(user_id, name, exercise_time, duration_minutes, enabled,
+			 next_remind_at, last_reminded_at, exercise_started_at, last_completed_at,
+			 created_at, updated_at)
+		SELECT user_id, 'default', exercise_time, duration_minutes, enabled,
+			   next_remind_at, last_reminded_at, exercise_started_at, last_completed_at,
+			   created_at, updated_at
+		FROM exercise_habits
+	`)
 
 	notifSchema := `
 	CREATE TABLE IF NOT EXISTS notification_queue (

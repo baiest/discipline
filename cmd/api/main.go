@@ -42,7 +42,7 @@ func main() {
 	taskRepo := reposqlite.NewTaskRepository(db, loc)
 	progressRepo := reposqlite.NewProgressRepository(db)
 	hydrationRepo := reposqlite.NewHydrationRepository(db)
-	exerciseRepo := reposqlite.NewExerciseHabitRepository(db)
+	exerciseRepo := reposqlite.NewExerciseSessionRepository(db)
 	pomodoroRepo := reposqlite.NewPomodoroRepository(db)
 	notifRepo := reposqlite.NewNotificationRepository(db)
 

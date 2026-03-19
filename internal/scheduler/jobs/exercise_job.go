@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
 
@@ -17,7 +18,7 @@ import (
 const exercisePoints = 10
 const exerciseNagMinutes = 15
 
-// ExerciseJob runs every minute and handles two phases:
+// ExerciseJob runs every minute and handles two phases for every enabled session:
 //  1. Reminder phase: sends a "🏃 Exercise time" notification with ▶ Start and
 //     ❌ Now I can't buttons. A 15-min nag is scheduled after the first reminder
 //     so ignored messages get a follow-up; "Now I can't" cancels the nag.
@@ -38,13 +39,13 @@ func ExerciseJob(
 		nowLocal := now.In(loc)
 		today := nowLocal.Format("2006-01-02")
 
-		habits, err := exercise.FindAllEnabled(ctx)
+		sessions, err := exercise.FindAllEnabled(ctx)
 		if err != nil {
 			log.Printf("exercise job: find enabled: %v", err)
 			return
 		}
 
-		for _, h := range habits {
+		for _, h := range sessions {
 			// ── Completion phase ──────────────────────────────────────────────
 			if h.ExerciseStartedAt != nil {
 				deadline := h.ExerciseStartedAt.Add(time.Duration(h.DurationMinutes) * time.Minute)
@@ -54,8 +55,8 @@ func ExerciseJob(
 						log.Printf("exercise job: get user %d: %v", h.UserID, err)
 						continue
 					}
-					if err := exercise.CompleteSession(ctx, h.UserID); err != nil {
-						log.Printf("exercise job: complete session user %d: %v", h.UserID, err)
+					if err := exercise.CompleteSession(ctx, h.ID); err != nil {
+						log.Printf("exercise job: complete session %d: %v", h.ID, err)
 						continue
 					}
 					if err := points.AwardPoints(ctx, h.UserID, exercisePoints, "Exercise session completed"); err != nil {
@@ -115,23 +116,23 @@ func ExerciseJob(
 			}
 
 			// Stamp last_reminded_at BEFORE sending to prevent duplicate messages.
-			if err := exercise.MarkReminded(ctx, h.UserID); err != nil {
-				log.Printf("exercise job: mark reminded user %d: %v", h.UserID, err)
+			if err := exercise.MarkReminded(ctx, h.ID); err != nil {
+				log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
 				continue
 			}
 
 			// For the first daily reminder, schedule a 15-min nag in case the
 			// message is ignored. "Now I can't" clears next_remind_at explicitly.
 			if isFirstReminder {
-				_ = exercise.SnoozeReminder(ctx, h.UserID, exerciseNagMinutes)
+				_ = exercise.SnoozeReminder(ctx, h.ID, exerciseNagMinutes)
 			}
 
 			msg := tgbotapi.NewMessage(user.TelegramID, messages.ExerciseReminder(h.DurationMinutes))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData("▶ Start", "exercise_start:"),
-					tgbotapi.NewInlineKeyboardButtonData("❌ Now I can't", "exercise_skip:"),
+					tgbotapi.NewInlineKeyboardButtonData("▶ Start", fmt.Sprintf("exercise_start:%d", h.ID)),
+					tgbotapi.NewInlineKeyboardButtonData("❌ Now I can't", fmt.Sprintf("exercise_skip:%d", h.ID)),
 				),
 			)
 			if err := sender.Send(ctx, msg); err != nil {

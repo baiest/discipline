@@ -10,173 +10,170 @@ import (
 	"github.com/baiest/discipline/internal/domain"
 )
 
-type exerciseHabitRepository struct {
+type exerciseSessionRepository struct {
 	db *sql.DB
 }
 
-// NewExerciseHabitRepository returns a SQLite-backed ExerciseHabitRepository.
-func NewExerciseHabitRepository(db *sql.DB) *exerciseHabitRepository {
-	return &exerciseHabitRepository{db: db}
+// NewExerciseSessionRepository returns a SQLite-backed ExerciseSessionRepository.
+func NewExerciseSessionRepository(db *sql.DB) *exerciseSessionRepository {
+	return &exerciseSessionRepository{db: db}
 }
 
-const exerciseCols = `id, user_id, exercise_time, duration_minutes, enabled,
+const exerciseCols = `id, user_id, name, exercise_time, duration_minutes, enabled,
 	next_remind_at, last_reminded_at, exercise_started_at, last_completed_at,
 	created_at, updated_at`
 
-func (r *exerciseHabitRepository) Upsert(ctx context.Context, e *domain.ExerciseHabit) error {
+func (r *exerciseSessionRepository) Create(ctx context.Context, s *domain.ExerciseSession) error {
 	now := fmtTime(time.Now().UTC())
 	enabled := 0
-	if e.Enabled {
+	if s.Enabled {
 		enabled = 1
 	}
 	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO exercise_habits
-		   (user_id, exercise_time, duration_minutes, enabled, next_remind_at, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)
-		 ON CONFLICT(user_id) DO UPDATE SET
-		   exercise_time    = excluded.exercise_time,
-		   duration_minutes = excluded.duration_minutes,
-		   enabled          = excluded.enabled,
-		   next_remind_at   = excluded.next_remind_at,
-		   updated_at       = excluded.updated_at`,
-		e.UserID, e.ExerciseTime, e.DurationMinutes, enabled,
-		fmtNullTime(e.NextRemindAt), now, now,
+		`INSERT INTO exercise_sessions
+		   (user_id, name, exercise_time, duration_minutes, enabled, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		s.UserID, s.Name, s.ExerciseTime, s.DurationMinutes, enabled, now, now,
 	)
 	if err != nil {
-		return fmt.Errorf("upsert exercise habit: %w", err)
+		return fmt.Errorf("create exercise session: %w", err)
 	}
-	if e.ID == 0 {
-		e.ID, _ = res.LastInsertId()
-	}
+	s.ID, _ = res.LastInsertId()
 	return nil
 }
 
-func (r *exerciseHabitRepository) FindByUserID(ctx context.Context, userID int64) (*domain.ExerciseHabit, error) {
+func (r *exerciseSessionRepository) FindByID(ctx context.Context, id int64) (*domain.ExerciseSession, error) {
 	row := r.db.QueryRowContext(ctx,
-		`SELECT `+exerciseCols+` FROM exercise_habits WHERE user_id = ?`, userID)
-	return scanExercise(row)
+		`SELECT `+exerciseCols+` FROM exercise_sessions WHERE id = ?`, id)
+	return scanExerciseSession(row)
 }
 
-func (r *exerciseHabitRepository) FindAllEnabled(ctx context.Context) ([]*domain.ExerciseHabit, error) {
+func (r *exerciseSessionRepository) FindByUserAndName(ctx context.Context, userID int64, name string) (*domain.ExerciseSession, error) {
+	row := r.db.QueryRowContext(ctx,
+		`SELECT `+exerciseCols+` FROM exercise_sessions WHERE user_id = ? AND name = ?`, userID, name)
+	return scanExerciseSession(row)
+}
+
+func (r *exerciseSessionRepository) FindByUserID(ctx context.Context, userID int64) ([]*domain.ExerciseSession, error) {
 	rows, err := r.db.QueryContext(ctx,
-		`SELECT `+exerciseCols+` FROM exercise_habits WHERE enabled = 1`)
+		`SELECT `+exerciseCols+` FROM exercise_sessions WHERE user_id = ? ORDER BY exercise_time`, userID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
+	return scanExerciseSessions(rows)
+}
 
-	var out []*domain.ExerciseHabit
-	for rows.Next() {
-		e, err := scanExerciseRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
+func (r *exerciseSessionRepository) FindAllEnabled(ctx context.Context) ([]*domain.ExerciseSession, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT `+exerciseCols+` FROM exercise_sessions WHERE enabled = 1`)
+	if err != nil {
+		return nil, err
 	}
-	return out, rows.Err()
+	defer rows.Close()
+	return scanExerciseSessions(rows)
 }
 
-func (r *exerciseHabitRepository) MarkReminded(ctx context.Context, userID int64, at time.Time) error {
+func (r *exerciseSessionRepository) Update(ctx context.Context, s *domain.ExerciseSession) error {
+	enabled := 0
+	if s.Enabled {
+		enabled = 1
+	}
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE exercise_habits
+		`UPDATE exercise_sessions
+		 SET exercise_time = ?, duration_minutes = ?, enabled = ?, updated_at = ?
+		 WHERE id = ? AND user_id = ?`,
+		s.ExerciseTime, s.DurationMinutes, enabled, fmtTime(time.Now().UTC()), s.ID, s.UserID,
+	)
+	return err
+}
+
+func (r *exerciseSessionRepository) Delete(ctx context.Context, id, userID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`DELETE FROM exercise_sessions WHERE id = ? AND user_id = ?`, id, userID)
+	return err
+}
+
+func (r *exerciseSessionRepository) MarkReminded(ctx context.Context, id int64, at time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE exercise_sessions
 		 SET last_reminded_at = ?, next_remind_at = NULL, updated_at = ?
-		 WHERE user_id = ?`,
-		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), userID,
+		 WHERE id = ?`,
+		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), id,
 	)
 	return err
 }
 
-func (r *exerciseHabitRepository) SetNextRemindAt(ctx context.Context, userID int64, at time.Time) error {
+func (r *exerciseSessionRepository) SetNextRemindAt(ctx context.Context, id int64, at time.Time) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE exercise_habits SET next_remind_at = ?, updated_at = ? WHERE user_id = ?`,
-		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), userID,
+		`UPDATE exercise_sessions SET next_remind_at = ?, updated_at = ? WHERE id = ?`,
+		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), id,
 	)
 	return err
 }
 
-func (r *exerciseHabitRepository) MarkStarted(ctx context.Context, userID int64, at time.Time) error {
+func (r *exerciseSessionRepository) MarkStarted(ctx context.Context, id int64, at time.Time) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE exercise_habits SET exercise_started_at = ?, updated_at = ? WHERE user_id = ?`,
-		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), userID,
+		`UPDATE exercise_sessions SET exercise_started_at = ?, updated_at = ? WHERE id = ?`,
+		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), id,
 	)
 	return err
 }
 
-func (r *exerciseHabitRepository) MarkCompleted(ctx context.Context, userID int64, at time.Time) error {
+func (r *exerciseSessionRepository) MarkCompleted(ctx context.Context, id int64, at time.Time) error {
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE exercise_habits
+		`UPDATE exercise_sessions
 		 SET exercise_started_at = NULL, last_completed_at = ?, updated_at = ?
-		 WHERE user_id = ?`,
-		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), userID,
+		 WHERE id = ?`,
+		fmtTime(at.UTC()), fmtTime(time.Now().UTC()), id,
 	)
 	return err
 }
 
-func (r *exerciseHabitRepository) UpdateEnabled(ctx context.Context, userID int64, enabled bool) error {
+func (r *exerciseSessionRepository) UpdateEnabled(ctx context.Context, id, userID int64, enabled bool) error {
 	v := 0
 	if enabled {
 		v = 1
 	}
 	_, err := r.db.ExecContext(ctx,
-		`UPDATE exercise_habits SET enabled = ?, updated_at = ? WHERE user_id = ?`,
-		v, fmtTime(time.Now().UTC()), userID,
+		`UPDATE exercise_sessions SET enabled = ?, updated_at = ? WHERE id = ? AND user_id = ?`,
+		v, fmtTime(time.Now().UTC()), id, userID,
 	)
 	return err
 }
 
-func (r *exerciseHabitRepository) FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error) {
-	rows, err := r.db.QueryContext(ctx,
-		`SELECT `+exerciseCols+` FROM exercise_habits
-		 WHERE exercise_started_at IS NOT NULL AND exercise_started_at <= ?`,
-		fmtTime(before.UTC()),
-	)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-
-	var out []*domain.ExerciseHabit
-	for rows.Next() {
-		e, err := scanExerciseRow(rows)
-		if err != nil {
-			return nil, err
-		}
-		out = append(out, e)
-	}
-	return out, rows.Err()
-}
-
-// scanExercise scans a single *sql.Row.
-func scanExercise(row *sql.Row) (*domain.ExerciseHabit, error) {
-	e := &domain.ExerciseHabit{}
+func scanExerciseSession(row *sql.Row) (*domain.ExerciseSession, error) {
+	s := &domain.ExerciseSession{}
 	var enabled int
 	err := row.Scan(
-		&e.ID, &e.UserID, &e.ExerciseTime, &e.DurationMinutes, &enabled,
-		&e.NextRemindAt, &e.LastRemindedAt, &e.ExerciseStartedAt, &e.LastCompletedAt,
-		&e.CreatedAt, &e.UpdatedAt,
+		&s.ID, &s.UserID, &s.Name, &s.ExerciseTime, &s.DurationMinutes, &enabled,
+		&s.NextRemindAt, &s.LastRemindedAt, &s.ExerciseStartedAt, &s.LastCompletedAt,
+		&s.CreatedAt, &s.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
-		return nil, fmt.Errorf("scan exercise: %w", err)
+		return nil, fmt.Errorf("scan exercise session: %w", err)
 	}
-	e.Enabled = enabled != 0
-	return e, nil
+	s.Enabled = enabled != 0
+	return s, nil
 }
 
-// scanExerciseRow scans from *sql.Rows (multi-row query).
-func scanExerciseRow(rows *sql.Rows) (*domain.ExerciseHabit, error) {
-	e := &domain.ExerciseHabit{}
-	var enabled int
-	err := rows.Scan(
-		&e.ID, &e.UserID, &e.ExerciseTime, &e.DurationMinutes, &enabled,
-		&e.NextRemindAt, &e.LastRemindedAt, &e.ExerciseStartedAt, &e.LastCompletedAt,
-		&e.CreatedAt, &e.UpdatedAt,
-	)
-	if err != nil {
-		return nil, fmt.Errorf("scan exercise row: %w", err)
+func scanExerciseSessions(rows *sql.Rows) ([]*domain.ExerciseSession, error) {
+	var out []*domain.ExerciseSession
+	for rows.Next() {
+		s := &domain.ExerciseSession{}
+		var enabled int
+		if err := rows.Scan(
+			&s.ID, &s.UserID, &s.Name, &s.ExerciseTime, &s.DurationMinutes, &enabled,
+			&s.NextRemindAt, &s.LastRemindedAt, &s.ExerciseStartedAt, &s.LastCompletedAt,
+			&s.CreatedAt, &s.UpdatedAt,
+		); err != nil {
+			return nil, fmt.Errorf("scan exercise sessions: %w", err)
+		}
+		s.Enabled = enabled != 0
+		out = append(out, s)
 	}
-	e.Enabled = enabled != 0
-	return e, nil
+	return out, rows.Err()
 }

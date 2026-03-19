@@ -195,23 +195,28 @@ func (m *MockHydrationService) SetNextRemindAt(_ context.Context, _ int64, _ tim
 
 type MockExerciseService struct{}
 
-func (m *MockExerciseService) SetSchedule(_ context.Context, _ int64, _ string, _ int) error {
+func (m *MockExerciseService) AddSession(_ context.Context, _ int64, _, _ string, _ int) error {
 	return nil
 }
-func (m *MockExerciseService) GetHabit(_ context.Context, _ int64) (*domain.ExerciseHabit, error) {
+func (m *MockExerciseService) RemoveSession(_ context.Context, _ int64, _ string) error { return nil }
+func (m *MockExerciseService) GetSession(_ context.Context, _ int64, _ string) (*domain.ExerciseSession, error) {
 	return nil, nil
 }
-func (m *MockExerciseService) FindAllEnabled(_ context.Context) ([]*domain.ExerciseHabit, error) {
+func (m *MockExerciseService) FindByID(_ context.Context, _ int64) (*domain.ExerciseSession, error) {
 	return nil, nil
 }
-func (m *MockExerciseService) MarkReminded(_ context.Context, _ int64) error   { return nil }
-func (m *MockExerciseService) SnoozeReminder(_ context.Context, _ int64, _ int) error { return nil }
-func (m *MockExerciseService) StartSession(_ context.Context, _ int64) error   { return nil }
-func (m *MockExerciseService) FindStartedBefore(_ context.Context, _ time.Time) ([]*domain.ExerciseHabit, error) {
+func (m *MockExerciseService) ListSessions(_ context.Context, _ int64) ([]*domain.ExerciseSession, error) {
 	return nil, nil
 }
-func (m *MockExerciseService) CompleteSession(_ context.Context, _ int64) error { return nil }
-func (m *MockExerciseService) DisableHabit(_ context.Context, _ int64) error    { return nil }
+func (m *MockExerciseService) FindAllEnabled(_ context.Context) ([]*domain.ExerciseSession, error) {
+	return nil, nil
+}
+func (m *MockExerciseService) EnableSession(_ context.Context, _ int64, _ string) error  { return nil }
+func (m *MockExerciseService) DisableSession(_ context.Context, _ int64, _ string) error { return nil }
+func (m *MockExerciseService) MarkReminded(_ context.Context, _ int64) error              { return nil }
+func (m *MockExerciseService) SnoozeReminder(_ context.Context, _ int64, _ int) error    { return nil }
+func (m *MockExerciseService) StartSession(_ context.Context, _ int64) error              { return nil }
+func (m *MockExerciseService) CompleteSession(_ context.Context, _ int64) error           { return nil }
 
 // --- PomodoroService mock ---
 

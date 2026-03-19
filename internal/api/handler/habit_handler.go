@@ -36,7 +36,7 @@ func (h *HabitHandler) List(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	exercise, err := h.exerciseService.GetHabit(r.Context(), claims.UserID)
+	exercise, err := h.exerciseService.ListSessions(r.Context(), claims.UserID)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "Failed to load habits")
 		return
@@ -87,6 +87,7 @@ func (h *HabitHandler) SetExercise(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var body struct {
+		Name            string `json:"name"`     // session name, defaults to "default"
 		Time            string `json:"time"`     // HH:MM
 		DurationMinutes int    `json:"duration"` // minutes
 	}
@@ -98,13 +99,17 @@ func (h *HabitHandler) SetExercise(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "missing_fields", "Time and duration are required")
 		return
 	}
+	if body.Name == "" {
+		body.Name = "default"
+	}
 
-	if err := h.exerciseService.SetSchedule(r.Context(), claims.UserID, body.Time, body.DurationMinutes); err != nil {
+	if err := h.exerciseService.AddSession(r.Context(), claims.UserID, body.Name, body.Time, body.DurationMinutes); err != nil {
 		writeError(w, http.StatusInternalServerError, "internal", "Failed to set exercise schedule")
 		return
 	}
 
 	writeData(w, http.StatusOK, map[string]any{
+		"name":     body.Name,
 		"time":     body.Time,
 		"duration": body.DurationMinutes,
 	})

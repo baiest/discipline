@@ -90,23 +90,28 @@ func (c *statusCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 		}
 	}
 
-	// Exercise status.
-	if e, err := c.exercise.GetHabit(ctx, user.ID); err == nil && e != nil && e.Enabled {
-		sb.WriteString("\n")
+	// Exercise status — one line per enabled session.
+	if sessions, err := c.exercise.ListSessions(ctx, user.ID); err == nil {
 		today := now.Format("2006-01-02")
-		switch {
-		case e.ExerciseStartedAt != nil:
-			deadline := e.ExerciseStartedAt.Add(time.Duration(e.DurationMinutes) * time.Minute)
-			remaining := time.Until(deadline).Round(time.Minute)
-			if remaining > 0 {
-				sb.WriteString(fmt.Sprintf("🏃 Exercise: *in progress* (%s left)\n", formatDuration(remaining)))
-			} else {
-				sb.WriteString("🏃 Exercise: *completing...*\n")
+		for _, e := range sessions {
+			if !e.Enabled {
+				continue
 			}
-		case e.LastCompletedAt != nil && e.LastCompletedAt.In(c.loc).Format("2006-01-02") == today:
-			sb.WriteString(fmt.Sprintf("🏃 Exercise: *%s, %d min* ✅\n", e.ExerciseTime, e.DurationMinutes))
-		default:
-			sb.WriteString(fmt.Sprintf("🏃 Exercise: *%s* (%d min)\n", e.ExerciseTime, e.DurationMinutes))
+			sb.WriteString("\n")
+			switch {
+			case e.ExerciseStartedAt != nil:
+				deadline := e.ExerciseStartedAt.Add(time.Duration(e.DurationMinutes) * time.Minute)
+				remaining := time.Until(deadline).Round(time.Minute)
+				if remaining > 0 {
+					sb.WriteString(fmt.Sprintf("🏃 %s: *in progress* (%s left)\n", e.Name, formatDuration(remaining)))
+				} else {
+					sb.WriteString(fmt.Sprintf("🏃 %s: *completing...*\n", e.Name))
+				}
+			case e.LastCompletedAt != nil && e.LastCompletedAt.In(c.loc).Format("2006-01-02") == today:
+				sb.WriteString(fmt.Sprintf("🏃 %s: *%s, %d min* ✅\n", e.Name, e.ExerciseTime, e.DurationMinutes))
+			default:
+				sb.WriteString(fmt.Sprintf("🏃 %s: *%s* (%d min)\n", e.Name, e.ExerciseTime, e.DurationMinutes))
+			}
 		}
 	}
 

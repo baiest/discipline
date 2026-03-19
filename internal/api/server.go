@@ -35,7 +35,7 @@ type Repos struct {
 	Points        repository.AtomicPointsRepository
 	Progress      repository.ProgressRepository
 	Hydration     repository.HydrationRepository
-	Exercise      repository.ExerciseHabitRepository
+	Exercise      repository.ExerciseSessionRepository
 	Pomodoro      repository.PomodoroRepository
 	Notifications repository.NotificationRepository
 }

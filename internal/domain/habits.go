@@ -15,13 +15,14 @@ type HydrationHabit struct {
 	UpdatedAt     time.Time
 }
 
-// ExerciseHabit stores a user's daily exercise schedule and live session state.
-// One row per user; ExerciseStartedAt is set when the user taps ▶ Start and
-// cleared when the scheduler confirms completion.
-type ExerciseHabit struct {
-	ID                int64      `json:"-"`
+// ExerciseSession stores one named exercise slot for a user (e.g. "morning",
+// "evening"). Multiple sessions per user are supported; each carries its own
+// reminder and live-session state.
+type ExerciseSession struct {
+	ID                int64      `json:"id"`
 	UserID            int64      `json:"-"`
-	ExerciseTime      string     `json:"exercise_time"`      // HH:MM in configured app timezone (e.g. "07:40")
+	Name              string     `json:"name"`               // user-defined label, e.g. "morning"
+	ExerciseTime      string     `json:"exercise_time"`      // HH:MM in configured app timezone
 	DurationMinutes   int        `json:"duration_minutes"`   // session length in minutes
 	Enabled           bool       `json:"enabled"`
 	NextRemindAt      *time.Time `json:"-"`

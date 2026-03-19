@@ -47,7 +47,7 @@ func New(cfg *config.Config) (*App, error) {
 	taskRepo := sqliterepo.NewTaskRepository(db, loc)
 	progRepo := sqliterepo.NewProgressRepository(db)
 	hydrationRepo := sqliterepo.NewHydrationRepository(db)
-	exerciseRepo := sqliterepo.NewExerciseHabitRepository(db)
+	exerciseRepo := sqliterepo.NewExerciseSessionRepository(db)
 	pomodoroRepo := sqliterepo.NewPomodoroRepository(db)
 	notifRepo := sqliterepo.NewNotificationRepository(db)
 
@@ -105,7 +105,7 @@ func New(cfg *config.Config) (*App, error) {
 		{Command: "report", Description: "Weekly summary"},
 		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
 		{Command: "water", Description: "Set daily hydration goal — /water <glasses>"},
-		{Command: "exercise", Description: "Set daily exercise schedule — /exercise <HH:MM> <duration>"},
+		{Command: "exercise", Description: "Manage exercise sessions — /exercise add|remove|enable|disable"},
 		{Command: "pomodoro", Description: "Start a pomodoro session — /pomodoro <duration>"},
 		{Command: "login", Description: "Get a link to access the dashboard"},
 	}); err != nil {

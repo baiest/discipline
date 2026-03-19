@@ -94,26 +94,33 @@ type HydrationService interface {
 	SetNextRemindAt(ctx context.Context, userID int64, at time.Time) error
 }
 
-// ExerciseService manages daily exercise schedule and live session state.
+// ExerciseService manages named exercise sessions per user.
+// Multiple sessions are supported (e.g. "morning", "evening").
 type ExerciseService interface {
-	// SetSchedule upserts the user's exercise time and session duration.
-	SetSchedule(ctx context.Context, userID int64, timeHHMM string, durationMinutes int) error
-	// GetHabit returns the user's exercise habit, or nil if not configured.
-	GetHabit(ctx context.Context, userID int64) (*domain.ExerciseHabit, error)
-	// FindAllEnabled returns all enabled exercise habits (used by the scheduler).
-	FindAllEnabled(ctx context.Context) ([]*domain.ExerciseHabit, error)
-	// MarkReminded stamps last_reminded_at and clears next_remind_at.
-	MarkReminded(ctx context.Context, userID int64) error
-	// SnoozeReminder sets next_remind_at = now + snoozeMinutes.
-	SnoozeReminder(ctx context.Context, userID int64, snoozeMinutes int) error
-	// StartSession records exercise_started_at = now.
-	StartSession(ctx context.Context, userID int64) error
-	// FindStartedBefore returns habits whose timer has elapsed (for the scheduler).
-	FindStartedBefore(ctx context.Context, before time.Time) ([]*domain.ExerciseHabit, error)
-	// CompleteSession clears exercise_started_at and records completion.
-	CompleteSession(ctx context.Context, userID int64) error
-	// DisableHabit turns off daily reminders without removing the schedule.
-	DisableHabit(ctx context.Context, userID int64) error
+	// AddSession creates a new named exercise session for the user.
+	AddSession(ctx context.Context, userID int64, name, timeHHMM string, durationMinutes int) error
+	// RemoveSession deletes the named session (ownership-checked).
+	RemoveSession(ctx context.Context, userID int64, name string) error
+	// GetSession returns the named session, or nil if not found.
+	GetSession(ctx context.Context, userID int64, name string) (*domain.ExerciseSession, error)
+	// FindByID returns a session by primary key, or nil.
+	FindByID(ctx context.Context, sessionID int64) (*domain.ExerciseSession, error)
+	// ListSessions returns all sessions for the user.
+	ListSessions(ctx context.Context, userID int64) ([]*domain.ExerciseSession, error)
+	// FindAllEnabled returns all enabled sessions across all users (used by the scheduler).
+	FindAllEnabled(ctx context.Context) ([]*domain.ExerciseSession, error)
+	// EnableSession turns on reminders for the named session.
+	EnableSession(ctx context.Context, userID int64, name string) error
+	// DisableSession turns off reminders for the named session without deleting it.
+	DisableSession(ctx context.Context, userID int64, name string) error
+	// MarkReminded stamps last_reminded_at and clears next_remind_at for the session.
+	MarkReminded(ctx context.Context, sessionID int64) error
+	// SnoozeReminder sets next_remind_at = now + snoozeMinutes for the session.
+	SnoozeReminder(ctx context.Context, sessionID int64, snoozeMinutes int) error
+	// StartSession records exercise_started_at = now for the session.
+	StartSession(ctx context.Context, sessionID int64) error
+	// CompleteSession clears exercise_started_at and records completion for the session.
+	CompleteSession(ctx context.Context, sessionID int64) error
 }
 
 // PomodoroService manages pomodoro work sessions.
