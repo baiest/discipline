@@ -64,12 +64,19 @@ type Server struct {
 func NewServer(cfg Config, db *sql.DB, svc Services, repos Repos) (*Server, error) {
 	authClient := client.NewHTTPAuthClient(cfg.AuthServiceURL)
 
+	loc := time.UTC
+	if cfg.Timezone != "" {
+		if l, err := time.LoadLocation(cfg.Timezone); err == nil {
+			loc = l
+		}
+	}
+
 	// Handlers.
 	taskHandler := handler.NewTaskHandler(svc.Task)
 	habitHandler := handler.NewHabitHandler(svc.Hydration, svc.Exercise)
 	pomodoroHandler := handler.NewPomodoroHandler(svc.Pomodoro)
 	waterHandler := handler.NewWaterHandler(svc.Hydration)
-	statsHandler := handler.NewStatsHandler(svc.Report, svc.Task, svc.Hydration, svc.User)
+	statsHandler := handler.NewStatsHandler(svc.Report, svc.Task, svc.Hydration, svc.User, loc)
 
 	// Router.
 	r := chi.NewRouter()

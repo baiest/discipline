@@ -14,6 +14,7 @@ type StatsHandler struct {
 	taskService      services.TaskService
 	hydrationService services.HydrationService
 	userService      services.UserService
+	loc              *time.Location
 }
 
 // NewStatsHandler creates a new StatsHandler.
@@ -22,12 +23,17 @@ func NewStatsHandler(
 	taskService services.TaskService,
 	hydrationService services.HydrationService,
 	userService services.UserService,
+	loc *time.Location,
 ) *StatsHandler {
+	if loc == nil {
+		loc = time.UTC
+	}
 	return &StatsHandler{
 		reportService:    reportService,
 		taskService:      taskService,
 		hydrationService: hydrationService,
 		userService:      userService,
+		loc:              loc,
 	}
 }
 
@@ -39,8 +45,8 @@ func (h *StatsHandler) Today(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	now := time.Now().UTC()
-	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	now := time.Now().In(h.loc)
+	startOfDay := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, h.loc).UTC()
 
 	// Points today.
 	pointsToday, err := h.reportService.GetDailyPoints(r.Context(), claims.UserID, startOfDay)
