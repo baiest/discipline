@@ -201,17 +201,50 @@ func (r *taskRepository) ReopenIfDone(ctx context.Context, taskID, userID int64)
 }
 
 func (r *taskRepository) ReviveOverdue(ctx context.Context) (int64, error) {
-	res, err := r.db.ExecContext(ctx,
-		`UPDATE tasks
-		 SET status = 'pending', reminded_at = NULL, nag_count = 0, updated_at = ?
-		 WHERE status = 'overdue'`,
-		fmtTime(time.Now().UTC()),
-	)
+	overdue, err := r.queryTasks(ctx,
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'overdue'`)
 	if err != nil {
-		return 0, fmt.Errorf("revive overdue tasks: %w", err)
+		return 0, fmt.Errorf("revive overdue tasks: fetch: %w", err)
 	}
-	n, _ := res.RowsAffected()
-	return n, nil
+
+	now := time.Now().UTC()
+	var count int64
+	for _, t := range overdue {
+		newDueAt := advanceToNextOccurrence(t.DueAt, t.Recurrence, now)
+		_, err := r.db.ExecContext(ctx,
+			`UPDATE tasks SET status = 'pending', reminded_at = NULL, nag_count = 0, due_at = ?, updated_at = ? WHERE id = ?`,
+			fmtNullTime(newDueAt), fmtTime(now), t.ID,
+		)
+		if err != nil {
+			return count, fmt.Errorf("revive task %d: %w", t.ID, err)
+		}
+		count++
+	}
+	return count, nil
+}
+
+// advanceToNextOccurrence returns the next due_at strictly after now for
+// recurring tasks. Non-recurring tasks (or nil due_at) are returned unchanged.
+func advanceToNextOccurrence(dueAt *time.Time, recurrence domain.Recurrence, now time.Time) *time.Time {
+	if dueAt == nil || recurrence == domain.RecurrenceNone {
+		return dueAt
+	}
+	t := *dueAt
+	for !t.After(now) {
+		switch recurrence {
+		case domain.RecurrenceDaily:
+			t = t.AddDate(0, 0, 1)
+		case domain.RecurrenceWeekly:
+			t = t.AddDate(0, 0, 7)
+		case domain.RecurrenceBiweekly:
+			t = t.AddDate(0, 0, 14)
+		case domain.RecurrenceMonthly:
+			t = t.AddDate(0, 1, 0)
+		default:
+			return dueAt
+		}
+	}
+	return &t
 }
 
 func (r *taskRepository) SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error {
