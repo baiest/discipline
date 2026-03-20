@@ -26,6 +26,8 @@ func (r *hydrationRepository) Upsert(ctx context.Context, h *domain.HydrationHab
 		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(user_id) DO UPDATE SET
 		   daily_goal      = excluded.daily_goal,
+		   current_count   = excluded.current_count,
+		   last_reset_date = excluded.last_reset_date,
 		   next_remind_at  = excluded.next_remind_at,
 		   updated_at      = excluded.updated_at`,
 		h.UserID, h.DailyGoal, h.CurrentCount, h.LastResetDate,
