@@ -14,6 +14,7 @@ type taskService struct {
 	progress            repository.ProgressRepository
 	users               repository.UserRepository
 	undoExpiresMinutes  int
+	loc                 *time.Location
 }
 
 // NewTaskService creates a TaskService.
@@ -22,12 +23,17 @@ func NewTaskService(
 	progress repository.ProgressRepository,
 	users repository.UserRepository,
 	undoExpiresMinutes int,
+	loc *time.Location,
 ) TaskService {
+	if loc == nil {
+		loc = time.UTC
+	}
 	return &taskService{
 		tasks:              tasks,
 		progress:           progress,
 		users:              users,
 		undoExpiresMinutes: undoExpiresMinutes,
+		loc:                loc,
 	}
 }
 
@@ -104,7 +110,7 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 
 	// Schedule the next occurrence for recurring tasks.
 	if task.Recurrence != domain.RecurrenceNone {
-		next := nextDueAt(task.DueAt, task.Recurrence)
+		next := s.nextDueAt(task.DueAt, task.Recurrence)
 		_, _ = s.CreateTask(ctx, CreateTaskInput{
 			UserID:      userID,
 			Title:       task.Title,
@@ -118,17 +124,18 @@ func (s *taskService) CompleteTask(ctx context.Context, taskID, userID int64) (*
 	return task, nil
 }
 
-// nextDueAt calculates the next due date for a recurring task.
-// It always starts from the original due date to preserve the time-of-day
-// (e.g. a daily task at 20:00 stays at 20:00 regardless of when it was completed).
+// nextDueAt calculates the next due date for a recurring task in the configured timezone.
+// It always starts from the original due date to preserve the time-of-day in local time
+// (e.g. a daily task at 12:45 stays at 12:45 local time each day).
 // If no due date exists, it advances from now.
-func nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
+func (s *taskService) nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
 	now := time.Now().UTC()
+	nowLocal := now.In(s.loc)
 
-	// Use the original due time as base to preserve HH:MM:SS.
-	base := now
+	// Use the original due time as base to preserve HH:MM:SS in local time.
+	baseLocal := nowLocal
 	if current != nil {
-		base = current.UTC()
+		baseLocal = current.In(s.loc)
 	}
 
 	var add func(time.Time) time.Time
@@ -145,12 +152,14 @@ func nextDueAt(current *time.Time, r domain.Recurrence) *time.Time {
 		return nil
 	}
 
-	next := add(base)
+	next := add(baseLocal)
 	// Advance further if still in the past (task was very overdue).
-	for !next.After(now) {
+	for !next.After(nowLocal) {
 		next = add(next)
 	}
-	return &next
+	// Convert back to UTC for storage
+	result := next.UTC()
+	return &result
 }
 
 func (s *taskService) DeleteTask(ctx context.Context, taskID, userID int64) error {

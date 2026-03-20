@@ -56,7 +56,7 @@ func New(cfg *config.Config) (*App, error) {
 
 	// ── Services ──────────────────────────────────────────────────────────────
 	userSvc := services.NewUserService(userRepo)
-	taskSvc := services.NewTaskService(taskRepo, progRepo, userRepo, cfg.UndoExpiresMinutes)
+	taskSvc := services.NewTaskService(taskRepo, progRepo, userRepo, cfg.UndoExpiresMinutes, loc)
 	pointsSvc := services.NewPointsService(userRepo, progRepo)
 	reportSvc := services.NewReportService(userRepo, taskRepo, progRepo)
 	hydrationSvc := services.NewHydrationService(hydrationRepo)

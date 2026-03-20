@@ -210,7 +210,7 @@ func (r *taskRepository) ReviveOverdue(ctx context.Context) (int64, error) {
 	now := time.Now().UTC()
 	var count int64
 	for _, t := range overdue {
-		newDueAt := advanceToNextOccurrence(t.DueAt, t.Recurrence, now)
+		newDueAt := advanceToNextOccurrence(t.DueAt, t.Recurrence, now, r.loc)
 		_, err := r.db.ExecContext(ctx,
 			`UPDATE tasks SET status = 'pending', reminded_at = NULL, nag_count = 0, due_at = ?, updated_at = ? WHERE id = ?`,
 			fmtNullTime(newDueAt), fmtTime(now), t.ID,
@@ -225,26 +225,39 @@ func (r *taskRepository) ReviveOverdue(ctx context.Context) (int64, error) {
 
 // advanceToNextOccurrence returns the next due_at strictly after now for
 // recurring tasks. Non-recurring tasks (or nil due_at) are returned unchanged.
-func advanceToNextOccurrence(dueAt *time.Time, recurrence domain.Recurrence, now time.Time) *time.Time {
+// Advances are performed in the local timezone to preserve the intended
+// time-of-day (e.g. a daily task at 12:45 stays at 12:45 local time each day).
+func advanceToNextOccurrence(dueAt *time.Time, recurrence domain.Recurrence, now time.Time, loc *time.Location) *time.Time {
 	if dueAt == nil || recurrence == domain.RecurrenceNone {
 		return dueAt
 	}
-	t := *dueAt
-	for !t.After(now) {
+	if loc == nil {
+		loc = time.UTC
+	}
+
+	// Convert to local time for advancing
+	tLocal := dueAt.In(loc)
+	nowLocal := now.In(loc)
+
+	// Advance in local time to preserve time-of-day
+	for !tLocal.After(nowLocal) {
 		switch recurrence {
 		case domain.RecurrenceDaily:
-			t = t.AddDate(0, 0, 1)
+			tLocal = tLocal.AddDate(0, 0, 1)
 		case domain.RecurrenceWeekly:
-			t = t.AddDate(0, 0, 7)
+			tLocal = tLocal.AddDate(0, 0, 7)
 		case domain.RecurrenceBiweekly:
-			t = t.AddDate(0, 0, 14)
+			tLocal = tLocal.AddDate(0, 0, 14)
 		case domain.RecurrenceMonthly:
-			t = t.AddDate(0, 1, 0)
+			tLocal = tLocal.AddDate(0, 1, 0)
 		default:
 			return dueAt
 		}
 	}
-	return &t
+
+	// Convert back to UTC for storage
+	result := tLocal.UTC()
+	return &result
 }
 
 func (r *taskRepository) SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error {
