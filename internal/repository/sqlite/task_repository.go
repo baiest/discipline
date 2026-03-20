@@ -80,6 +80,11 @@ func (r *taskRepository) Update(ctx context.Context, t *domain.Task) error {
 }
 
 func (r *taskRepository) Delete(ctx context.Context, id int64) error {
+	// Before deleting the task, disassociate it from progress entries to avoid FK violations.
+	// This preserves the audit trail while allowing task deletion.
+	if _, err := r.db.ExecContext(ctx, `UPDATE progress SET task_id = NULL WHERE task_id = ?`, id); err != nil {
+		return fmt.Errorf("disassociate progress: %w", err)
+	}
 	_, err := r.db.ExecContext(ctx, `DELETE FROM tasks WHERE id = ?`, id)
 	return err
 }
