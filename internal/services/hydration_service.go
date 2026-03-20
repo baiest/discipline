@@ -10,7 +10,7 @@ import (
 )
 
 // hydrationIntervalMinutes returns the minutes between reminders for a given
-// daily goal, spread across 16 waking hours. Minimum 30 minutes.
+// daily goal, spread across 16 waking hours. Range: 30 minutes to 2 hours.
 func hydrationIntervalMinutes(goal int) int {
 	if goal <= 0 {
 		return 120
@@ -18,6 +18,9 @@ func hydrationIntervalMinutes(goal int) int {
 	interval := (16 * 60) / goal
 	if interval < 30 {
 		return 30
+	}
+	if interval > 120 {
+		return 120
 	}
 	return interval
 }
