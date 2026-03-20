@@ -37,10 +37,13 @@ func (s *hydrationService) SetGoal(ctx context.Context, userID int64, glassesPer
 	}
 	now := time.Now().UTC()
 	nextRemind := now.Add(time.Duration(hydrationIntervalMinutes(glassesPerDay)) * time.Minute)
+	today := now.Format("2006-01-02")
 	h := &domain.HydrationHabit{
-		UserID:       userID,
-		DailyGoal:    glassesPerDay,
-		NextRemindAt: &nextRemind,
+		UserID:        userID,
+		DailyGoal:     glassesPerDay,
+		CurrentCount:  0,
+		LastResetDate: today,
+		NextRemindAt:  &nextRemind,
 	}
 	return s.repo.Upsert(ctx, h)
 }
