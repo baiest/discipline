@@ -100,7 +100,7 @@ func ExerciseJob(
 				// Normal schedule: fire once the scheduled time has passed today.
 				// Using >= instead of == recovers from missed minutes (restarts, etc.).
 				scheduledToday, err := time.ParseInLocation("2006-01-02 15:04", today+" "+h.ExerciseTime, loc)
-				if err == nil && !now.Before(scheduledToday) {
+				if err == nil && !nowLocal.Before(scheduledToday) {
 					shouldRemind = true
 				}
 			}
@@ -115,18 +115,6 @@ func ExerciseJob(
 				continue
 			}
 
-			// Stamp last_reminded_at BEFORE sending to prevent duplicate messages.
-			if err := exercise.MarkReminded(ctx, h.ID); err != nil {
-				log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
-				continue
-			}
-
-			// For the first daily reminder, schedule a 15-min nag in case the
-			// message is ignored. "Now I can't" clears next_remind_at explicitly.
-			if isFirstReminder {
-				_ = exercise.SnoozeReminder(ctx, h.ID, exerciseNagMinutes)
-			}
-
 			msg := tgbotapi.NewMessage(user.TelegramID, messages.ExerciseReminder(h.DurationMinutes))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
@@ -137,6 +125,21 @@ func ExerciseJob(
 			)
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("exercise job: send user %d: %v", user.ID, err)
+			}
+
+			// After sending, update reminder state:
+			if isFirstReminder {
+				// First daily reminder: mark reminded and schedule 15-min nag.
+				if err := exercise.MarkReminded(ctx, h.ID); err != nil {
+					log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
+				}
+				nagDeadline := now.UTC().Add(time.Duration(exerciseNagMinutes) * time.Minute)
+				_ = exercise.SetNextRemindAt(ctx, h.ID, nagDeadline)
+			} else {
+				// Nag reminder (15-min follow-up): mark reminded to clear next_remind_at.
+				if err := exercise.MarkReminded(ctx, h.ID); err != nil {
+					log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
+				}
 			}
 
 			if notif != nil {
