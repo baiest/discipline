@@ -215,6 +215,7 @@ func (m *MockExerciseService) EnableSession(_ context.Context, _ int64, _ string
 func (m *MockExerciseService) DisableSession(_ context.Context, _ int64, _ string) error { return nil }
 func (m *MockExerciseService) MarkReminded(_ context.Context, _ int64) error              { return nil }
 func (m *MockExerciseService) SnoozeReminder(_ context.Context, _ int64, _ int) error    { return nil }
+func (m *MockExerciseService) SetNextRemindAt(_ context.Context, _ int64, _ time.Time) error { return nil }
 func (m *MockExerciseService) StartSession(_ context.Context, _ int64) error              { return nil }
 func (m *MockExerciseService) CompleteSession(_ context.Context, _ int64) error           { return nil }
 

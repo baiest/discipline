@@ -117,6 +117,8 @@ type ExerciseService interface {
 	MarkReminded(ctx context.Context, sessionID int64) error
 	// SnoozeReminder sets next_remind_at = now + snoozeMinutes for the session.
 	SnoozeReminder(ctx context.Context, sessionID int64, snoozeMinutes int) error
+	// SetNextRemindAt sets next_remind_at to an explicit time for the session.
+	SetNextRemindAt(ctx context.Context, sessionID int64, at time.Time) error
 	// StartSession records exercise_started_at = now for the session.
 	StartSession(ctx context.Context, sessionID int64) error
 	// CompleteSession clears exercise_started_at and records completion for the session.

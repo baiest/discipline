@@ -99,6 +99,10 @@ func (s *exerciseService) SnoozeReminder(ctx context.Context, sessionID int64, s
 	return s.repo.SetNextRemindAt(ctx, sessionID, next)
 }
 
+func (s *exerciseService) SetNextRemindAt(ctx context.Context, sessionID int64, at time.Time) error {
+	return s.repo.SetNextRemindAt(ctx, sessionID, at)
+}
+
 func (s *exerciseService) StartSession(ctx context.Context, sessionID int64) error {
 	return s.repo.MarkStarted(ctx, sessionID, time.Now().UTC())
 }
