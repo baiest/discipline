@@ -17,6 +17,7 @@ final homeStatsProvider = FutureProvider<Report>((ref) async {
     completedToday: data['tasks_completed'] as int? ?? 0,
     totalToday: (data['tasks_completed'] as int? ?? 0) +
         (data['tasks_pending'] as int? ?? 0),
+    tasksOverdue: data['tasks_overdue'] as int? ?? 0,
     hydrationPercentage:
         waterGoal > 0 ? (waterCurrent / waterGoal).clamp(0.0, 1.0) : 0,
     exercisePercentage: 0,

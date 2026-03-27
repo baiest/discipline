@@ -31,7 +31,9 @@ class HomeScreen extends ConsumerWidget {
               exercisePercentage: 0,
               pomodoroPercentage: 0,
             )),
-        ref.read(pendingTasksProvider.future).catchError((_) => <PendingTask>[]),
+        ref
+            .read(pendingTasksProvider.future)
+            .catchError((_) => <PendingTask>[]),
       ]);
     }
 
@@ -93,6 +95,7 @@ class _HomeBody extends ConsumerStatefulWidget {
 class _HomeBodyState extends ConsumerState<_HomeBody> {
   GlobalKey<AnimatedListState> _listKey = GlobalKey<AnimatedListState>();
   late List<PendingTask> _tasks;
+  final Set<int> _completingIds = {};
 
   @override
   void initState() {
@@ -139,14 +142,23 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
     final index = _tasks.indexWhere((t) => t.id == task.id);
     if (index == -1) return;
 
+    // Show green "completing" state briefly before removing.
+    setState(() => _completingIds.add(task.id));
+    await Future.delayed(const Duration(milliseconds: 600));
+    if (!mounted) return;
+
     final removed = _tasks[index];
-    setState(() => _tasks.removeAt(index));
+    setState(() {
+      _tasks.removeAt(index);
+      _completingIds.remove(task.id);
+    });
     _listKey.currentState?.removeItem(
       index,
       (ctx, animation) => _TaskTile(
         task: removed,
         animation: animation,
         onDone: () {},
+        isCompleting: true,
       ),
       duration: const Duration(milliseconds: 350),
     );
@@ -232,6 +244,7 @@ class _HomeBodyState extends ConsumerState<_HomeBody> {
                 task: task,
                 animation: animation,
                 onDone: () => _onComplete(task),
+                isCompleting: _completingIds.contains(task.id),
               );
             },
           ),
@@ -244,11 +257,13 @@ class _TaskTile extends StatelessWidget {
   final PendingTask task;
   final Animation<double> animation;
   final VoidCallback onDone;
+  final bool isCompleting;
 
   const _TaskTile({
     required this.task,
     required this.animation,
     required this.onDone,
+    this.isCompleting = false,
   });
 
   @override
@@ -257,94 +272,118 @@ class _TaskTile extends StatelessWidget {
     final hour = task.dueAt?.hour.toString().padLeft(2, '0');
     final min = task.dueAt?.minute.toString().padLeft(2, '0');
 
+    final cardColor = isCompleting
+        ? Colors.green.shade50
+        : task.isOverdue
+            ? null
+            : null;
+    final borderSide = isCompleting
+        ? const BorderSide(color: Colors.green, width: 1.5)
+        : task.isOverdue
+            ? const BorderSide(color: Colors.red, width: 1.5)
+            : BorderSide.none;
+
     return SizeTransition(
       sizeFactor: animation,
       child: FadeTransition(
         opacity: animation,
         child: Card(
+          color: cardColor,
           margin: const EdgeInsets.only(bottom: 8),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
-            side: task.isOverdue
-                ? const BorderSide(color: Colors.red, width: 1.5)
-                : BorderSide.none,
+            side: borderSide,
           ),
           child: ListTile(
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
             leading: CircleAvatar(
-              backgroundColor: task.isOverdue
-                  ? Colors.red.shade50
-                  : colorScheme.primaryContainer,
-              child: Text(
-                '+${task.points}',
-                style: AppTypography.caption.copyWith(
-                  color: task.isOverdue ? Colors.red : colorScheme.primary,
-                ),
-              ),
+              backgroundColor: isCompleting
+                  ? Colors.green.shade100
+                  : task.isOverdue
+                      ? Colors.red.shade50
+                      : colorScheme.primaryContainer,
+              child: isCompleting
+                  ? const Icon(Icons.check, color: Colors.green, size: 20)
+                  : Text(
+                      '+${task.points}',
+                      style: AppTypography.caption.copyWith(
+                        color:
+                            task.isOverdue ? Colors.red : colorScheme.primary,
+                      ),
+                    ),
             ),
             title: Row(
               children: [
-                if (task.isOverdue) ...[
-                  const Icon(Icons.alarm, size: 16, color: Colors.red),
-                  const SizedBox(width: 4),
-                ],
+                if (!isCompleting && task.isOverdue) const SizedBox(width: 4),
                 Expanded(
                   child: Text(
                     task.title,
                     style: AppTypography.headingMedium.copyWith(
-                      color: task.isOverdue
-                          ? Colors.red
-                          : colorScheme.onSurface,
+                      color: isCompleting
+                          ? Colors.green.shade700
+                          : task.isOverdue
+                              ? Colors.red
+                              : colorScheme.onSurface,
                     ),
                   ),
                 ),
               ],
             ),
-            subtitle: Row(
-              children: [
-                if (task.dueAt != null) ...[
-                  Icon(
-                    Icons.schedule,
-                    size: 14,
-                    color: task.isOverdue
-                        ? Colors.red
-                        : colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(width: 4),
-                  Text(
-                    '$hour:$min',
+            subtitle: isCompleting
+                ? Text(
+                    'Completed!',
                     style: AppTypography.bodySmall.copyWith(
-                      color: task.isOverdue
-                          ? Colors.red
-                          : colorScheme.onSurfaceVariant,
+                      color: Colors.green.shade700,
+                      fontWeight: FontWeight.w600,
                     ),
+                  )
+                : Row(
+                    children: [
+                      if (task.dueAt != null) ...[
+                        Icon(
+                          Icons.schedule,
+                          size: 14,
+                          color: task.isOverdue
+                              ? Colors.red
+                              : colorScheme.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '$hour:$min',
+                          style: AppTypography.bodySmall.copyWith(
+                            color: task.isOverdue
+                                ? Colors.red
+                                : colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                      ],
+                      if (task.recurrence != null)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: colorScheme.primaryContainer,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                          child: Text(
+                            task.recurrence!,
+                            style: AppTypography.caption.copyWith(
+                              color: colorScheme.primary,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(width: 8),
-                ],
-                if (task.recurrence != null)
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: colorScheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                    child: Text(
-                      task.recurrence!,
-                      style: AppTypography.caption.copyWith(
-                        color: colorScheme.primary,
-                      ),
-                    ),
+            trailing: isCompleting
+                ? const Icon(Icons.check_circle, color: Colors.green, size: 28)
+                : IconButton(
+                    icon: const Icon(Icons.check_circle_outline),
+                    color: Colors.green,
+                    iconSize: 28,
+                    onPressed: onDone,
                   ),
-              ],
-            ),
-            trailing: IconButton(
-              icon: const Icon(Icons.check_circle_outline),
-              color: Colors.green,
-              iconSize: 28,
-              onPressed: onDone,
-            ),
           ),
         ),
       ),
