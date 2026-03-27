@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:discipline/core/api/api_client.dart';
 import 'package:discipline/core/api/api_exception.dart';
@@ -45,7 +46,15 @@ final authProvider = NotifierProvider<AuthNotifier, AuthState>(
 class AuthNotifier extends Notifier<AuthState> {
   @override
   AuthState build() {
+    debugPrint('[Auth] build() called — starting session check');
     _checkSession();
+    Future.delayed(const Duration(seconds: 15), () {
+      debugPrint('[Auth] 15s safety net fired — status=${state.status}');
+      if (state.status == AuthStatus.unknown) {
+        debugPrint('[Auth] still unknown after 15s, forcing unauthenticated');
+        state = const AuthState(status: AuthStatus.unauthenticated);
+      }
+    });
     return const AuthState();
   }
 
@@ -53,19 +62,31 @@ class AuthNotifier extends Notifier<AuthState> {
   TokenStorage get _storage => ref.read(tokenStorageProvider);
 
   Future<void> _checkSession() async {
-    final hasTokens = await _storage.hasTokens;
-    if (!hasTokens) {
-      state = state.copyWith(status: AuthStatus.unauthenticated);
-      return;
-    }
+    debugPrint('[Auth] _checkSession() start');
     try {
-      final result = await _api.getProfile();
+      debugPrint('[Auth] checking hasTokens...');
+      final hasTokens = await _storage.hasTokens
+          .timeout(const Duration(seconds: 5));
+      debugPrint('[Auth] hasTokens=$hasTokens');
+      if (!hasTokens) {
+        state = state.copyWith(status: AuthStatus.unauthenticated);
+        debugPrint('[Auth] no tokens → unauthenticated');
+        return;
+      }
+      debugPrint('[Auth] calling getProfile()...');
+      final result = await _api
+          .getProfile()
+          .timeout(const Duration(seconds: 10));
+      debugPrint('[Auth] getProfile() success');
       final user = AuthUser.fromJson(result['data'] as Map<String, dynamic>);
       state = state.copyWith(status: AuthStatus.authenticated, user: user);
-    } catch (_) {
-      await _storage.clear();
+      debugPrint('[Auth] authenticated as ${user.email}');
+    } catch (e) {
+      debugPrint('[Auth] _checkSession() caught: $e');
       state = state.copyWith(status: AuthStatus.unauthenticated);
+      try { await _storage.clear(); } catch (_) {}
     }
+    debugPrint('[Auth] _checkSession() done — status=${state.status}');
   }
 
   Future<void> login({

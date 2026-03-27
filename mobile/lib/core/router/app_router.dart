@@ -8,15 +8,27 @@ import 'package:discipline/features/stats/presentation/screens/stats_screen.dart
 import 'package:discipline/features/settings/presentation/screens/settings_screen.dart';
 import 'package:discipline/features/auth/presentation/screens/login_screen.dart';
 import 'package:discipline/features/auth/presentation/screens/register_screen.dart';
+import 'package:discipline/features/settings/presentation/screens/notification_settings_screen.dart';
 import 'package:discipline/features/auth/providers/auth_provider.dart';
+import 'package:discipline/features/home/providers/home_provider.dart';
+import 'package:discipline/features/home/providers/tasks_provider.dart';
+import 'package:discipline/features/habits/providers/hydration_provider.dart';
+import 'package:discipline/features/habits/providers/pomodoro_provider.dart';
+import 'package:discipline/features/habits/providers/exercise_provider.dart';
+import 'package:discipline/features/stats/providers/stats_provider.dart';
 
 /// Bridges Riverpod's AuthNotifier to GoRouter's refreshListenable.
 /// The router instance is created once and this notifier triggers redirect
 /// re-evaluation without recreating the router (which would reset all state).
 class _AuthListenable extends ChangeNotifier {
   _AuthListenable(Ref ref) {
+    debugPrint('[Listenable] created, setting up ref.listen on authProvider');
     ref.listen<AuthState>(authProvider, (prev, next) {
-      if (prev?.status != next.status) notifyListeners();
+      debugPrint('[Listenable] fired: ${prev?.status} → ${next.status}');
+      if (prev?.status != next.status) {
+        debugPrint('[Listenable] notifying router');
+        notifyListeners();
+      }
     });
   }
 }
@@ -29,20 +41,27 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     initialLocation: '/splash',
     refreshListenable: listenable,
     redirect: (context, state) {
-      // Use ref.read (not watch) — refresh is driven by listenable above.
       final auth = ref.read(authProvider);
       final path = _resolvePath(state);
+      debugPrint('[Router] redirect — path=$path status=${auth.status}');
 
+      // Still loading — keep splash, redirect everything else to splash
       if (auth.status == AuthStatus.unknown) {
         return path == '/splash' ? null : '/splash';
       }
 
-      final isAuth = auth.status == AuthStatus.authenticated;
-      final isAuthRoute =
-          path == '/login' || path == '/register' || path == '/splash';
+      // Auth resolved — splash must always redirect away
+      if (path == '/splash') {
+        return auth.status == AuthStatus.authenticated ? '/home' : '/login';
+      }
 
-      if (!isAuth && !isAuthRoute) return '/login';
-      if (isAuth && isAuthRoute) return '/home';
+      final isAuth = auth.status == AuthStatus.authenticated;
+      final isPublicRoute = path == '/login' ||
+          path == '/register' ||
+          path == '/notification-settings';
+
+      if (!isAuth && !isPublicRoute) return '/login';
+      if (isAuth && isPublicRoute) return '/home';
       return null;
     },
     routes: [
@@ -53,6 +72,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/login',
         builder: (context, state) => const LoginScreen(),
+      ),
+      GoRoute(
+        path: '/notification-settings',
+        builder: (_, __) => const NotificationSettingsScreen(),
       ),
       GoRoute(
         path: '/register',
@@ -108,26 +131,50 @@ String _resolvePath(GoRouterState state) {
   return path;
 }
 
-class _SplashScreen extends StatelessWidget {
+class _SplashScreen extends ConsumerStatefulWidget {
   const _SplashScreen();
 
   @override
+  ConsumerState<_SplashScreen> createState() => _SplashScreenState();
+}
+
+class _SplashScreenState extends ConsumerState<_SplashScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Hard fallback: if auth never resolves, go to login after 16s
+    Future.delayed(const Duration(seconds: 16), () {
+      if (mounted) context.go('/login');
+    });
+  }
+
+  void _navigate(AuthStatus status) {
+    if (!mounted) return;
+    debugPrint('[Splash] navigating for status=$status');
+    context.go(status == AuthStatus.authenticated ? '/home' : '/login');
+  }
+
+  @override
   Widget build(BuildContext context) {
+    ref.listen<AuthState>(authProvider, (prev, next) {
+      debugPrint('[Splash] ref.listen fired: ${prev?.status} → ${next.status}');
+      if (next.status != AuthStatus.unknown) _navigate(next.status);
+    });
     return const Scaffold(
       body: Center(child: CircularProgressIndicator()),
     );
   }
 }
 
-class _SwipeShell extends StatefulWidget {
+class _SwipeShell extends ConsumerStatefulWidget {
   final String currentLocation;
   const _SwipeShell({required this.currentLocation});
 
   @override
-  State<_SwipeShell> createState() => _SwipeShellState();
+  ConsumerState<_SwipeShell> createState() => _SwipeShellState();
 }
 
-class _SwipeShellState extends State<_SwipeShell> {
+class _SwipeShellState extends ConsumerState<_SwipeShell> {
   static const _paths = ['/home', '/habits', '/stats', '/settings'];
   static const _screens = [
     HomeScreen(),
@@ -165,6 +212,23 @@ class _SwipeShellState extends State<_SwipeShell> {
     }
   }
 
+  void _refreshProvidersForTab(int index) {
+    switch (index) {
+      case 0: // Home
+        ref.invalidate(homeStatsProvider);
+        ref.invalidate(pendingTasksProvider);
+        break;
+      case 1: // Habits
+        ref.invalidate(hydrationProvider);
+        ref.invalidate(pomodoroProvider);
+        ref.invalidate(exerciseProvider);
+        break;
+      case 2: // Stats
+        ref.invalidate(statsProvider);
+        break;
+    }
+  }
+
   @override
   void dispose() {
     _pageController.dispose();
@@ -177,7 +241,10 @@ class _SwipeShellState extends State<_SwipeShell> {
       body: SafeArea(
         child: PageView(
           controller: _pageController,
-          onPageChanged: (i) => context.go(_paths[i]),
+          onPageChanged: (i) {
+            context.go(_paths[i]);
+            _refreshProvidersForTab(i);
+          },
           children: _screens,
         ),
       ),

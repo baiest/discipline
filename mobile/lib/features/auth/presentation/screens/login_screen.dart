@@ -156,6 +156,16 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                     ),
                   ],
                 ),
+                const SizedBox(height: 8),
+                TextButton.icon(
+                  onPressed: () => context.go('/notification-settings'),
+                  icon: const Icon(Icons.volume_up_outlined, size: 18),
+                  label: const Text('Configure notification reader'),
+                  style: TextButton.styleFrom(
+                    foregroundColor:
+                        Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
               ],
             ),
           ),
