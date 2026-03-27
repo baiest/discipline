@@ -1,10 +1,69 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:discipline/core/notification_reader/notification_reader_service.dart';
 import 'package:discipline/core/theme/app_typography.dart';
 import 'package:discipline/features/settings/providers/settings_provider.dart';
 import 'package:discipline/features/auth/providers/auth_provider.dart';
 import 'package:discipline/shared/widgets/app_scaffold.dart';
+
+/// Tile that shows the combined setup status and links to the dedicated screen.
+class _NotificationReaderTile extends StatefulWidget {
+  @override
+  State<_NotificationReaderTile> createState() =>
+      _NotificationReaderTileState();
+}
+
+class _NotificationReaderTileState extends State<_NotificationReaderTile>
+    with WidgetsBindingObserver {
+  bool _listenerEnabled = false;
+  bool _batteryOptimized = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _refresh();
+  }
+
+  Future<void> _refresh() async {
+    final listener = await NotificationReaderService.isEnabled();
+    final battery = await NotificationReaderService.isBatteryOptimized();
+    if (mounted) {
+      setState(() {
+        _listenerEnabled = listener;
+        _batteryOptimized = battery;
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final allReady = _listenerEnabled && !_batteryOptimized;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      leading: Icon(
+        allReady ? Icons.volume_up : Icons.volume_off,
+        color: allReady ? Colors.green : null,
+      ),
+      title: const Text('Read notifications aloud'),
+      subtitle: Text(allReady ? 'Active' : 'Setup incomplete'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => context.go('/notification-settings'),
+    );
+  }
+}
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -108,6 +167,17 @@ class SettingsScreen extends ConsumerWidget {
                   ),
                 ],
               ),
+            ),
+          ),
+          const SizedBox(height: 32),
+
+          // Notifications
+          Text('Notifications', style: AppTypography.headingLarge),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: _NotificationReaderTile(),
             ),
           ),
           const SizedBox(height: 32),
