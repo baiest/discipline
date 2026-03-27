@@ -55,11 +55,11 @@ func NagJob(
 
 			var msg tgbotapi.MessageConfig
 			if isOverdue {
-				msg = tgbotapi.NewMessage(user.TelegramID, messages.TaskOverdue(user.FirstName, task.Title))
+				msg = telegram.NewTTSMessage(user.TelegramID, messages.TaskOverdue(user.FirstName, task.Title))
 				msg.ParseMode = tgbotapi.ModeMarkdown
 			} else {
 				level := messages.NagLevel(task.NagCount, maxNags)
-				msg = tgbotapi.NewMessage(user.TelegramID, messages.RandomScolding(level, user.FirstName, task.Title))
+				msg = telegram.NewTTSMessage(user.TelegramID, messages.RandomScolding(level, user.FirstName, task.Title))
 				msg.ParseMode = tgbotapi.ModeMarkdown
 				msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 					tgbotapi.NewInlineKeyboardRow(

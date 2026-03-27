@@ -69,7 +69,7 @@ func HydrationReminderJob(
 				continue
 			}
 
-			msg := tgbotapi.NewMessage(user.TelegramID, messages.HydrationReminder(h.CurrentCount+1, h.DailyGoal))
+			msg := telegram.NewTTSMessage(user.TelegramID, messages.HydrationReminder(h.CurrentCount+1, h.DailyGoal))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(

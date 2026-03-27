@@ -36,7 +36,7 @@ func GoodMorningJob(
 				continue
 			}
 
-			msg := tgbotapi.NewMessage(u.TelegramID, messages.GoodMorning(u.FirstName, len(pending)))
+			msg := telegram.NewTTSMessage(u.TelegramID, messages.GoodMorning(u.FirstName, len(pending)))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("good morning job: send to user %d: %v", u.ID, err)
@@ -88,7 +88,7 @@ func GoodNightJob(
 				dailyPoints = 0
 			}
 
-			msg := tgbotapi.NewMessage(u.TelegramID, messages.GoodNight(u.FirstName, len(pending), dailyPoints))
+			msg := telegram.NewTTSMessage(u.TelegramID, messages.GoodNight(u.FirstName, len(pending), dailyPoints))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("good night job: send to user %d: %v", u.ID, err)

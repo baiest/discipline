@@ -115,7 +115,7 @@ func ExerciseJob(
 				continue
 			}
 
-			msg := tgbotapi.NewMessage(user.TelegramID, messages.ExerciseReminder(h.DurationMinutes))
+			msg := telegram.NewTTSMessage(user.TelegramID, messages.ExerciseReminder(h.DurationMinutes))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(

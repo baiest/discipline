@@ -45,7 +45,7 @@ func TaskReminderJob(
 				continue
 			}
 
-			msg := tgbotapi.NewMessage(user.TelegramID, messages.TaskReminder(task.Title, task.Points))
+			msg := telegram.NewTTSMessage(user.TelegramID, messages.TaskReminder(task.Title, task.Points))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
