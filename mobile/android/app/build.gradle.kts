@@ -1,8 +1,15 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val localProperties = Properties().apply {
+    val file = rootProject.file("local.properties")
+    if (file.exists()) file.inputStream().use { load(it) }
 }
 
 android {
@@ -20,6 +27,10 @@ android {
         jvmTarget = JavaVersion.VERSION_17.toString()
     }
 
+    buildFeatures {
+        buildConfig = true
+    }
+
     defaultConfig {
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.discipline.discipline"
@@ -29,6 +40,17 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        buildConfigField(
+            "String",
+            "ELEVENLABS_API_KEY",
+            "\"${localProperties.getProperty("elevenlabs.api.key", "")}\""
+        )
+        buildConfigField(
+            "String",
+            "ELEVENLABS_VOICE_ID",
+            "\"${localProperties.getProperty("elevenlabs.voice.id", "EXAVITQu4vr4xnSDxMaL")}\""
+        )
     }
 
     buildTypes {

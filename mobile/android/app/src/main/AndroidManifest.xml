@@ -1,6 +1,18 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- Required to declare the NotificationListenerService; system-only, not granted by users -->
+    <uses-permission
+        android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+        tools:ignore="ProtectedPermissions"/>
+    <!-- Required to run as foreground service (survives screen-off / Doze mode) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE"/>
+    <!-- WakeLock: keeps CPU alive while TTS is speaking with screen off -->
+    <uses-permission android:name="android.permission.WAKE_LOCK"/>
+    <!-- Allows requesting battery optimization exemption at runtime -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"/>
     <application
         android:label="discipline"
         android:name="${applicationName}"
@@ -34,6 +46,22 @@
                 <data android:scheme="discipline" />
             </intent-filter>
         </activity>
+        <!-- Notification listener: reads notifications aloud via TTS -->
+        <service
+            android:name=".NotificationReaderService"
+            android:label="Discipline Notification Reader"
+            android:exported="false"
+            android:foregroundServiceType="specialUse"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService"/>
+            </intent-filter>
+            <!-- Required for foregroundServiceType="specialUse" on Android 14+ -->
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="reads notifications aloud via TTS"/>
+        </service>
+
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
