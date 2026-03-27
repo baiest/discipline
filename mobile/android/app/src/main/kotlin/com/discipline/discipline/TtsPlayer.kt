@@ -11,6 +11,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.util.Log
 import java.io.File
+import java.security.MessageDigest
 import java.util.LinkedList
 import java.util.Queue
 import java.util.concurrent.ExecutorService
@@ -42,6 +43,7 @@ internal class TtsPlayer(
     private val executor: ExecutorService = Executors.newSingleThreadExecutor()
 
     private val queue: Queue<String> = LinkedList()
+    private val queued: MutableSet<String> = mutableSetOf() // SHA-256 hashes of queued texts
     private var isSpeaking            = false
     private var mediaPlayer: MediaPlayer? = null
 
@@ -68,9 +70,14 @@ internal class TtsPlayer(
 
     // ── Public API ────────────────────────────────────────────────────────────
 
-    /** Enqueues [text] for spoken playback. Safe to call from any thread. */
+    /** Enqueues [text] for spoken playback. Silently drops duplicates already in the queue. Safe to call from any thread. */
     fun enqueue(text: String) {
         mainHandler.post {
+            val hash = sha256(text)
+            if (!queued.add(hash)) {
+                Log.d(TAG, "Duplicate message dropped: ${text.take(40)}")
+                return@post
+            }
             queue.offer(text)
             if (!isSpeaking) speakNext()
         }
@@ -80,6 +87,7 @@ internal class TtsPlayer(
     fun stop() {
         mainHandler.post {
             queue.clear()
+            queued.clear()
             isSpeaking = false
             mediaPlayer?.stop()
             mediaPlayer?.release()
@@ -102,6 +110,7 @@ internal class TtsPlayer(
     private fun speakNext() {
         if (queue.isEmpty() || isSpeaking) return
         val text = queue.poll() ?: return
+        queued.remove(sha256(text))
 
         isSpeaking = true
         acquireWakeLock()
@@ -188,6 +197,11 @@ internal class TtsPlayer(
     }
 
     // ── WakeLock ──────────────────────────────────────────────────────────────
+
+    private fun sha256(input: String): String {
+        val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+        return digest.joinToString("") { "%02x".format(it) }
+    }
 
     private fun acquireWakeLock() {
         if (!wakeLock.isHeld) wakeLock.acquire(TtsConstants.WAKELOCK_TIMEOUT)

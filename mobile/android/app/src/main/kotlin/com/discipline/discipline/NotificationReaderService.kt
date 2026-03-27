@@ -87,10 +87,9 @@ class NotificationReaderService : NotificationListenerService() {
         if (!text.startsWith(TtsConstants.BOT_MARKER)) return
 
         val cleanText = text.removePrefix(TtsConstants.BOT_MARKER)
-        val message   = if (!title.isNullOrBlank()) "$title. $cleanText" else cleanText
 
-        Log.d(TAG, "Queuing: $message")
-        player.enqueue(message)
+        Log.d(TAG, "Queuing: $cleanText")
+        player.enqueue(cleanText)
     }
 
     // ── Helpers ───────────────────────────────────────────────────────────────
