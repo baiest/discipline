@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:discipline/core/api/api_client.dart';
 import 'package:discipline/features/auth/providers/auth_provider.dart';
@@ -9,10 +10,12 @@ final exerciseProvider =
 );
 
 class ExerciseNotifier extends AsyncNotifier<ExerciseHabit> {
+  Timer? _timer;
   ApiClient get _api => ref.read(apiClientProvider);
 
   @override
   Future<ExerciseHabit> build() async {
+    ref.onDispose(() => _timer?.cancel());
     return _fetch();
   }
 
@@ -44,12 +47,32 @@ class ExerciseNotifier extends AsyncNotifier<ExerciseHabit> {
   Future<void> startSession() async {
     final current = state.value;
     if (current == null) return;
-    state = AsyncValue.data(current.copyWith(isActive: true));
+    state = AsyncValue.data(current.copyWith(isActive: true, elapsedSeconds: 0));
+    _startTimer();
+  }
+
+  void _startTimer() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      final current = state.value;
+      if (current == null || !current.isActive) return;
+      state = AsyncValue.data(current.copyWith(
+        elapsedSeconds: current.elapsedSeconds + 1,
+      ));
+    });
+  }
+
+  void pause() => _timer?.cancel();
+
+  void resume() {
+    if (state.value?.isActive == true) _startTimer();
   }
 
   Future<void> completeSession() async {
+    _timer?.cancel();
     final current = state.value;
     if (current == null) return;
+    await _api.getHabits(); // notify backend (no dedicated complete endpoint yet)
     state = AsyncValue.data(current.copyWith(
       isActive: false,
       isCompleted: true,

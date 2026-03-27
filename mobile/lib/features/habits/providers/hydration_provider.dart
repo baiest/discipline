@@ -30,12 +30,24 @@ class HydrationNotifier extends AsyncNotifier<HydrationHabit> {
     final current = state.value;
     if (current == null || current.isCompleted) return;
 
-    final result = await _api.drinkWater();
-    final data = result['data'] as Map<String, dynamic>;
-    state = AsyncValue.data(HydrationHabit(
-      currentGlasses: data['current'] as int,
-      goalGlasses: data['goal'] as int,
+    // Optimistic update — increment locally so UI responds immediately.
+    state = AsyncValue.data(current.copyWith(
+      currentGlasses: current.currentGlasses + 1,
       lastUpdated: DateTime.now(),
     ));
+
+    try {
+      final result = await _api.drinkWater();
+      final data = result['data'] as Map<String, dynamic>;
+      state = AsyncValue.data(HydrationHabit(
+        currentGlasses: data['current'] as int,
+        goalGlasses: data['goal'] as int,
+        lastUpdated: DateTime.now(),
+      ));
+    } catch (e, st) {
+      // Revert on failure.
+      state = AsyncValue.data(current);
+      state = AsyncValue.error(e, st);
+    }
   }
 }

@@ -4,6 +4,8 @@ import 'package:discipline/core/theme/app_typography.dart';
 import 'package:discipline/features/habits/presentation/widgets/hydration_card.dart';
 import 'package:discipline/features/habits/presentation/widgets/exercise_card.dart';
 import 'package:discipline/features/habits/presentation/widgets/pomodoro_card.dart';
+import 'package:discipline/features/habits/domain/hydration_habit.dart';
+import 'package:discipline/features/habits/domain/pomodoro_habit.dart';
 import 'package:discipline/features/habits/providers/hydration_provider.dart';
 import 'package:discipline/features/habits/providers/pomodoro_provider.dart';
 import 'package:discipline/features/habits/providers/exercise_provider.dart';
@@ -19,8 +21,18 @@ class HabitsScreen extends ConsumerWidget {
       ref.invalidate(pomodoroProvider);
       ref.invalidate(exerciseProvider);
       await Future.wait([
-        ref.read(hydrationProvider.future).catchError((_) {}),
-        ref.read(pomodoroProvider.future).catchError((_) {}),
+        ref.read(hydrationProvider.future).catchError((_) => HydrationHabit(
+              currentGlasses: 0,
+              goalGlasses: 8,
+              lastUpdated: DateTime.now(),
+            )),
+        ref.read(pomodoroProvider.future).catchError((_) => PomodoroHabit(
+              current: 0,
+              total: 4,
+              phase: PomodoroPhase.focus,
+              elapsedSeconds: 0,
+              lastUpdated: DateTime.now(),
+            )),
       ]);
     }
 

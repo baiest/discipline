@@ -30,18 +30,24 @@ class HydrationCard extends ConsumerWidget {
           onPressed: () => ref.invalidate(hydrationProvider),
         ),
       ),
-      data: (hydration) => HabitCard(
-        icon: Icons.water_drop_outlined,
-        title: 'Hydration',
-        subtitle: '${hydration.currentGlasses}/${hydration.goalGlasses} glasses',
-        isCompleted: hydration.isCompleted,
-        actionWidget: ElevatedButton(
-          onPressed: hydration.isCompleted
-              ? null
-              : () => ref.read(hydrationProvider.notifier).addGlass(),
-          child: const Text('+'),
-        ),
-      ),
+      data: (hydration) {
+        final remaining = hydration.goalGlasses - hydration.currentGlasses;
+        final subtitle = hydration.isCompleted
+            ? '${hydration.goalGlasses}/${hydration.goalGlasses} glasses — goal reached!'
+            : '${hydration.currentGlasses}/${hydration.goalGlasses} glasses · $remaining more to go';
+        return HabitCard(
+          icon: Icons.water_drop_outlined,
+          title: 'Hydration',
+          subtitle: subtitle,
+          isCompleted: hydration.isCompleted,
+          actionWidget: ElevatedButton(
+            onPressed: hydration.isCompleted
+                ? null
+                : () => ref.read(hydrationProvider.notifier).addGlass(),
+            child: const Text('+1'),
+          ),
+        );
+      },
     );
   }
 }

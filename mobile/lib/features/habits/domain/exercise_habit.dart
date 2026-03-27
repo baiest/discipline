@@ -3,6 +3,7 @@ class ExerciseHabit {
   final int goalMinutes;
   final bool isActive;
   final bool isCompleted;
+  final int elapsedSeconds;
   final DateTime lastUpdated;
 
   ExerciseHabit({
@@ -10,6 +11,7 @@ class ExerciseHabit {
     required this.goalMinutes,
     required this.isActive,
     required this.isCompleted,
+    this.elapsedSeconds = 0,
     required this.lastUpdated,
   });
 
@@ -20,6 +22,7 @@ class ExerciseHabit {
     int? goalMinutes,
     bool? isActive,
     bool? isCompleted,
+    int? elapsedSeconds,
     DateTime? lastUpdated,
   }) {
     return ExerciseHabit(
@@ -27,6 +30,7 @@ class ExerciseHabit {
       goalMinutes: goalMinutes ?? this.goalMinutes,
       isActive: isActive ?? this.isActive,
       isCompleted: isCompleted ?? this.isCompleted,
+      elapsedSeconds: elapsedSeconds ?? this.elapsedSeconds,
       lastUpdated: lastUpdated ?? this.lastUpdated,
     );
   }
