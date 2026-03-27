@@ -1,23 +1,30 @@
 package messages
 
-import "fmt"
+import (
+	"fmt"
+	"math/rand"
+)
 
-// TaskReminder returns the due-time reminder text for a task.
-func TaskReminder(title string) string {
-	return fmt.Sprintf("⏰ *Task reminder*\n\n%s", title)
+var taskReminderPool = []string{
+	"⏰ *Time's up!*\n\n%s",
+	"🔔 *Reminder!*\n\n%s",
+	"👀 *Hey, this is due now:*\n\n%s",
+	"📌 *Don't forget:*\n\n%s",
+	"⚡ *This one's on you:*\n\n%s",
+	"🎯 *Focus time:*\n\n%s",
+	"🚨 *Due now:*\n\n%s",
+	"💥 *Get on it:*\n\n%s",
+	"🏃 *Go go go:*\n\n%s",
+	"✅ *Ready to knock this out?*\n\n%s",
 }
 
-// DailyReminder returns the morning summary message.
-// pendingCount = 0 means a clean slate message is returned.
+// TaskReminder returns a random due-time reminder for a task.
+func TaskReminder(title string) string {
+	tpl := taskReminderPool[rand.Intn(len(taskReminderPool))]
+	return fmt.Sprintf(tpl, title)
+}
+
+// DailyReminder is an alias for GoodMorning — kept for call-site compatibility.
 func DailyReminder(name string, pendingCount int) string {
-	if pendingCount == 0 {
-		return fmt.Sprintf(
-			"☀️ *Good morning, %s!*\n\nYou have no pending tasks today. Great job keeping up! 🎉",
-			name,
-		)
-	}
-	return fmt.Sprintf(
-		"⏰ *Good morning, %s!*\n\nYou have *%d* pending task(s). Let's get moving! 💪\n\nUse /tasks to view them.",
-		name, pendingCount,
-	)
+	return GoodMorning(name, pendingCount)
 }
