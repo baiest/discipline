@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'package:discipline/core/notifications/local_notification_service.dart';
@@ -52,7 +53,7 @@ void _listenForEvents(Ref ref, WebSocketService ws) {
 }
 
 void _invalidateProviders(Ref ref, NotificationEvent event) {
-  print('[ws] received event: ${event.eventType}, payload: ${event.payload}');
+  debugPrint('[ws] received event: ${event.eventType}, payload: ${event.payload}');
   switch (event.eventType) {
     case 'task_reminder':
       _showTaskReminder(event.payload);
@@ -81,19 +82,19 @@ void _invalidateProviders(Ref ref, NotificationEvent event) {
 }
 
 void _showTaskReminder(Map<String, dynamic> payload) {
-  print('[ws] showing task reminder: $payload');
+  debugPrint('[ws] showing task reminder: $payload');
   final taskId = payload['task_id'] as int?;
   final title = payload['title'] as String? ?? 'Task';
   final points = payload['points'] as int? ?? 0;
-  print('[ws] showing task reminder: $taskId, $title, $points');
+  debugPrint('[ws] showing task reminder: $taskId, $title, $points');
 
   if (taskId != null) {
-    print('[ws] showing task reminder: $taskId, $title, $points');
+    debugPrint('[ws] showing task reminder: $taskId, $title, $points');
     LocalNotificationService.showTaskReminder(
       taskId: taskId,
       title: title,
       points: points,
     );
   }
-  print('[ws] task reminder shown');
+  debugPrint('[ws] task reminder shown');
 }
