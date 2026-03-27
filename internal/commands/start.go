@@ -6,6 +6,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -28,18 +29,7 @@ func (c *startCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 		return fmt.Errorf("get or create user: %w", err)
 	}
 
-	text := fmt.Sprintf(
-		"👋 Welcome, *%s*\\!\n\n"+
-			"I'm your *Discipline Bot* — track habits, complete tasks, and earn points\\.\n\n"+
-			"*Commands:*\n"+
-			"/tasks — view your pending tasks\n"+
-			"/status — your points & streak\n"+
-			"/done `<id>` — mark a task complete\n"+
-			"/report — weekly summary",
-		escapeMarkdown(msg.From.FirstName),
-	)
-
-	reply := tgbotapi.NewMessage(msg.Chat.ID, text)
+	reply := tgbotapi.NewMessage(msg.Chat.ID, messages.Welcome(escapeMarkdown(msg.From.FirstName)))
 	reply.ParseMode = tgbotapi.ModeMarkdownV2
 	return c.sender.Send(ctx, reply)
 }

@@ -2,13 +2,13 @@ package commands
 
 import (
 	"context"
-	"fmt"
 	"strconv"
 	"strings"
 	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -57,9 +57,9 @@ func (c *waterCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 			if err := c.points.AwardPoints(ctx, user.ID, 10, "Hydration goal reached!"); err != nil {
 				return err
 			}
-			text = fmt.Sprintf("🎉 *Hydration goal completed\\!*\n\n%d/%d glasses ✅\n\\+10 bonus points\\!", current, goal)
+			text = messages.WaterGoalComplete(current, goal)
 		} else {
-			text = fmt.Sprintf("💧 *Glass logged\\!* %d/%d\n\\+2 points", current, goal)
+			text = messages.WaterGlassLogged(current, goal)
 		}
 		reply := tgbotapi.NewMessage(chatID, text)
 		reply.ParseMode = tgbotapi.ModeMarkdownV2
@@ -68,25 +68,19 @@ func (c *waterCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 
 	// /water <number> — set daily goal.
 	if len(args) != 1 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"Usage:\n  /water <glasses_per_day> — set goal\n  /water done — log a glass manually"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.WaterUsage()))
 	}
 
 	goal, err := strconv.Atoi(args[0])
 	if err != nil || goal < 1 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"❌ Invalid number. Example: /water 8"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.WaterErrInvalidNumber))
 	}
 
 	if err := c.hydration.SetGoal(ctx, user.ID, goal); err != nil {
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 	}
 
-	ml := goal * 250
-	reply := tgbotapi.NewMessage(chatID, fmt.Sprintf(
-		"💧 *Hydration goal set\\!*\n\n🥅 %d glasses/day \\(%d ml\\)\nI'll remind you throughout the day\\.",
-		goal, ml,
-	))
+	reply := tgbotapi.NewMessage(chatID, messages.WaterGoalSet(goal))
 	reply.ParseMode = tgbotapi.ModeMarkdownV2
 	return c.sender.Send(ctx, reply)
 }
@@ -108,7 +102,7 @@ func NewWaterDrankHandler(sender telegram.Sender, users services.UserService, hy
 		today := time.Now().In(loc).Format("2006-01-02")
 		current, goal, goalReached, err := hydration.DrinkGlass(ctx, user.ID, today)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Error tracking glass")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.WaterErrTracking)
 			return err
 		}
 
@@ -123,9 +117,9 @@ func NewWaterDrankHandler(sender telegram.Sender, users services.UserService, hy
 			if err := points.AwardPoints(ctx, user.ID, 10, "Hydration goal reached!"); err != nil {
 				return err
 			}
-			text = fmt.Sprintf("🎉 *Hydration goal completed\\!*\n\n%d/%d glasses ✅\n\\+10 bonus points\\!", current, goal)
+			text = messages.WaterCallbackGoalComplete(current, goal)
 		} else {
-			text = fmt.Sprintf("✅ *Glass logged\\!* %d/%d\n\\+2 points", current, goal)
+			text = messages.WaterCallbackGlassLogged(current, goal)
 		}
 
 		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, text)
@@ -133,7 +127,7 @@ func NewWaterDrankHandler(sender telegram.Sender, users services.UserService, hy
 		if err := sender.Send(ctx, edit); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, fmt.Sprintf("💧 %d/%d glasses", current, goal))
+		return sender.AnswerCallback(ctx, cb.ID, messages.WaterDrankToast(current, goal))
 	}
 }
 
@@ -148,7 +142,7 @@ func NewWaterSnoozeHandler(sender telegram.Sender, users services.UserService, h
 		}
 
 		if err := hydration.SnoozeReminder(ctx, user.ID, 10); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Error")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.WaterErrGeneric)
 			return err
 		}
 
@@ -156,6 +150,6 @@ func NewWaterSnoozeHandler(sender telegram.Sender, users services.UserService, h
 			tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
 		_ = sender.Send(ctx, edit)
 
-		return sender.AnswerCallback(ctx, cb.ID, "⏰ Reminder in 10 minutes")
+		return sender.AnswerCallback(ctx, cb.ID, messages.WaterReminderToast)
 	}
 }

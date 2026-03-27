@@ -10,6 +10,7 @@ import (
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -57,25 +58,15 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 
 	input, err := parseAddTask(rawArgs, c.loc)
 	if err != nil {
-		help := "Uso: /addtask <puntos> [recurrencia] [fecha] [HH:MM] <título>\n\n" +
-			"Ejemplos:\n" +
-			"  /addtask 10 Meditation\n" +
-			"  /addtask 10 daily Meditation\n" +
-			"  /addtask 10 daily 08:00 Take medication\n" +
-			"  /addtask 10 tomorrow 09:00 Dentist\n" +
-			"  /addtask 10 +3 Review notes\n" +
-			"  /addtask 10 2026-03-20 09:00 Call bank\n\n" +
-			"Fechas: tomorrow · +N · YYYY-MM-DD\n" +
-			"Recurrencias: daily · weekly · biweekly · monthly"
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()+"\n\n"+help))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.AddTaskUsage(err.Error())))
 	}
 
 	preview := formatPreview(input, rawArgs, c.loc)
 	reply := tgbotapi.NewMessage(chatID, preview)
 	reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData("✅ Crear", "confirm_task:"),
-			tgbotapi.NewInlineKeyboardButtonData("❌ Cancelar", "cancel_task:"),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnConfirmTask, "confirm_task:"),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnCancelTask, "cancel_task:"),
 		),
 	)
 	return c.sender.Send(ctx, reply)
@@ -92,13 +83,13 @@ func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, t
 
 		rawArgs, ok := extractArgs(cb.Message.Text)
 		if !ok {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ No se pudo leer la tarea")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrRead)
 			return nil
 		}
 
 		input, err := parseAddTask(rawArgs, loc)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Error al parsear la tarea")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrParse)
 			return nil
 		}
 
@@ -118,7 +109,7 @@ func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, t
 		if err := sender.Send(ctx, edited); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, "✅ Tarea creada")
+		return sender.AnswerCallback(ctx, cb.ID, messages.AddTaskConfirm)
 	}
 }
 
@@ -132,12 +123,11 @@ func NewCancelTaskHandler(sender telegram.Sender) telegram.Handler {
 		msgID := cb.Message.MessageID
 
 		rawArgs, _ := extractArgs(cb.Message.Text)
-		text := "❌ Cancelado. Edita y reenvía:\n/addtask " + rawArgs
-		edited := tgbotapi.NewEditMessageText(chatID, msgID, text)
+		edited := tgbotapi.NewEditMessageText(chatID, msgID, messages.AddTaskCancelledEdit(rawArgs))
 		if err := sender.Send(ctx, edited); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, "Cancelado")
+		return sender.AnswerCallback(ctx, cb.ID, messages.AddTaskCancelled)
 	}
 }
 
@@ -287,19 +277,12 @@ func parseTimeOnDate(s string, base time.Time, loc *time.Location) (time.Time, b
 }
 
 func formatPreview(input *services.CreateTaskInput, rawArgs string, loc *time.Location) string {
-	recurrenceLabel := map[domain.Recurrence]string{
-		domain.RecurrenceDaily:    "🔁 Daily",
-		domain.RecurrenceWeekly:   "🔁 Weekly",
-		domain.RecurrenceBiweekly: "🔁 Every 2 weeks",
-		domain.RecurrenceMonthly:  "🔁 Monthly",
-	}
-
 	lines := []string{
-		"📋 Nueva tarea:",
+		messages.AddTaskPreviewHeader,
 		fmt.Sprintf("📝 %s", input.Title),
 		fmt.Sprintf("🏆 %d pts", input.Points),
 	}
-	if label, ok := recurrenceLabel[input.Recurrence]; ok {
+	if label, ok := messages.AddTaskRecurrenceLabel(string(input.Recurrence)); ok {
 		lines = append(lines, label)
 	}
 	if input.DueAt != nil {
@@ -336,19 +319,12 @@ func formatDueDate(t time.Time, loc *time.Location) string {
 }
 
 func formatCreated(t *domain.Task, loc *time.Location) string {
-	recurrenceLabel := map[domain.Recurrence]string{
-		domain.RecurrenceDaily:    "🔁 Daily",
-		domain.RecurrenceWeekly:   "🔁 Weekly",
-		domain.RecurrenceBiweekly: "🔁 Every 2 weeks",
-		domain.RecurrenceMonthly:  "🔁 Monthly",
-	}
-
 	lines := []string{
-		fmt.Sprintf("✅ Task created! [%d]", t.ID),
+		messages.AddTaskCreatedHeader(t.ID),
 		fmt.Sprintf("📝 %s", t.Title),
 		fmt.Sprintf("🏆 %d pts", t.Points),
 	}
-	if label, ok := recurrenceLabel[t.Recurrence]; ok {
+	if label, ok := messages.AddTaskRecurrenceLabel(string(t.Recurrence)); ok {
 		lines = append(lines, label)
 	}
 	if t.DueAt != nil {

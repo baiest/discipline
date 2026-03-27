@@ -73,8 +73,8 @@ func HydrationReminderJob(
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData("🥤 I drank it", "water_drank:"),
-					tgbotapi.NewInlineKeyboardButtonData("⏰ Remind in 10 min", "water_snooze:"),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnWaterDrank, "water_drank:"),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnWaterSnooze, "water_snooze:"),
 				),
 			)
 			if err := sender.Send(ctx, msg); err != nil {

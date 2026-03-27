@@ -45,12 +45,12 @@ func TaskReminderJob(
 				continue
 			}
 
-			msg := telegram.NewTTSMessage(user.TelegramID, messages.TaskReminder(task.Title, task.Points))
+			msg := telegram.NewTTSMessage(user.TelegramID, messages.TaskReminder(task.Title))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData("✅ Done", fmt.Sprintf("done:%d", task.ID)),
-					tgbotapi.NewInlineKeyboardButtonData("❌ Now I can't do the task", fmt.Sprintf("fail:%d", task.ID)),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnDone, fmt.Sprintf("done:%d", task.ID)),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnCantDoNow, fmt.Sprintf("fail:%d", task.ID)),
 				),
 			)
 

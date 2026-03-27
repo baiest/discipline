@@ -9,6 +9,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/telegram"
 )
 
@@ -35,7 +36,7 @@ func (c *linkCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 	msg := update.Message
 
 	if c.jwtSecret == "" {
-		reply := tgbotapi.NewMessage(msg.Chat.ID, "⚠️ Linking is not configured\\. Ask the admin to set `JWT_SECRET`\\.")
+		reply := tgbotapi.NewMessage(msg.Chat.ID, messages.LinkNotConfigured())
 		reply.ParseMode = tgbotapi.ModeMarkdownV2
 		return c.sender.Send(ctx, reply)
 	}
@@ -51,24 +52,15 @@ func (c *linkCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 	if c.flowMode == "callback" {
 		// Development mode: show token in message (callback data has a 64-byte limit)
 		url := fmt.Sprintf("%s/auth/app-redirect?token=%s", c.authPublicURL, token)
-		reply.Text = fmt.Sprintf(
-			"🔗 *Your dashboard link:*\n\n"+
-				"`%s`\n\n"+
-				"⏳ This link expires in *24 hours*\\.\n"+
-				"Your Telegram account will be linked automatically\\.",
-			url,
-		)
+		reply.Text = messages.LinkWithCallback(url)
 	} else {
 		// Production mode: URL button
 		url := fmt.Sprintf("%s/auth/app-redirect?token=%s", c.authPublicURL, token)
-		text := "🔗 *Open the dashboard to create your account*\n\n" +
-			"⏳ This link expires in *24 hours*\\.\n" +
-			"Your Telegram account will be linked automatically\\."
-		reply.Text = text
+		reply.Text = messages.LinkWithURL()
 		reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 			tgbotapi.NewInlineKeyboardRow(
 				tgbotapi.InlineKeyboardButton{
-					Text: "🚀 Open Dashboard",
+					Text: messages.LinkBtnDashboard,
 					URL:  &url,
 				},
 			),

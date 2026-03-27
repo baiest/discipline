@@ -6,6 +6,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -32,7 +33,7 @@ func (c *delTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 
 	parts := strings.Fields(msg.CommandArguments())
 	if len(parts) == 0 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Usage: /deltask <position> — use the number from /tasks"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.DeltaskUsage()))
 	}
 
 	user, err := c.users.GetOrCreate(ctx, msg.From.ID, msg.From.UserName, msg.From.FirstName)
@@ -46,9 +47,9 @@ func (c *delTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 	}
 
 	if err := c.tasks.DeleteTask(ctx, taskID, user.ID); err != nil {
-		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ Could not delete task. Check the ID and try again."))
+		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrCouldNotDelete))
 		return err
 	}
 
-	return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "🗑️ Task deleted."))
+	return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.DeltaskDeleted()))
 }

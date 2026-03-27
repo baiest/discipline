@@ -8,6 +8,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -34,14 +35,13 @@ func (c *pomodoroCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 
 	args := strings.Fields(msg.CommandArguments())
 	if len(args) != 1 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"Usage: /pomodoro <duration>\nExample: /pomodoro 2h or /pomodoro 50m"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.PomodoroUsageGeneral()))
 	}
 
 	dur, err := time.ParseDuration(args[0])
 	if err != nil || dur < time.Duration(pomodoroDurationMinutes)*time.Minute {
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			fmt.Sprintf("❌ Duration must be at least %dm. Example: /pomodoro 2h", pomodoroDurationMinutes)))
+			messages.PomodoroUsage(pomodoroDurationMinutes)))
 	}
 	totalMinutes := int(dur.Minutes())
 
@@ -56,8 +56,7 @@ func (c *pomodoroCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 	}
 
 	totalPoints := session.TotalPomodoros * 5
-	text := fmt.Sprintf(
-		"🍅 *Pomodoro session*\n\n%d blocks × %d min focus \\+ %d min break\nTotal: \\~%d min \\| %d pts if completed\n\nReady to focus?",
+	text := messages.PomodoroSessionStarted(
 		session.TotalPomodoros,
 		pomodoroDurationMinutes,
 		pomodoroBreakMins,
@@ -79,7 +78,7 @@ func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService,
 
 		var sessionID int64
 		if _, err := fmt.Sscanf(cb.Data, "pomodoro_start:%d", &sessionID); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Invalid callback")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.PomodoroErrInvalid)
 			return nil
 		}
 
@@ -94,12 +93,11 @@ func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService,
 			return nil
 		}
 
-		_ = sender.AnswerCallback(ctx, cb.ID, "🔥 Focus!")
+		_ = sender.AnswerCallback(ctx, cb.ID, messages.PomodoroFocusToast)
 
 		// Edit the Start button message to remove the button.
-		editText := fmt.Sprintf("🔥 *Focus block %d/%d started* — %d minutes\n\nPut away distractions and focus\\!",
-			session.CurrentPomodoro, session.TotalPomodoros, pomodoroDurationMinutes)
-		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, editText)
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
+			messages.PomodoroFocusBlock(session.CurrentPomodoro, session.TotalPomodoros, pomodoroDurationMinutes))
 		edit.ParseMode = tgbotapi.ModeMarkdownV2
 		return sender.Send(ctx, edit)
 	}
@@ -108,7 +106,7 @@ func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService,
 func pomodoroStartKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
 	return tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData("▶ Start", fmt.Sprintf("pomodoro_start:%d", sessionID)),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnPomodoroStart, fmt.Sprintf("pomodoro_start:%d", sessionID)),
 		),
 	)
 }

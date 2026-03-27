@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+
+	"github.com/baiest/discipline/internal/messages"
 )
 
 // CommandExecutor dispatches a command by name. Implemented by commands.Registry
@@ -44,7 +46,7 @@ func (r *Router) Handle(ctx context.Context, update tgbotapi.Update) error {
 		if err := r.commands.Execute(ctx, name, update); err != nil {
 			log.Printf("router: command /%s error: %v", name, err)
 			errSend := r.sender.Send(ctx, tgbotapi.NewMessage(update.Message.Chat.ID,
-				"⚠️ Something went wrong. Please try again."))
+				messages.ErrGeneric))
 
 			if errSend != nil {
 				log.Printf("router: failed to send error message: %v", errSend)

@@ -9,6 +9,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -53,52 +54,41 @@ func (c *exerciseCommand) Execute(ctx context.Context, update tgbotapi.Update) e
 	case "add":
 		// /exercise add <name> <HH:MM> <duration>
 		if len(args) != 4 {
-			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-				"Usage: /exercise add <name> <HH:MM> <duration>\nExample: /exercise add morning 07:40 10m"))
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseAddUsage()))
 		}
 		return c.addSession(ctx, chatID, user.ID, args[1], args[2], args[3])
 
 	case "remove":
 		// /exercise remove <name>
 		if len(args) != 2 {
-			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-				"Usage: /exercise remove <name>\nExample: /exercise remove morning"))
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseRemoveUsage()))
 		}
 		return c.removeSession(ctx, chatID, user.ID, args[1])
 
 	case "enable":
 		// /exercise enable <name>
 		if len(args) != 2 {
-			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-				"Usage: /exercise enable <name>"))
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseEnableUsage()))
 		}
 		if err := c.exercise.EnableSession(ctx, user.ID, args[1]); err != nil {
 			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 		}
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			fmt.Sprintf("✅ Session *%s* enabled.", escapeMD(args[1]))))
+			messages.ExerciseSessionEnabled(escapeMD(args[1]))))
 
 	case "disable":
 		// /exercise disable <name>
 		if len(args) != 2 {
-			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-				"Usage: /exercise disable <name>"))
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseDisableUsage()))
 		}
 		if err := c.exercise.DisableSession(ctx, user.ID, args[1]); err != nil {
 			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 		}
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			fmt.Sprintf("🔕 Session *%s* disabled.", escapeMD(args[1]))))
+			messages.ExerciseSessionDisabled(escapeMD(args[1]))))
 
 	default:
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"Usage:\n"+
-				"  /exercise                              — list sessions\n"+
-				"  /exercise add <name> <HH:MM> <dur>    — add session\n"+
-				"  /exercise remove <name>               — remove session\n"+
-				"  /exercise enable <name>               — enable session\n"+
-				"  /exercise disable <name>              — disable session\n\n"+
-				"Example: /exercise add morning 07:40 10m"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseUsageGeneral()))
 	}
 }
 
@@ -108,21 +98,20 @@ func (c *exerciseCommand) listSessions(ctx context.Context, chatID int64, userID
 		return err
 	}
 	if len(sessions) == 0 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"No exercise sessions configured\\.\n\nAdd one with:\n`/exercise add morning 07:40 10m`"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseNoSessions()))
 	}
 
 	var sb strings.Builder
-	sb.WriteString("🏃 *Exercise sessions*\n\n")
+	sb.WriteString(messages.ExerciseListHeader())
 	for _, s := range sessions {
-		status := "✅"
+		status := messages.ExerciseSessionEnabledIcon
 		if !s.Enabled {
-			status = "🔕"
+			status = messages.ExerciseSessionDisabledIcon
 		}
 		sb.WriteString(fmt.Sprintf("%s *%s* — %s, %d min\n",
 			status, escapeMDV2(s.Name), escapeMDV2(s.ExerciseTime), s.DurationMinutes))
 	}
-	sb.WriteString("\n_/exercise add \\| remove \\| enable \\| disable_")
+	sb.WriteString(messages.ExerciseListFooter())
 
 	reply := tgbotapi.NewMessage(chatID, sb.String())
 	reply.ParseMode = tgbotapi.ModeMarkdownV2
@@ -131,14 +120,12 @@ func (c *exerciseCommand) listSessions(ctx context.Context, chatID int64, userID
 
 func (c *exerciseCommand) addSession(ctx context.Context, chatID, userID int64, name, timeStr, durStr string) error {
 	if _, err := time.ParseInLocation("15:04", timeStr, c.loc); err != nil {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"❌ Invalid time format. Use HH:MM (e.g. 07:40)"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseErrInvalidTime()))
 	}
 
 	dur, err := time.ParseDuration(durStr)
 	if err != nil || dur < time.Minute {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"❌ Invalid duration. Use e.g. 10m, 30m, 1h"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ExerciseErrInvalidDuration()))
 	}
 	durationMinutes := int(dur.Minutes())
 
@@ -146,10 +133,8 @@ func (c *exerciseCommand) addSession(ctx context.Context, chatID, userID int64, 
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 	}
 
-	reply := tgbotapi.NewMessage(chatID, fmt.Sprintf(
-		"🏃 *Session added\\!*\n\n📌 *%s* — %s, %d min\n\nI'll remind you every day\\.",
-		escapeMDV2(name), escapeMDV2(timeStr), durationMinutes,
-	))
+	reply := tgbotapi.NewMessage(chatID,
+		messages.ExerciseSessionAdded(escapeMDV2(name), escapeMDV2(timeStr), durationMinutes))
 	reply.ParseMode = tgbotapi.ModeMarkdownV2
 	return c.sender.Send(ctx, reply)
 }
@@ -159,7 +144,7 @@ func (c *exerciseCommand) removeSession(ctx context.Context, chatID, userID int6
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "❌ "+err.Error()))
 	}
 	return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-		fmt.Sprintf("🗑 Session *%s* removed.", escapeMD(name))))
+		messages.ExerciseSessionRemoved(escapeMD(name))))
 }
 
 // escapeMDV2 escapes characters for Telegram MarkdownV2.
@@ -182,7 +167,7 @@ func NewExerciseStartHandler(sender telegram.Sender, users services.UserService,
 
 		sessionID, err := strconv.ParseInt(strings.TrimPrefix(cb.Data, "exercise_start:"), 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "Invalid session")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrInvalidSession)
 			return nil
 		}
 
@@ -191,23 +176,22 @@ func NewExerciseStartHandler(sender telegram.Sender, users services.UserService,
 			return err
 		}
 		if session == nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "Session not found")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrSessionNotFound)
 			return nil
 		}
 
 		if err := exercise.StartSession(ctx, sessionID); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "❌ Error")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrGeneric)
 			return err
 		}
 
-		text := fmt.Sprintf("🏃 *%s started\\!*\n\n⏱ %d minutes — go\\!",
-			escapeMDV2(session.Name), session.DurationMinutes)
-		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, text)
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
+			messages.ExerciseSessionStarted(escapeMDV2(session.Name), session.DurationMinutes))
 		edit.ParseMode = tgbotapi.ModeMarkdownV2
 		if err := sender.Send(ctx, edit); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, "💪 Let's go!")
+		return sender.AnswerCallback(ctx, cb.ID, messages.ExerciseGoToast)
 	}
 }
 
@@ -220,18 +204,17 @@ func NewExerciseSkipHandler(sender telegram.Sender, users services.UserService, 
 
 		sessionID, err := strconv.ParseInt(strings.TrimPrefix(cb.Data, "exercise_skip:"), 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, "Invalid session")
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrInvalidSession)
 			return nil
 		}
 
 		// MarkReminded clears next_remind_at, cancelling the 15-min nag.
 		_ = exercise.MarkReminded(ctx, sessionID)
 
-		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
-			"🏃 No worries — see you tomorrow\\! 💪")
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, messages.ExerciseSkippedToday())
 		edit.ParseMode = tgbotapi.ModeMarkdownV2
 		_ = sender.Send(ctx, edit)
 
-		return sender.AnswerCallback(ctx, cb.ID, "See you tomorrow!")
+		return sender.AnswerCallback(ctx, cb.ID, messages.ExerciseSeeYouToast)
 	}
 }

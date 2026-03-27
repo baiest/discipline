@@ -8,6 +8,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -69,10 +70,10 @@ func (c *statusCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 	todayPoints, _ := c.reports.GetDailyPoints(ctx, user.ID, todayMidnight)
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("📊 *Status — %s*\n\n", now.Format("Mon, 02 Jan")))
-	sb.WriteString(fmt.Sprintf("🏆 Today: *+%d pts*  |  Total: *%d pts*\n", todayPoints, user.Points))
-	sb.WriteString(fmt.Sprintf("🔥 Streak: *%d days*\n", user.Streak))
-	sb.WriteString(fmt.Sprintf("📋 Pending tasks: *%d*\n", len(pending)))
+	sb.WriteString(messages.StatusHeader(now.Format("Mon, 02 Jan")))
+	sb.WriteString(messages.StatusPoints(todayPoints, user.Points))
+	sb.WriteString(messages.StatusStreak(user.Streak))
+	sb.WriteString(messages.StatusPendingTasks(len(pending)))
 
 	// Hydration status.
 	if h, err := c.hydration.GetHabit(ctx, user.ID); err == nil && h != nil {
@@ -83,10 +84,9 @@ func (c *statusCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 		}
 		if h.NextRemindAt != nil && h.NextRemindAt.After(time.Now().UTC()) {
 			remaining := time.Until(*h.NextRemindAt).Round(time.Minute)
-			sb.WriteString(fmt.Sprintf("💧 Water: *%d/%d glasses* (next in %s)\n",
-				h.CurrentCount, h.DailyGoal, formatDuration(remaining)))
+			sb.WriteString(messages.StatusWaterWithNext(h.CurrentCount, h.DailyGoal, formatDuration(remaining)))
 		} else {
-			sb.WriteString(fmt.Sprintf("💧 Water: *%d/%d glasses*\n", h.CurrentCount, h.DailyGoal))
+			sb.WriteString(messages.StatusWater(h.CurrentCount, h.DailyGoal))
 		}
 	}
 
@@ -103,14 +103,14 @@ func (c *statusCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 				deadline := e.ExerciseStartedAt.Add(time.Duration(e.DurationMinutes) * time.Minute)
 				remaining := time.Until(deadline).Round(time.Minute)
 				if remaining > 0 {
-					sb.WriteString(fmt.Sprintf("🏃 %s: *in progress* (%s left)\n", e.Name, formatDuration(remaining)))
+					sb.WriteString(messages.StatusExerciseInProgress(e.Name, formatDuration(remaining)))
 				} else {
-					sb.WriteString(fmt.Sprintf("🏃 %s: *completing...*\n", e.Name))
+					sb.WriteString(messages.StatusExerciseCompleting(e.Name))
 				}
 			case e.LastCompletedAt != nil && e.LastCompletedAt.In(c.loc).Format("2006-01-02") == today:
-				sb.WriteString(fmt.Sprintf("🏃 %s: *%s, %d min* ✅\n", e.Name, e.ExerciseTime, e.DurationMinutes))
+				sb.WriteString(messages.StatusExerciseDone(e.Name, e.ExerciseTime, e.DurationMinutes))
 			default:
-				sb.WriteString(fmt.Sprintf("🏃 %s: *%s* (%d min)\n", e.Name, e.ExerciseTime, e.DurationMinutes))
+				sb.WriteString(messages.StatusExercisePending(e.Name, e.ExerciseTime, e.DurationMinutes))
 			}
 		}
 	}
@@ -119,8 +119,7 @@ func (c *statusCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 	if session, err := c.pomodoro.FindActiveSession(ctx, user.ID); err == nil && session != nil {
 		sb.WriteString("\n")
 		elapsed := time.Since(session.PhaseStartedAt).Round(time.Minute)
-		sb.WriteString(fmt.Sprintf("🍅 Pomodoro: *%d/%d* (%s, %s elapsed)\n",
-			session.CurrentPomodoro, session.TotalPomodoros,
+		sb.WriteString(messages.StatusPomodoro(session.CurrentPomodoro, session.TotalPomodoros,
 			string(session.Phase), formatDuration(elapsed)))
 	}
 

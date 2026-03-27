@@ -7,6 +7,7 @@ import (
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -34,7 +35,7 @@ func (h *failHandler) Execute(ctx context.Context, update tgbotapi.Update) error
 	rawID := strings.TrimPrefix(cb.Data, "fail:")
 	taskID, err := strconv.ParseInt(rawID, 10, 64)
 	if err != nil {
-		_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Invalid task ID.")
+		_ = h.sender.AnswerCallback(ctx, cb.ID, messages.ErrInvalidTaskID)
 		return nil
 	}
 
@@ -44,14 +45,14 @@ func (h *failHandler) Execute(ctx context.Context, update tgbotapi.Update) error
 	}
 
 	if err := h.tasks.FailTask(ctx, taskID, user.ID); err != nil {
-		_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Could not mark task as failed.")
+		_ = h.sender.AnswerCallback(ctx, cb.ID, messages.FailErrCouldNot)
 		return err
 	}
 
-	_ = h.sender.AnswerCallback(ctx, cb.ID, "❌ Task marked as failed.")
+	_ = h.sender.AnswerCallback(ctx, cb.ID, messages.FailToast)
 	edit := tgbotapi.NewEditMessageReplyMarkup(chatID, cb.Message.MessageID,
 		tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
 	_ = h.sender.Send(ctx, edit)
-	_ = h.sender.Send(ctx, tgbotapi.NewMessage(chatID, "Noted. This task has been marked as failed and won't bother you again."))
+	_ = h.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.FailAcknowledged()))
 	return nil
 }

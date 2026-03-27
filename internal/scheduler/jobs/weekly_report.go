@@ -2,11 +2,11 @@ package jobs
 
 import (
 	"context"
-	"fmt"
 	"log"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -32,12 +32,7 @@ func WeeklyReportJob(
 				continue
 			}
 
-			text := fmt.Sprintf(
-				"📊 *Weekly Summary for %s*\n\n"+
-					"🏆 Total Points: *%d*\n"+
-					"📅 Points this week: *%d*\n"+
-					"🔥 Streak: *%d days*\n\n"+
-					"✅ Done: %d | ⏳ Pending: %d | ❗ Overdue: %d",
+			text := messages.WeeklyReportJob(
 				report.FirstName,
 				report.TotalPoints,
 				report.WeeklyPoints,

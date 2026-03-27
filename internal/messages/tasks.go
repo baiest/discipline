@@ -3,8 +3,8 @@ package messages
 import "fmt"
 
 // TaskReminder returns the due-time reminder text for a task.
-func TaskReminder(title string, points int) string {
-	return fmt.Sprintf("⏰ *Task reminder*\n\n%s\n_%d pts_", title, points)
+func TaskReminder(title string) string {
+	return fmt.Sprintf("⏰ *Task reminder*\n\n%s", title)
 }
 
 // DailyReminder returns the morning summary message.

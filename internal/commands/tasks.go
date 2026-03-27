@@ -10,6 +10,7 @@ import (
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
 )
@@ -63,16 +64,16 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 	}
 
 	if len(tasks) == 0 {
-		reply := tgbotapi.NewMessage(msg.Chat.ID, "✅ No pending tasks! Great work.")
+		reply := tgbotapi.NewMessage(msg.Chat.ID, messages.TasksEmpty())
 		return c.sender.Send(ctx, reply)
 	}
 
 	var sb strings.Builder
-	sb.WriteString("📋 *Pending Tasks:*\n\n")
+	sb.WriteString(messages.TasksHeader())
 	for i, t := range tasks {
 		sb.WriteString(taskLine(i+1, t, c.loc))
 	}
-	sb.WriteString("\n_Complete a task: /tasks done <pos> · View completed: /tasks undo_")
+	sb.WriteString(messages.TasksFooter())
 
 	// Build one inline "Done" button per task. Tapping it shows a confirmation
 	// step before the task is actually marked done.
@@ -96,8 +97,7 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 func (c *tasksCommand) sendDonePreview(ctx context.Context, chatID int64, userID int64, rawPos string) error {
 	pos, err := strconv.Atoi(rawPos)
 	if err != nil || pos < 1 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID,
-			"❌ Invalid position — use the number shown in /tasks"))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.TasksInvalidPosition()))
 	}
 
 	list, err := c.tasks.ListPendingTasks(ctx, userID)
@@ -123,11 +123,11 @@ func (c *tasksCommand) sendUndoHistory(ctx context.Context, chatID int64, userID
 	}
 
 	if len(tasks) == 0 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, "No tasks completed in the last 3 days."))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.TasksNoRecent()))
 	}
 
 	var sb strings.Builder
-	sb.WriteString("↩️ *Recently Completed*\n\n")
+	sb.WriteString(messages.TasksRecentHeader())
 	for i, t := range tasks {
 		sb.WriteString(completedTaskLine(i+1, t, c.loc))
 	}

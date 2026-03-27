@@ -9,6 +9,7 @@ import (
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/messages"
 	"github.com/baiest/discipline/internal/notifier"
 	"github.com/baiest/discipline/internal/services"
 	"github.com/baiest/discipline/internal/telegram"
@@ -57,10 +58,7 @@ func PomodoroTickerJob(
 					continue
 				}
 				totalPoints := completed.TotalPomodoros * pomodoroPoints
-				text := fmt.Sprintf(
-					"🎉 *Session complete\\!*\n\n%d blocks finished\\. Great work\\!\n\\+%d points added to your score\\.",
-					completed.TotalPomodoros, totalPoints,
-				)
+				text := messages.PomodoroSessionComplete(completed.TotalPomodoros, totalPoints)
 				msg := tgbotapi.NewMessage(session.ChatID, text)
 				msg.ParseMode = tgbotapi.ModeMarkdownV2
 				if err := sender.Send(ctx, msg); err != nil {
@@ -81,10 +79,7 @@ func PomodoroTickerJob(
 					log.Printf("pomodoro ticker: start break session %d: %v", session.ID, err)
 					continue
 				}
-				text := fmt.Sprintf(
-					"☕ *Break time\\!* \\(block %d/%d done\\)\n\nRest for %d minutes\\. You earned it\\.",
-					session.CurrentPomodoro, session.TotalPomodoros, pomodoroBreakMinutes,
-				)
+				text := messages.PomodoroBreakTime(session.CurrentPomodoro, session.TotalPomodoros, pomodoroBreakMinutes)
 				msg := tgbotapi.NewMessage(session.ChatID, text)
 				msg.ParseMode = tgbotapi.ModeMarkdownV2
 				if err := sender.Send(ctx, msg); err != nil {
@@ -121,8 +116,7 @@ func PomodoroTickerJob(
 				continue
 			}
 
-			text := fmt.Sprintf("🍅 *Focus block %d/%d* — %d minutes\n\nReady to go?",
-				updated.CurrentPomodoro, updated.TotalPomodoros, pomodoroWorkMinutes)
+			text := messages.PomodoroNextBlock(updated.CurrentPomodoro, updated.TotalPomodoros, pomodoroWorkMinutes)
 			msg := tgbotapi.NewMessage(session.ChatID, text)
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = pomodoroStartKeyboard(updated.ID)
@@ -144,7 +138,7 @@ func PomodoroTickerJob(
 func pomodoroStartKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
 	return tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData("▶ Start", fmt.Sprintf("pomodoro_start:%d", sessionID)),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnPomodoroStart, fmt.Sprintf("pomodoro_start:%d", sessionID)),
 		),
 	)
 }
