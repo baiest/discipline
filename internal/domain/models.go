@@ -52,6 +52,7 @@ type Task struct {
 	RemindedAt    *time.Time // set when the due-time notification has been sent
 	NagCount      int        // number of nag messages sent; resets to 0 on snooze
 	UndoExpiresAt *time.Time // deadline after which the task cannot be reopened via undo
+	LastMessageID *int       // Telegram message ID of the last reminder/nag sent; used to edit it away on the next nag
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
