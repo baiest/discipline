@@ -144,6 +144,22 @@ func migrate(ctx context.Context, db *sql.DB) error {
 		UNIQUE(user_id, name)
 	);
 
+	CREATE TABLE IF NOT EXISTS reading_sessions (
+		id                  INTEGER  PRIMARY KEY AUTOINCREMENT,
+		user_id             INTEGER  NOT NULL REFERENCES users(id),
+		name                TEXT     NOT NULL,
+		reading_time        TEXT     NOT NULL DEFAULT '20:00',
+		duration_minutes    INTEGER  NOT NULL DEFAULT 30,
+		enabled             INTEGER  NOT NULL DEFAULT 1,
+		next_remind_at      DATETIME,
+		last_reminded_at    DATETIME,
+		reading_started_at  DATETIME,
+		last_completed_at   DATETIME,
+		created_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		updated_at          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+		UNIQUE(user_id, name)
+	);
+
 	CREATE TABLE IF NOT EXISTS pomodoro_sessions (
 		id               INTEGER  PRIMARY KEY AUTOINCREMENT,
 		user_id          INTEGER  NOT NULL REFERENCES users(id),
@@ -160,6 +176,7 @@ func migrate(ctx context.Context, db *sql.DB) error {
 	CREATE INDEX IF NOT EXISTS idx_hydration_user       ON hydration(user_id);
 	CREATE INDEX IF NOT EXISTS idx_exercise_user        ON exercise_habits(user_id);
 	CREATE INDEX IF NOT EXISTS idx_exercise_sessions_user ON exercise_sessions(user_id);
+	CREATE INDEX IF NOT EXISTS idx_reading_sessions_user ON reading_sessions(user_id);
 	CREATE INDEX IF NOT EXISTS idx_pomodoro_user        ON pomodoro_sessions(user_id);
 	CREATE INDEX IF NOT EXISTS idx_pomodoro_phase ON pomodoro_sessions(phase);
 	`

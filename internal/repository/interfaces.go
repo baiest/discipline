@@ -144,6 +144,35 @@ type ExerciseSessionRepository interface {
 	UpdateEnabled(ctx context.Context, id, userID int64, enabled bool) error
 }
 
+// ReadingSessionRepository manages per-user named reading sessions.
+// Multiple sessions per user are supported (e.g. "book1", "book2").
+type ReadingSessionRepository interface {
+	// Create inserts a new session and sets its ID.
+	Create(ctx context.Context, s *domain.ReadingSession) error
+	// FindByID returns the session by primary key, or nil if not found.
+	FindByID(ctx context.Context, id int64) (*domain.ReadingSession, error)
+	// FindByUserAndName returns the named session for a user, or nil.
+	FindByUserAndName(ctx context.Context, userID int64, name string) (*domain.ReadingSession, error)
+	// FindByUserID returns all sessions for the user ordered by reading_time.
+	FindByUserID(ctx context.Context, userID int64) ([]*domain.ReadingSession, error)
+	// FindAllEnabled returns all enabled sessions across all users.
+	FindAllEnabled(ctx context.Context) ([]*domain.ReadingSession, error)
+	// Update persists schedule fields (reading_time, duration_minutes, enabled).
+	Update(ctx context.Context, s *domain.ReadingSession) error
+	// Delete removes the session (ownership-checked via userID).
+	Delete(ctx context.Context, id, userID int64) error
+	// MarkReminded stamps last_reminded_at and clears next_remind_at.
+	MarkReminded(ctx context.Context, id int64, at time.Time) error
+	// SetNextRemindAt schedules the next nag timestamp.
+	SetNextRemindAt(ctx context.Context, id int64, at time.Time) error
+	// MarkStarted records when the user pressed ▶ Start.
+	MarkStarted(ctx context.Context, id int64, at time.Time) error
+	// MarkCompleted clears reading_started_at and records the completion time.
+	MarkCompleted(ctx context.Context, id int64, at time.Time) error
+	// UpdateEnabled enables or disables the session (ownership-checked via userID).
+	UpdateEnabled(ctx context.Context, id, userID int64, enabled bool) error
+}
+
 // NotificationRepository manages the notification queue for real-time delivery.
 type NotificationRepository interface {
 	// Enqueue inserts a notification event into the queue.
