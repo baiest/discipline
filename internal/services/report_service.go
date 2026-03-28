@@ -38,9 +38,16 @@ func (s *reportService) GenerateReport(ctx context.Context, userID int64) (*doma
 		return nil, fmt.Errorf("user %d not found", userID)
 	}
 
-	tasks, err := s.tasks.FindByUserID(ctx, userID)
+	// Use the same filtered list that /tasks shows so counts match what the user sees.
+	visibleTasks, err := s.tasks.FindPendingByUserID(ctx, userID)
 	if err != nil {
-		return nil, fmt.Errorf("fetch tasks: %w", err)
+		return nil, fmt.Errorf("fetch visible tasks: %w", err)
+	}
+
+	// Count done tasks only for the last 7 days so it reflects recent activity.
+	doneTasks, err := s.tasks.FindCompletedByUserID(ctx, userID, 1000, time.Now().AddDate(0, 0, -7))
+	if err != nil {
+		return nil, fmt.Errorf("fetch completed tasks: %w", err)
 	}
 
 	weeklyPoints, err := s.progress.SumPointsByUserIDSince(ctx, userID, time.Now().AddDate(0, 0, -7))
@@ -55,11 +62,10 @@ func (s *reportService) GenerateReport(ctx context.Context, userID int64) (*doma
 		Streak:       user.Streak,
 		WeeklyPoints: weeklyPoints,
 		GeneratedAt:  time.Now(),
+		TasksDone:    len(doneTasks),
 	}
-	for _, t := range tasks {
+	for _, t := range visibleTasks {
 		switch t.Status {
-		case domain.TaskStatusDone:
-			report.TasksDone++
 		case domain.TaskStatusPending:
 			report.TasksPending++
 		case domain.TaskStatusOverdue:
