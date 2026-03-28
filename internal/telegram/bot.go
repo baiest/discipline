@@ -58,6 +58,11 @@ func (b *Bot) Send(_ context.Context, c tgbotapi.Chattable) error {
 	return err
 }
 
+// SendMessage implements Sender; returns the sent Message so callers can store the ID.
+func (b *Bot) SendMessage(_ context.Context, c tgbotapi.Chattable) (tgbotapi.Message, error) {
+	return b.api.Send(c)
+}
+
 // AnswerCallback implements Sender.
 func (b *Bot) AnswerCallback(_ context.Context, callbackID, text string) error {
 	_, err := b.api.Request(tgbotapi.NewCallback(callbackID, text))
