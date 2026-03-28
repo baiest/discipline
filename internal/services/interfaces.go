@@ -129,6 +129,37 @@ type ExerciseService interface {
 	CompleteSession(ctx context.Context, sessionID int64) error
 }
 
+// ReadingService manages named reading sessions per user.
+// Multiple sessions are supported (e.g. "book1", "book2").
+type ReadingService interface {
+	// AddSession creates a new named reading session for the user (duration is always 30 min).
+	AddSession(ctx context.Context, userID int64, name, timeHHMM string) error
+	// RemoveSession deletes the named session (ownership-checked).
+	RemoveSession(ctx context.Context, userID int64, name string) error
+	// GetSession returns the named session, or nil if not found.
+	GetSession(ctx context.Context, userID int64, name string) (*domain.ReadingSession, error)
+	// FindByID returns a session by primary key, or nil.
+	FindByID(ctx context.Context, sessionID int64) (*domain.ReadingSession, error)
+	// ListSessions returns all sessions for the user.
+	ListSessions(ctx context.Context, userID int64) ([]*domain.ReadingSession, error)
+	// FindAllEnabled returns all enabled sessions across all users (used by the scheduler).
+	FindAllEnabled(ctx context.Context) ([]*domain.ReadingSession, error)
+	// EnableSession turns on reminders for the named session.
+	EnableSession(ctx context.Context, userID int64, name string) error
+	// DisableSession turns off reminders for the named session without deleting it.
+	DisableSession(ctx context.Context, userID int64, name string) error
+	// MarkReminded stamps last_reminded_at and clears next_remind_at for the session.
+	MarkReminded(ctx context.Context, sessionID int64) error
+	// SnoozeReminder sets next_remind_at = now + snoozeMinutes for the session.
+	SnoozeReminder(ctx context.Context, sessionID int64, snoozeMinutes int) error
+	// SetNextRemindAt sets next_remind_at to an explicit time for the session.
+	SetNextRemindAt(ctx context.Context, sessionID int64, at time.Time) error
+	// StartSession records reading_started_at = now for the session.
+	StartSession(ctx context.Context, sessionID int64) error
+	// CompleteSession clears reading_started_at and records completion for the session.
+	CompleteSession(ctx context.Context, sessionID int64) error
+}
+
 // PomodoroService manages pomodoro work sessions.
 type PomodoroService interface {
 	// StartSession creates a new session in the waiting phase. Returns an error
