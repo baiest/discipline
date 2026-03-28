@@ -2,12 +2,12 @@ tunnel: discipline
 credentials-file: /etc/cloudflared/creds/9d0b8940-a7d6-433e-9758-ba2479f62a4c.json
 
 ingress:
-  - hostname: auth.discipline.io
+  - hostname: auth.notipline.win
     service: http://nginx:80
     originRequest:
-      httpHostHeader: auth.discipline.io
-  - hostname: api.discipline.io
+      httpHostHeader: auth.notipline.win
+  - hostname: api.notipline.win
     service: http://nginx:80
     originRequest:
-      httpHostHeader: api.discipline.io
+      httpHostHeader: api.notipline.win
   - service: http_status:404
