@@ -281,3 +281,11 @@ func (s *taskService) FindByID(ctx context.Context, taskID int64) (*domain.Task,
 func (s *taskService) ListRecentlyCompleted(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error) {
 	return s.tasks.FindCompletedByUserID(ctx, userID, limit, since)
 }
+
+func (s *taskService) SetLastMessageID(ctx context.Context, taskID int64, messageID int) error {
+	return s.tasks.SetLastMessageID(ctx, taskID, messageID)
+}
+
+func (s *taskService) ClearLastMessageID(ctx context.Context, taskID int64) error {
+	return s.tasks.ClearLastMessageID(ctx, taskID)
+}
