@@ -62,13 +62,6 @@ func (s *hydrationService) DrinkGlass(ctx context.Context, userID int64, today s
 		return 0, 0, false, err
 	}
 
-	// Schedule the next reminder after drinking.
-	interval := time.Duration(hydrationIntervalMinutes(goal)) * time.Minute
-	next := time.Now().UTC().Add(interval)
-	if err := s.repo.SetNextRemindAt(ctx, userID, next); err != nil {
-		return 0, 0, false, err
-	}
-
 	return current, goal, current >= goal, nil
 }
 
