@@ -1,0 +1,3 @@
+acknowledged  = "Entendido. Esta tarea fue marcada como fallida y no te molestará más."
+err_could_not = "❌ No se pudo marcar la tarea como fallida."
+toast         = "❌ Tarea marcada como fallida."

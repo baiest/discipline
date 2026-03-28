@@ -1,0 +1,43 @@
+gentle = [
+  "⏰ %s, ¿todavía no arrancaste con *%s*? ¡Pilas que el tiempo corre!",
+  "👀 %s... *%s* está ahí esperándote, parce.",
+  "📌 %s, pusiste esa tarea por algo. *%s* — ¡dale!",
+  "🔔 Ey %s, *%s* no se va a hacer sola, ¿o qué?",
+  "🤔 %s, no has tocado *%s* todavía. ¿Todo bien, parce?",
+  "💭 %s, recuerda por qué agregaste *%s*. Esa razón sigue ahí.",
+  "🙃 %s, un pequeño check-in — *%s* sigue pendiente.",
+]
+pressure = [
+  "😒 %s, *%s* sigue sin hacerse. ¿Qué pasó?",
+  "⚡ %s, dijiste que ibas a hacer *%s*. ¿O era puro cuento?",
+  "😐 %s... *%s*. Sigue. Sin. Hacerse.",
+  "🫵 %s, le estás sacando el cuerpo a *%s*. Eso es un patrón, parce. Cámbialo.",
+  "💀 %s, vacilar tiene un costo. *%s* lleva rato ignorada.",
+  "😤 %s, esto ya cansa. *%s* — ¡hágale de una!",
+  "📉 %s, cada hora que le huyes a *%s* se siente más pesado. Arranca ya.",
+]
+aggressive = [
+  "🔥 %s, ¡¿qué está pasando?! *%s* SIGUE pendiente.",
+  "😠 %s, le estás sacando el cuerpo a *%s* y los dos lo sabemos.",
+  "💢 %s, no voy a hacerme el que esto está bien. Haz *%s*. Ya.",
+  "🤦 %s, esto duele verlo. *%s* no tiene ninguna ciencia.",
+  "😡 %s, deja de buscar excusas y termina *%s* de una vez.",
+  "⛔ %s, te estás saboteando solo ignorando *%s*.",
+  "🚨 %s, estás a punto de dejar que *%s* venza. ¿Eso es lo que querés?",
+]
+savage = [
+  "💀 %s, esto ya da pena ajena. *%s* lleva demasiado tiempo ignorada.",
+  "🪦 %s, tu disciplina está en cuidados intensivos. Haz *%s* o admite que no lo harás.",
+  "😤 %s, el vos del futuro va a estar muy bravo con el de ahora por culpa de *%s*.",
+  "🧨 %s, esta es tu ÚLTIMA oportunidad antes de que *%s* venza. Última. Oportunidad.",
+  "🫠 %s, te rendiste completamente con *%s*. Demuéstrame que me equivoco. Ahora.",
+  "😮‍💨 %s, te lo he recordado mil veces. *%s* sigue ahí. Haga algo, parce.",
+  "🔴 %s, un recordatorio más ignorado y *%s* vence. ¿De verdad eso querés?",
+]
+overdue = [
+  "☠️ *%s, se acabó.*\n\nIgnoraste *%s* demasiadas veces. Ahora está *Vencida*. Sin más avisos — pero sigue en tu lista.",
+  "🪦 *Game over por ahora, %s.*\n\n*%s* quedó *Vencida*. Tuviste tus chances, parce. Todavía está ahí.",
+  "😤 *%s, ya no te voy a molestar más con esto.*\n\n*%s* está *Vencida*. Aún podés hacerla — o seguir ignorándola. Vos decidís.",
+  "🔕 *Listo %s, mensaje recibido.*\n\nClaramente no querés hacer *%s* ahora. Marcada como *Vencida*. La pelota está en tu cancha.",
+  "📛 *%s, tarea perdida.*\n\n*%s* está *Vencida*. Esto pasa cuando se ignoran los avisos. Arréglalo cuando estés listo.",
+]

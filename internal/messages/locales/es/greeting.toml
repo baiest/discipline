@@ -1,0 +1,26 @@
+morning_with_tasks = [
+  "☀️ *¡Buenos días, %s!*\n\nUn nuevo día, una nueva oportunidad 💪\nTienes *%d* tarea(s) esperando — ¡a darle! Usa /tasks para verlas.",
+  "🌅 *¡Despierta, %s!*\n\nHoy es tu día. Tienes *%d* tarea(s) en el tablero — elige una y empieza. Los pequeños pasos ganan. 🚀",
+  "⚡ *¡Buenos días, %s!*\n\n*%d* tarea(s) te esperan. Cada una que termines hoy es un voto por la persona que quieres ser. 🏆",
+  "🌞 *¡Hola %s, buenos días!*\n\nTienes *%d* tarea(s) pendientes. Los campeones no esperan motivación — actúan y la motivación llega. ¡Vamos!",
+  "🔥 *¡Despierta, %s!*\n\n*%d* tarea(s) en tu lista hoy. La disciplina supera al talento siempre. Preséntate y hazlo realidad. 💯",
+]
+morning_no_tasks = [
+  "☀️ *¡Buenos días, %s!*\n\n¡Tu lista de tareas está limpia! 🎉 Disfruta el impulso — o agrega un nuevo reto con /addtask.",
+  "🌅 *¡Buenos días, %s!*\n\nSin tareas pendientes — ¡estás al día! Mantén esa racha. 🔥",
+  "✨ *¡Buenos días, %s!*\n\n¡Lista en cero! Tienes un gran comienzo hoy. Sigue construyendo esos hábitos 💪",
+]
+night_with_pending = [
+  "🌙 *¡Buenas noches, %s!*\n\nHoy ganaste *%d pts* 🏆 — ¡gran trabajo!\n*%d* tarea(s) siguen pendientes, pero mañana es una nueva oportunidad. Descansa bien 😴",
+  "🌙 *Hora de descansar, %s!*\n\n*+%d pts* hoy — ¡cada punto cuenta! 💪\nAún tienes *%d* tarea(s) esperando. Estarán mañana, y tú también. Duerme bien ⭐",
+  "🌙 *¡Buenas noches, %s!*\n\nHoy acumulaste *%d pts* 💰\n*%d* tarea(s) sin terminar — no te estreses, recarga esta noche y vuelve más fuerte. 🔋",
+]
+night_no_pending = [
+  "🌙 *¡Buenas noches, %s!*\n\n¡Lo aplastaste hoy — *%d pts* ganados y todas las tareas listas! 🎉 Descansa, lo mereces. 😴",
+  "🌙 *¡Día perfecto, %s!*\n\n*%d pts* en el banco y lista de tareas limpia! Estás construyendo algo grande. Dulces sueños 🌟",
+  "🌙 *¡Buenas, %s!*\n\n*%d pts* hoy y cero tareas pendientes — nivel élite 🏆 Descansa, mañana lo repites. 💤",
+]
+night_no_pending_no_points = [
+  "🌙 *¡Buenas noches, %s!*\n\nMañana es un lienzo nuevo. Descansa bien y vuelve listo para ganar puntos y completar tareas 💪 Dulces sueños. 😴",
+  "🌙 *¡Descansa, %s!*\n\nToda gran racha empieza en algún lugar. Mañana, abre /tasks y da el primer paso 🚀 ¡Buenas noches!",
+]

@@ -1,0 +1,3 @@
+acknowledged  = "Noted. This task has been marked as failed and won't bother you again."
+err_could_not = "❌ Could not mark task as failed."
+toast         = "❌ Task marked as failed."

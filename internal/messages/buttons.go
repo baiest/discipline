@@ -1,17 +1,15 @@
 package messages
 
 // Inline keyboard button labels.
-const (
-	BtnDone            = "✅ Done"
-	BtnCantDoNow       = "❌ Now I can't do the task"
-	BtnUndo            = "↩️ Undo"
-	BtnCancel          = "❌ Cancel"
-	BtnYesDone         = "✅ Yes, done!"
-	BtnStartExercise   = "▶ Start"
-	BtnSilenceExercise = "❌ Now I can't"
-	BtnPomodoroStart   = "▶ Start"
-	BtnWaterDrank      = "🥤 I drank it"
-	BtnWaterSnooze     = "⏰ Remind in 10 min"
-	BtnConfirmTask     = "✅ Crear"
-	BtnCancelTask      = "❌ Cancelar"
-)
+func BtnDone() string            { return loc.Buttons.Done }
+func BtnCantDoNow() string       { return loc.Buttons.CantDoNow }
+func BtnUndo() string            { return loc.Buttons.Undo }
+func BtnCancel() string          { return loc.Buttons.Cancel }
+func BtnYesDone() string         { return loc.Buttons.YesDone }
+func BtnStartExercise() string   { return loc.Buttons.StartExercise }
+func BtnSilenceExercise() string { return loc.Buttons.SilenceExercise }
+func BtnPomodoroStart() string   { return loc.Buttons.PomodoroStart }
+func BtnWaterDrank() string      { return loc.Buttons.WaterDrank }
+func BtnWaterSnooze() string     { return loc.Buttons.WaterSnooze }
+func BtnConfirmTask() string     { return loc.Buttons.ConfirmTask }
+func BtnCancelTask() string      { return loc.Buttons.CancelTask }

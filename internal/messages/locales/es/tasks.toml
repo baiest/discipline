@@ -1,0 +1,7 @@
+reminder         = "⏰ *Recordatorio de tarea*\n\n%s"
+empty            = "✅ ¡No hay tareas pendientes! Buen trabajo."
+header           = "📋 *Tareas Pendientes:*\n\n"
+footer           = "\n_Completar tarea: /tasks done <pos> · Ver completadas: /tasks undo_"
+no_recent        = "No hay tareas completadas en los últimos 3 días."
+recent_header    = "↩️ *Completadas recientemente*\n\n"
+invalid_position = "❌ Posición inválida — usa el número que aparece en /tasks"

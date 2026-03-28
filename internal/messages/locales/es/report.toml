@@ -1,0 +1,2 @@
+weekly     = "📈 *Reporte Semanal — %s*\n\n🏆 Total: *%d pts*  |  Esta semana: *+%d pts*\n🔥 Racha: *%d días*\n\n*Tareas esta semana:*\n  ✅ Completadas: *%d*\n  ⏳ Pendientes: *%d*\n  ❗ Vencidas: *%d*\n\n*Hábitos esta semana:*\n  💧 Agua: *%d vasos*\n  🏃 Ejercicio: *%d sesiones*\n  🍅 Pomodoro: *%d bloques*\n"
+weekly_job = "📊 *Resumen Semanal de %s*\n\n🏆 Puntos totales: *%d*\n📅 Puntos esta semana: *%d*\n🔥 Racha: *%d días*\n\n✅ Completadas: %d | ⏳ Pendientes: %d | ❗ Vencidas: %d"

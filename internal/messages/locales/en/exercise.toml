@@ -1,0 +1,2 @@
+reminder = "🏃 *Exercise time*\n\n%d minute workout"
+complete  = "🎉 *Workout completed\\!*\n\n%d minutes done\\. \\+%d points\\!"

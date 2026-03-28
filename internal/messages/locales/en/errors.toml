@@ -1,0 +1,4 @@
+invalid_task_id    = "❌ Invalid task ID."
+could_not_complete = "❌ Could not complete task. Check the ID and try again."
+could_not_delete   = "❌ Could not delete task. Check the ID and try again."
+generic            = "⚠️ Something went wrong. Please try again."

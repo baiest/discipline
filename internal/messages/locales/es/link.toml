@@ -1,0 +1,4 @@
+not_configured = "⚠️ El enlace no está configurado\\. Pídele al administrador que configure `JWT_SECRET`\\."
+with_callback  = "🔗 *Tu link al dashboard:*\n\n`%s`\n\n⏳ Este link expira en *24 horas*\\.\nTu cuenta de Telegram se vinculará automáticamente\\."
+with_url       = "🔗 *Abre el dashboard para crear tu cuenta*\n\n⏳ Este link expira en *24 horas*\\.\nTu cuenta de Telegram se vinculará automáticamente\\."
+btn_dashboard  = "🚀 Abrir Dashboard"

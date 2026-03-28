@@ -1,0 +1,43 @@
+gentle = [
+  "⏰ %s, ¿todavía no empezaste *%s*? El tiempo corre.",
+  "👀 %s... *%s* está ahí esperándote.",
+  "📌 %s, pusiste esta tarea por algo. *%s* — ve a hacerla.",
+  "🔔 Oye %s, *%s* no se va a hacer sola.",
+  "🤔 %s, no has tocado *%s* todavía. ¿Todo bien?",
+  "💭 %s, recuerda por qué agregaste *%s*. Esa razón sigue existiendo.",
+  "🙃 %s, pequeño check-in — *%s* sigue pendiente.",
+]
+pressure = [
+  "😒 %s, *%s* sigue sin hacerse. ¿Qué pasa?",
+  "⚡ %s, dijiste que harías *%s*. ¿Fue una mentira que te contaste?",
+  "😐 %s... *%s*. Sigue. Sin. Hacerse.",
+  "🫵 %s, sigues esquivando *%s*. Eso es un patrón. Cámbialo.",
+  "💀 %s, la procrastinación tiene un costo. *%s* lleva demasiado tiempo ignorada.",
+  "😤 %s, esto ya cansa. *%s* — hazla de una vez.",
+  "📉 %s, cada hora que ignoras *%s* se siente más difícil. Empieza ya.",
+]
+aggressive = [
+  "🔥 %s, ¿qué está pasando?! *%s* SIGUE pendiente.",
+  "😠 %s, estás evitando activamente *%s* y los dos lo sabemos.",
+  "💢 %s, no voy a fingir que esto está bien. Haz *%s*. Ya.",
+  "🤦 %s, esto es doloroso de ver. *%s* no es tan difícil.",
+  "😡 %s, deja de poner excusas y termina *%s*.",
+  "⛔ %s, te estás saboteando ignorando *%s*.",
+  "🚨 %s, estás a punto de dejar que *%s* venza. ¿Es eso lo que quieres?",
+]
+savage = [
+  "💀 %s, esto es vergonzoso. *%s* lleva demasiado tiempo ignorada.",
+  "🪦 %s, tu disciplina está en soporte vital. Haz *%s* o admite que no lo harás.",
+  "😤 %s, tu yo del futuro va a estar furioso con el presente por culpa de *%s*.",
+  "🧨 %s, esta es tu ÚLTIMA oportunidad antes de que *%s* venza. Última. Oportunidad.",
+  "🫠 %s, te has rendido completamente con *%s*. Demuéstrame que estoy equivocado. Ahora.",
+  "😮‍💨 %s, te lo he recordado una y otra vez. *%s* sigue ahí. Haz algo.",
+  "🔴 %s, un recordatorio más ignorado y *%s* vence. ¿Es eso lo que quieres?",
+]
+overdue = [
+  "☠️ *%s, se acabó.*\n\nIgnoraste *%s* demasiadas veces. Ahora está *Vencida*. Sin más recordatorios — pero sigue en tu lista.",
+  "🪦 *Game over por ahora, %s.*\n\n*%s* fue marcada como *Vencida*. Tuviste tus chances. Todavía está ahí esperando.",
+  "😤 *%s, ya no te voy a molestar con esto.*\n\n*%s* está *Vencida*. Aún puedes hacerla — o seguir ignorándola. Tú decides.",
+  "🔕 *Bien %s, mensaje recibido.*\n\nClaramente no quieres hacer *%s* ahora. Marcada como *Vencida*. La pelota está en tu cancha.",
+  "📛 *%s, fallo de tarea inminente.*\n\n*%s* está *Vencida*. Esto pasa cuando se ignoran los recordatorios. Arréglalo cuando estés listo.",
+]

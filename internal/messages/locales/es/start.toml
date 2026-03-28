@@ -1,0 +1,1 @@
+welcome = "👋 ¡Bienvenido, *%s*\\!\n\nSoy tu *Discipline Bot* — registra hábitos, completa tareas y gana puntos\\.\n\n*Comandos:*\n/tasks — ver tus tareas pendientes\n/status — tus puntos y racha\n/done `<id>` — marcar una tarea como completada\n/report — resumen semanal"

@@ -1,0 +1,2 @@
+reminder = "🏃 *Hora de ejercitar*\n\n%d minutos de entrenamiento"
+complete  = "🎉 *¡Entrenamiento completado\\!*\n\n%d minutos listos\\. \\+%d puntos\\!"
