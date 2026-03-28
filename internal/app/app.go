@@ -48,6 +48,7 @@ func New(cfg *config.Config) (*App, error) {
 	progRepo := sqliterepo.NewProgressRepository(db)
 	hydrationRepo := sqliterepo.NewHydrationRepository(db)
 	exerciseRepo := sqliterepo.NewExerciseSessionRepository(db)
+	readingRepo := sqliterepo.NewReadingSessionRepository(db)
 	pomodoroRepo := sqliterepo.NewPomodoroRepository(db)
 	notifRepo := sqliterepo.NewNotificationRepository(db)
 
@@ -61,6 +62,7 @@ func New(cfg *config.Config) (*App, error) {
 	reportSvc := services.NewReportService(userRepo, taskRepo, progRepo)
 	hydrationSvc := services.NewHydrationService(hydrationRepo)
 	exerciseSvc := services.NewExerciseService(exerciseRepo)
+	readingSvc := services.NewReadingService(readingRepo)
 	pomodoroSvc := services.NewPomodoroService(pomodoroRepo, pointsSvc)
 
 	// ── Telegram bot ──────────────────────────────────────────────────────────
@@ -93,6 +95,7 @@ func New(cfg *config.Config) (*App, error) {
 	doneCmd := commands.NewDoneCommand(bot, userSvc, taskSvc)
 	registry.Register(commands.NewWaterCommand(bot, userSvc, hydrationSvc, pointsSvc, loc))
 	registry.Register(commands.NewExerciseCommand(bot, userSvc, exerciseSvc, pointsSvc, loc))
+	registry.Register(commands.NewReadingCommand(bot, userSvc, readingSvc, pointsSvc, loc))
 	registry.Register(commands.NewPomodoroCommand(bot, userSvc, pomodoroSvc))
 	registry.Register(commands.NewLinkCommand(bot, cfg.JWTSecret, cfg.AuthPublicURL, cfg.LoginFlowMode))
 
@@ -106,6 +109,7 @@ func New(cfg *config.Config) (*App, error) {
 		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
 		{Command: "water", Description: "Set daily hydration goal — /water <glasses>"},
 		{Command: "exercise", Description: "Manage exercise sessions — /exercise add|remove|enable|disable"},
+		{Command: "reading", Description: "Manage reading sessions — /reading add|remove|enable|disable"},
 		{Command: "pomodoro", Description: "Start a pomodoro session — /pomodoro <duration>"},
 		{Command: "login", Description: "Get a link to access the dashboard"},
 	}); err != nil {
@@ -129,6 +133,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Exercise callbacks.
 	router.RegisterCallback("exercise_start:", commands.NewExerciseStartHandler(bot, userSvc, exerciseSvc))
 	router.RegisterCallback("exercise_skip:", commands.NewExerciseSkipHandler(bot, userSvc, exerciseSvc))
+	// Reading callbacks.
+	router.RegisterCallback("reading_start:", commands.NewReadingStartHandler(bot, userSvc, readingSvc))
+	router.RegisterCallback("reading_skip:", commands.NewReadingSkipHandler(bot, userSvc, readingSvc))
 	// Pomodoro callbacks.
 	router.RegisterCallback("pomodoro_start:", commands.NewPomodoroStartHandler(bot, userSvc, pomodoroSvc))
 	bot.SetHandler(router.Handle)
@@ -170,6 +177,10 @@ func New(cfg *config.Config) (*App, error) {
 	}
 	if err := sched.Register("exercise_job", "* * * * *",
 		jobs.ExerciseJob(bot, userSvc, exerciseSvc, pointsSvc, loc, appNotifier)); err != nil {
+		return nil, err
+	}
+	if err := sched.Register("reading_job", "* * * * *",
+		jobs.ReadingJob(bot, userSvc, readingSvc, pointsSvc, loc, appNotifier)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("pomodoro_ticker", "* * * * *",
