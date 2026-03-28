@@ -10,7 +10,7 @@ import (
 	"github.com/baiest/discipline/internal/domain"
 )
 
-const taskColumns = `id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, undo_expires_at, created_at, updated_at`
+const taskColumns = `id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, undo_expires_at, last_message_id, created_at, updated_at`
 
 type taskRepository struct {
 	db  *sql.DB
@@ -127,6 +127,11 @@ func (r *taskRepository) FindOverdue(ctx context.Context, before time.Time) ([]*
 		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND due_at IS NOT NULL AND due_at < ?`, fmtTime(before))
 }
 
+func (r *taskRepository) FindExistingOverdue(ctx context.Context) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'overdue'`)
+}
+
 func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...any) ([]*domain.Task, error) {
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -180,6 +185,22 @@ func (r *taskRepository) MarkOverdue(ctx context.Context, taskID int64) error {
 	return err
 }
 
+func (r *taskRepository) SetLastMessageID(ctx context.Context, taskID int64, messageID int) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks SET last_message_id = ?, updated_at = ? WHERE id = ?`,
+		messageID, fmtTime(time.Now().UTC()), taskID,
+	)
+	return err
+}
+
+func (r *taskRepository) ClearLastMessageID(ctx context.Context, taskID int64) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks SET last_message_id = NULL, updated_at = ? WHERE id = ?`,
+		fmtTime(time.Now().UTC()), taskID,
+	)
+	return err
+}
+
 func (r *taskRepository) MarkFailed(ctx context.Context, taskID, userID int64) error {
 	_, err := r.db.ExecContext(ctx,
 		`UPDATE tasks SET status = 'failed', updated_at = ? WHERE id = ? AND user_id = ? AND status = 'pending'`,
@@ -206,8 +227,11 @@ func (r *taskRepository) ReopenIfDone(ctx context.Context, taskID, userID int64)
 }
 
 func (r *taskRepository) ReviveOverdue(ctx context.Context) (int64, error) {
+	// Revive overdue tasks AND failed recurring tasks so they get a fresh chance
+	// on the next cycle.
 	overdue, err := r.queryTasks(ctx,
-		`SELECT `+taskColumns+` FROM tasks WHERE status = 'overdue'`)
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'overdue'
+		 OR (status = 'failed' AND recurrence != '')`)
 	if err != nil {
 		return 0, fmt.Errorf("revive overdue tasks: fetch: %w", err)
 	}
@@ -283,7 +307,7 @@ func scanTask(s scanner) (*domain.Task, error) {
 	t := &domain.Task{}
 	err := s.Scan(
 		&t.ID, &t.UserID, &t.Title, &t.Description, &t.Points,
-		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.RemindedAt, &t.NagCount, &t.UndoExpiresAt, &t.CreatedAt, &t.UpdatedAt,
+		&t.Status, &t.Recurrence, &t.DueAt, &t.CompletedAt, &t.RemindedAt, &t.NagCount, &t.UndoExpiresAt, &t.LastMessageID, &t.CreatedAt, &t.UpdatedAt,
 	)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
