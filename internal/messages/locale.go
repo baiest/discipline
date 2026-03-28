@@ -56,6 +56,7 @@ type errorsLocale struct {
 	CouldNotComplete string `toml:"could_not_complete"`
 	CouldNotDelete   string `toml:"could_not_delete"`
 	Generic          string `toml:"generic"`
+	UnknownCommand   string `toml:"unknown_command"`
 }
 
 type tasksLocale struct {

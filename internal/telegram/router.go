@@ -2,6 +2,8 @@ package telegram
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"log"
 	"strings"
 
@@ -44,14 +46,19 @@ func (r *Router) Handle(ctx context.Context, update tgbotapi.Update) error {
 	case update.Message != nil && update.Message.IsCommand():
 		name := update.Message.Command()
 		if err := r.commands.Execute(ctx, name, update); err != nil {
-			log.Printf("router: command /%s error: %v", name, err)
-			errSend := r.sender.Send(ctx, tgbotapi.NewMessage(update.Message.Chat.ID,
-				messages.ErrGeneric()))
-
-			if errSend != nil {
+			var reply tgbotapi.MessageConfig
+			if errors.Is(err, messages.ErrUnknownCommand) {
+				msg := tgbotapi.NewMessage(update.Message.Chat.ID,
+					fmt.Sprintf(messages.ErrUnknownCommandMsg(), name))
+				msg.ParseMode = "Markdown"
+				reply = msg
+			} else {
+				log.Printf("router: command /%s error: %v", name, err)
+				reply = tgbotapi.NewMessage(update.Message.Chat.ID, messages.ErrGeneric())
+			}
+			if errSend := r.sender.Send(ctx, reply); errSend != nil {
 				log.Printf("router: failed to send error message: %v", errSend)
 			}
-
 			return err
 		}
 

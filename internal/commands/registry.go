@@ -6,7 +6,10 @@ import (
 	"log"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
+
+	"github.com/baiest/discipline/internal/messages"
 )
+
 
 // Registry maps command names to their handlers and satisfies telegram.CommandExecutor.
 type Registry struct {
@@ -38,7 +41,7 @@ func (r *Registry) Execute(ctx context.Context, name string, update tgbotapi.Upd
 	cmd := r.commands[name]
 	if cmd == nil {
 		log.Printf("commands: unknown command /%s", name)
-		return nil
+		return fmt.Errorf("%w: /%s", messages.ErrUnknownCommand, name)
 	}
 	return cmd.Execute(ctx, update)
 }
