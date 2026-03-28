@@ -3,14 +3,16 @@
 class Env {
   // Development (local machine on LAN)
   // static const String authBaseUrl = 'http://192.168.1.6:8081';
-  // static const String apiBaseUrl = 'http://192.168.1.6:8090';
+  // static const String apiBaseUrl = 'http://192.168.1.6:8080';
+  // static const String wsBaseUrl = 'ws://192.168.1.6:8080';
 
-  // Production (VPS direct access)
-  static const String authBaseUrl = 'http://143.110.230.104:8081';
-  static const String apiBaseUrl = 'http://143.110.230.104:8090';
-  static const String wsBaseUrl = 'ws://143.110.230.104:8090';
+  // Production (Cloudflare Tunnel + notipline.win domain)
+  static const String authBaseUrl = 'https://auth.notipline.win';
+  static const String apiBaseUrl = 'https://api.notipline.win';
+  static const String wsBaseUrl = 'wss://api.notipline.win';
 
   // Staging (uncomment to use)
-  // static const String authBaseUrl = 'https://staging.discipline.com:8081';
-  // static const String apiBaseUrl = 'https://staging.discipline.com:8090';
+  // static const String authBaseUrl = 'https://staging.notipline.win';
+  // static const String apiBaseUrl = 'https://staging.notipline.win';
+  // static const String wsBaseUrl = 'wss://staging.notipline.win';
 }
