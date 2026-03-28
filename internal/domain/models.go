@@ -83,3 +83,19 @@ type Report struct {
 	WeeklyPomodoroBlocks   int
 	GeneratedAt            time.Time
 }
+
+// ReadingSession represents a scheduled daily reading habit.
+type ReadingSession struct {
+	ID               int64
+	UserID           int64
+	Name             string
+	ReadingTime      string    // HH:MM
+	DurationMinutes  int
+	Enabled          bool
+	NextRemindAt     *time.Time
+	LastRemindedAt   *time.Time
+	ReadingStartedAt *time.Time
+	LastCompletedAt  *time.Time
+	CreatedAt        time.Time
+	UpdatedAt        time.Time
+}

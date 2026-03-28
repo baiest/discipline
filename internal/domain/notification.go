@@ -12,6 +12,8 @@ const (
 	EventHydrationReminder NotificationEventType = "hydration_reminder"
 	EventExerciseReminder NotificationEventType = "exercise_reminder"
 	EventExerciseComplete NotificationEventType = "exercise_complete"
+	EventReadingReminder  NotificationEventType = "reading_reminder"
+	EventReadingComplete  NotificationEventType = "reading_complete"
 	EventPomodoroPhase    NotificationEventType = "pomodoro_phase"
 	EventPointsUpdate     NotificationEventType = "points_update"
 	EventDailyReminder    NotificationEventType = "daily_reminder"
