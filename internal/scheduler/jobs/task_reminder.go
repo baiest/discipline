@@ -54,8 +54,11 @@ func TaskReminderJob(
 				),
 			)
 
-			if err := sender.Send(ctx, msg); err != nil {
+			sent, err := sender.SendMessage(ctx, msg)
+			if err != nil {
 				log.Printf("task reminder job: send to user %d: %v", user.ID, err)
+			} else if err := tasks.SetLastMessageID(ctx, task.ID, sent.MessageID); err != nil {
+				log.Printf("task reminder job: store message id task %d: %v", task.ID, err)
 			}
 
 			if notif != nil {
