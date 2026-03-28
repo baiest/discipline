@@ -56,6 +56,10 @@ type Config struct {
 	// after a task is marked done. Default: 2.
 	// Set via UNDO_EXPIRES_MINUTES=2
 	UndoExpiresMinutes int
+	// Locale is the BCP-47 language tag used for all bot messages.
+	// Supported values: "en", "es", "es-CO". Default: "es".
+	// Set via LOCALE=es-CO
+	Locale string
 }
 
 // Load reads configuration from environment variables and validates required fields.
@@ -186,6 +190,15 @@ func Load() (*Config, error) {
 		undoExpiresMinutes = v
 	}
 
+	locale := os.Getenv("LOCALE")
+	if locale == "" {
+		locale = "es"
+	}
+	validLocales := map[string]bool{"en": true, "es": true, "es-CO": true}
+	if !validLocales[locale] {
+		return nil, fmt.Errorf("LOCALE %q is not supported (valid: en, es, es-CO)", locale)
+	}
+
 	return &Config{
 		TelegramToken:      token,
 		DatabaseURL:        dbURL,
@@ -204,5 +217,6 @@ func Load() (*Config, error) {
 		SleepStartHour:     sleepStartHour,
 		SleepEndHour:       sleepEndHour,
 		UndoExpiresMinutes: undoExpiresMinutes,
+		Locale:             locale,
 	}, nil
 }
