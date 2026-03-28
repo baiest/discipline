@@ -113,7 +113,8 @@ internal class TtsPlayer(
     private fun speakNext() {
         if (queue.isEmpty() || isSpeaking) return
         val text = queue.poll() ?: return
-        queued.remove(sha256(text))
+        val hash = sha256(text)
+        // Keep hash in queued until playback completes to block duplicates during synthesis.
 
         isSpeaking = true
         acquireWakeLock()
@@ -122,8 +123,9 @@ internal class TtsPlayer(
         executor.execute {
             val file = trySynthesize(text)
             if (file != null) {
-                mainHandler.post { playFile(file) }
+                mainHandler.post { playFile(file, hash) }
             } else {
+                queued.remove(hash)
                 isSpeaking = false
                 mainHandler.postDelayed({ speakNext() }, TtsConstants.QUEUE_DELAY_MS)
             }
@@ -144,9 +146,10 @@ internal class TtsPlayer(
         return null
     }
 
-    private fun playFile(file: File) {
+    private fun playFile(file: File, hash: String) {
         if (isStopped) {
             Log.d(TAG, "Playback skipped — stopped while synthesizing")
+            queued.remove(hash)
             isSpeaking = false
             return
         }
@@ -159,6 +162,7 @@ internal class TtsPlayer(
                 setOnCompletionListener {
                     it.release()
                     mediaPlayer = null
+                    queued.remove(hash)
                     isSpeaking  = false
                     if (queue.isEmpty()) {
                         abandonAudioFocus()
@@ -170,6 +174,7 @@ internal class TtsPlayer(
                     Log.e(TAG, "MediaPlayer error: what=$what extra=$extra")
                     release()
                     mediaPlayer = null
+                    queued.remove(hash)
                     isSpeaking  = false
                     mainHandler.postDelayed({ speakNext() }, TtsConstants.QUEUE_DELAY_MS)
                     true
@@ -179,6 +184,7 @@ internal class TtsPlayer(
             Log.d(TAG, "Playing: ${file.name}")
         } catch (e: Exception) {
             Log.e(TAG, "playFile error: ${e.message}")
+            queued.remove(hash)
             isSpeaking = false
             mainHandler.postDelayed({ speakNext() }, TtsConstants.QUEUE_DELAY_MS)
         }
