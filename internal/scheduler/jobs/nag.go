@@ -53,6 +53,21 @@ func NagJob(
 				continue
 			}
 
+			// Remove buttons from the previous reminder/nag so stale buttons don't linger.
+			if task.LastMessageID != nil {
+				edit := tgbotapi.NewEditMessageReplyMarkup(
+					user.TelegramID,
+					*task.LastMessageID,
+					tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}},
+				)
+				if err := sender.Send(ctx, edit); err != nil {
+					log.Printf("nag job: clear buttons on message %d: %v", *task.LastMessageID, err)
+				}
+				if err := tasks.ClearLastMessageID(ctx, task.ID); err != nil {
+					log.Printf("nag job: clear last message id task %d: %v", task.ID, err)
+				}
+			}
+
 			var msg tgbotapi.MessageConfig
 			if isOverdue {
 				msg = telegram.NewTTSMessage(user.TelegramID, messages.TaskOverdue(user.FirstName, task.Title))
@@ -69,8 +84,13 @@ func NagJob(
 				)
 			}
 
-			if err := sender.Send(ctx, msg); err != nil {
+			sent, err := sender.SendMessage(ctx, msg)
+			if err != nil {
 				log.Printf("nag job: send to user %d: %v", user.ID, err)
+			} else if !isOverdue {
+				if err := tasks.SetLastMessageID(ctx, task.ID, sent.MessageID); err != nil {
+					log.Printf("nag job: store message id task %d: %v", task.ID, err)
+				}
 			}
 
 			if notif != nil {
