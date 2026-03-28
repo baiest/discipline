@@ -65,8 +65,8 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 	reply := tgbotapi.NewMessage(chatID, preview)
 	reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnConfirmTask, "confirm_task:"),
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnCancelTask, "cancel_task:"),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnConfirmTask(), "confirm_task:"),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnCancelTask(), "cancel_task:"),
 		),
 	)
 	return c.sender.Send(ctx, reply)
@@ -83,13 +83,13 @@ func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, t
 
 		rawArgs, ok := extractArgs(cb.Message.Text)
 		if !ok {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrRead)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrRead())
 			return nil
 		}
 
 		input, err := parseAddTask(rawArgs, loc)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrParse)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrParse())
 			return nil
 		}
 
@@ -109,7 +109,7 @@ func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, t
 		if err := sender.Send(ctx, edited); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, messages.AddTaskConfirm)
+		return sender.AnswerCallback(ctx, cb.ID, messages.AddTaskConfirm())
 	}
 }
 
@@ -127,7 +127,7 @@ func NewCancelTaskHandler(sender telegram.Sender) telegram.Handler {
 		if err := sender.Send(ctx, edited); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, messages.AddTaskCancelled)
+		return sender.AnswerCallback(ctx, cb.ID, messages.AddTaskCancelled())
 	}
 }
 
@@ -278,7 +278,7 @@ func parseTimeOnDate(s string, base time.Time, loc *time.Location) (time.Time, b
 
 func formatPreview(input *services.CreateTaskInput, rawArgs string, loc *time.Location) string {
 	lines := []string{
-		messages.AddTaskPreviewHeader,
+		messages.AddTaskPreviewHeader(),
 		fmt.Sprintf("📝 %s", input.Title),
 		fmt.Sprintf("🏆 %d pts", input.Points),
 	}

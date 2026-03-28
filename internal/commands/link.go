@@ -60,7 +60,7 @@ func (c *linkCommand) Execute(ctx context.Context, update tgbotapi.Update) error
 		reply.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 			tgbotapi.NewInlineKeyboardRow(
 				tgbotapi.InlineKeyboardButton{
-					Text: messages.LinkBtnDashboard,
+					Text: messages.LinkBtnDashboard(),
 					URL:  &url,
 				},
 			),

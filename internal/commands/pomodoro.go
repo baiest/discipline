@@ -78,7 +78,7 @@ func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService,
 
 		var sessionID int64
 		if _, err := fmt.Sscanf(cb.Data, "pomodoro_start:%d", &sessionID); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.PomodoroErrInvalid)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.PomodoroErrInvalid())
 			return nil
 		}
 
@@ -93,7 +93,7 @@ func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService,
 			return nil
 		}
 
-		_ = sender.AnswerCallback(ctx, cb.ID, messages.PomodoroFocusToast)
+		_ = sender.AnswerCallback(ctx, cb.ID, messages.PomodoroFocusToast())
 
 		// Edit the Start button message to remove the button.
 		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
@@ -106,7 +106,7 @@ func NewPomodoroStartHandler(sender telegram.Sender, users services.UserService,
 func pomodoroStartKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
 	return tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnPomodoroStart, fmt.Sprintf("pomodoro_start:%d", sessionID)),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnPomodoroStart(), fmt.Sprintf("pomodoro_start:%d", sessionID)),
 		),
 	)
 }

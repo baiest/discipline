@@ -167,7 +167,7 @@ func NewExerciseStartHandler(sender telegram.Sender, users services.UserService,
 
 		sessionID, err := strconv.ParseInt(strings.TrimPrefix(cb.Data, "exercise_start:"), 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrInvalidSession)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrInvalidSession())
 			return nil
 		}
 
@@ -176,12 +176,12 @@ func NewExerciseStartHandler(sender telegram.Sender, users services.UserService,
 			return err
 		}
 		if session == nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrSessionNotFound)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrSessionNotFound())
 			return nil
 		}
 
 		if err := exercise.StartSession(ctx, sessionID); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrGeneric)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrGeneric())
 			return err
 		}
 
@@ -191,7 +191,7 @@ func NewExerciseStartHandler(sender telegram.Sender, users services.UserService,
 		if err := sender.Send(ctx, edit); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, messages.ExerciseGoToast)
+		return sender.AnswerCallback(ctx, cb.ID, messages.ExerciseGoToast())
 	}
 }
 
@@ -204,7 +204,7 @@ func NewExerciseSkipHandler(sender telegram.Sender, users services.UserService, 
 
 		sessionID, err := strconv.ParseInt(strings.TrimPrefix(cb.Data, "exercise_skip:"), 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrInvalidSession)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.ExerciseErrInvalidSession())
 			return nil
 		}
 
@@ -215,6 +215,6 @@ func NewExerciseSkipHandler(sender telegram.Sender, users services.UserService, 
 		edit.ParseMode = tgbotapi.ModeMarkdownV2
 		_ = sender.Send(ctx, edit)
 
-		return sender.AnswerCallback(ctx, cb.ID, messages.ExerciseSeeYouToast)
+		return sender.AnswerCallback(ctx, cb.ID, messages.ExerciseSeeYouToast())
 	}
 }

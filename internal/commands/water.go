@@ -73,7 +73,7 @@ func (c *waterCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 
 	goal, err := strconv.Atoi(args[0])
 	if err != nil || goal < 1 {
-		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.WaterErrInvalidNumber))
+		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.WaterErrInvalidNumber()))
 	}
 
 	if err := c.hydration.SetGoal(ctx, user.ID, goal); err != nil {
@@ -102,7 +102,7 @@ func NewWaterDrankHandler(sender telegram.Sender, users services.UserService, hy
 		today := time.Now().In(loc).Format("2006-01-02")
 		current, goal, goalReached, err := hydration.DrinkGlass(ctx, user.ID, today)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.WaterErrTracking)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.WaterErrTracking())
 			return err
 		}
 
@@ -142,7 +142,7 @@ func NewWaterSnoozeHandler(sender telegram.Sender, users services.UserService, h
 		}
 
 		if err := hydration.SnoozeReminder(ctx, user.ID, 10); err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.WaterErrGeneric)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.WaterErrGeneric())
 			return err
 		}
 
@@ -150,6 +150,6 @@ func NewWaterSnoozeHandler(sender telegram.Sender, users services.UserService, h
 			tgbotapi.InlineKeyboardMarkup{InlineKeyboard: [][]tgbotapi.InlineKeyboardButton{}})
 		_ = sender.Send(ctx, edit)
 
-		return sender.AnswerCallback(ctx, cb.ID, messages.WaterReminderToast)
+		return sender.AnswerCallback(ctx, cb.ID, messages.WaterReminderToast())
 	}
 }

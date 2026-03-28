@@ -37,7 +37,7 @@ func NewDonePreviewHandler(
 		rawID := strings.TrimPrefix(cb.Data, "done_preview:")
 		taskID, err := strconv.ParseInt(rawID, 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID())
 			return nil
 		}
 
@@ -59,7 +59,7 @@ func NewDonePreviewHandler(
 			}
 		}
 		if task == nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrNotFound)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrNotFound())
 			return nil
 		}
 
@@ -85,7 +85,7 @@ func NewDoneConfirmHandler(
 		rawID := strings.TrimPrefix(cb.Data, "done_confirm:")
 		taskID, err := strconv.ParseInt(rawID, 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID())
 			return nil
 		}
 
@@ -96,16 +96,16 @@ func NewDoneConfirmHandler(
 
 		task, err := tasks.CompleteTask(ctx, taskID, user.ID)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrCouldNotComplete)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrCouldNotComplete())
 			return err
 		}
 
-		_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneTaskDone)
+		_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneTaskDone())
 		edit := tgbotapi.NewEditMessageTextAndMarkup(chatID, cb.Message.MessageID,
 			messages.DoneCompleted(task.Title, task.Points),
 			tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData(messages.BtnUndo, fmt.Sprintf("undo:%d", task.ID)),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnUndo(), fmt.Sprintf("undo:%d", task.ID)),
 				),
 			),
 		)
@@ -122,11 +122,11 @@ func NewDoneCancelHandler(sender telegram.Sender) telegram.Handler {
 		cb := update.CallbackQuery
 		chatID := cb.Message.Chat.ID
 
-		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, messages.DoneCancelled)
+		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID, messages.DoneCancelled())
 		if err := sender.Send(ctx, edit); err != nil {
 			return err
 		}
-		return sender.AnswerCallback(ctx, cb.ID, messages.DoneCancelledToast)
+		return sender.AnswerCallback(ctx, cb.ID, messages.DoneCancelledToast())
 	}
 }
 
@@ -149,7 +149,7 @@ func NewUndoHandler(
 		rawID := strings.TrimPrefix(cb.Data, "undo:")
 		taskID, err := strconv.ParseInt(rawID, 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID())
 			return nil
 		}
 
@@ -163,11 +163,11 @@ func NewUndoHandler(
 		// will clear undo_expires_at.
 		tempTask, err := tasks.FindByID(ctx, taskID)
 		if err != nil || tempTask == nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrTaskNotFound)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrTaskNotFound())
 			return err
 		}
 		if tempTask.UserID != user.ID {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrNotYours)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrNotYours())
 			return nil
 		}
 		if tempTask.UndoExpiresAt != nil && time.Now().UTC().After(*tempTask.UndoExpiresAt) {
@@ -177,11 +177,11 @@ func NewUndoHandler(
 
 		task, err := tasks.ReopenTask(ctx, taskID, user.ID)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrCouldNotUndo)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrCouldNotUndo())
 			return err
 		}
 
-		_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneUndoneToast)
+		_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneUndoneToast())
 		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
 			messages.DoneUndone(task.Title, task.Points))
 		return sender.Send(ctx, edit)
@@ -205,7 +205,7 @@ func NewUndoHistoryHandler(
 		rawID := strings.TrimPrefix(cb.Data, "undo_history:")
 		taskID, err := strconv.ParseInt(rawID, 10, 64)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrInvalidID())
 			return nil
 		}
 
@@ -217,21 +217,21 @@ func NewUndoHistoryHandler(
 		// Fetch the task to verify ownership (but no time validation).
 		tempTask, err := tasks.FindByID(ctx, taskID)
 		if err != nil || tempTask == nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrTaskNotFound)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrTaskNotFound())
 			return err
 		}
 		if tempTask.UserID != user.ID {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrNotYours)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrNotYours())
 			return nil
 		}
 
 		task, err := tasks.ReopenTask(ctx, taskID, user.ID)
 		if err != nil {
-			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrCouldNotUndo)
+			_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneErrCouldNotUndo())
 			return err
 		}
 
-		_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneUndoneToast)
+		_ = sender.AnswerCallback(ctx, cb.ID, messages.DoneUndoneToast())
 		edit := tgbotapi.NewEditMessageText(chatID, cb.Message.MessageID,
 			messages.DoneUndone(task.Title, task.Points))
 		return sender.Send(ctx, edit)
@@ -304,7 +304,7 @@ func (c *doneDirectCommand) Execute(ctx context.Context, update tgbotapi.Update)
 		// Callback buttons embed the real task ID directly.
 		taskID, err = strconv.ParseInt(rawID, 10, 64)
 		if err != nil {
-			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrInvalidTaskID))
+			return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrInvalidTaskID()))
 		}
 	} else {
 		// Text command: resolve 1-based positional index from the pending list.
@@ -316,19 +316,19 @@ func (c *doneDirectCommand) Execute(ctx context.Context, update tgbotapi.Update)
 
 	task, err := c.tasks.CompleteTask(ctx, taskID, user.ID)
 	if err != nil {
-		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrCouldNotComplete))
+		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrCouldNotComplete()))
 		return err
 	}
 
 	successText := messages.DoneCompleted(task.Title, task.Points)
 	undoMarkup := tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnUndo, fmt.Sprintf("undo:%d", task.ID)),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnUndo(), fmt.Sprintf("undo:%d", task.ID)),
 		),
 	)
 
 	if callbackID != "" {
-		_ = c.sender.AnswerCallback(ctx, callbackID, messages.DoneTaskDone)
+		_ = c.sender.AnswerCallback(ctx, callbackID, messages.DoneTaskDone())
 		edit := tgbotapi.NewEditMessageTextAndMarkup(chatID, update.CallbackQuery.Message.MessageID,
 			successText, undoMarkup)
 		return c.sender.Send(ctx, edit)
@@ -361,8 +361,8 @@ func sendDoneConfirmationMsg(ctx context.Context, sender telegram.Sender, chatID
 	msg.ParseMode = tgbotapi.ModeMarkdown
 	msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnYesDone, fmt.Sprintf("done_confirm:%d", task.ID)),
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnCancel, "done_cancel:"),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnYesDone(), fmt.Sprintf("done_confirm:%d", task.ID)),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnCancel(), "done_cancel:"),
 		),
 	)
 	return sender.Send(ctx, msg)

@@ -47,7 +47,7 @@ func (c *delTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 	}
 
 	if err := c.tasks.DeleteTask(ctx, taskID, user.ID); err != nil {
-		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrCouldNotDelete))
+		_ = c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.ErrCouldNotDelete()))
 		return err
 	}
 

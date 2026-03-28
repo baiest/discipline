@@ -119,8 +119,8 @@ func ExerciseJob(
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
 				tgbotapi.NewInlineKeyboardRow(
-					tgbotapi.NewInlineKeyboardButtonData(messages.BtnStartExercise, fmt.Sprintf("exercise_start:%d", h.ID)),
-					tgbotapi.NewInlineKeyboardButtonData(messages.BtnSilenceExercise, fmt.Sprintf("exercise_skip:%d", h.ID)),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnStartExercise(), fmt.Sprintf("exercise_start:%d", h.ID)),
+					tgbotapi.NewInlineKeyboardButtonData(messages.BtnSilenceExercise(), fmt.Sprintf("exercise_skip:%d", h.ID)),
 				),
 			)
 			if err := sender.Send(ctx, msg); err != nil {

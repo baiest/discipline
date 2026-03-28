@@ -46,7 +46,7 @@ func (r *Router) Handle(ctx context.Context, update tgbotapi.Update) error {
 		if err := r.commands.Execute(ctx, name, update); err != nil {
 			log.Printf("router: command /%s error: %v", name, err)
 			errSend := r.sender.Send(ctx, tgbotapi.NewMessage(update.Message.Chat.ID,
-				messages.ErrGeneric))
+				messages.ErrGeneric()))
 
 			if errSend != nil {
 				log.Printf("router: failed to send error message: %v", errSend)

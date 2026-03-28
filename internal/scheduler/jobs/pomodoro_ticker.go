@@ -138,7 +138,7 @@ func PomodoroTickerJob(
 func pomodoroStartKeyboard(sessionID int64) tgbotapi.InlineKeyboardMarkup {
 	return tgbotapi.NewInlineKeyboardMarkup(
 		tgbotapi.NewInlineKeyboardRow(
-			tgbotapi.NewInlineKeyboardButtonData(messages.BtnPomodoroStart, fmt.Sprintf("pomodoro_start:%d", sessionID)),
+			tgbotapi.NewInlineKeyboardButtonData(messages.BtnPomodoroStart(), fmt.Sprintf("pomodoro_start:%d", sessionID)),
 		),
 	)
 }
