@@ -62,6 +62,10 @@ type TaskService interface {
 	// ListRecentlyCompleted returns recently completed tasks for the user,
 	// limited to the given limit and only those completed since the given time.
 	ListRecentlyCompleted(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error)
+	// SetLastMessageID stores the Telegram message ID of the last reminder/nag for the task.
+	SetLastMessageID(ctx context.Context, taskID int64, messageID int) error
+	// ClearLastMessageID removes the stored message ID.
+	ClearLastMessageID(ctx context.Context, taskID int64) error
 }
 
 // PointsService manages manual points adjustments and penalties.
