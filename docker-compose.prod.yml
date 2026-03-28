@@ -7,14 +7,24 @@ services:
     volumes:
       - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
     depends_on:
-      - auth
-      - api
+      auth:
+        condition: service_healthy
+      api:
+        condition: service_healthy
     networks:
       - discipline-net
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 5s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
   auth:
+    # Inherits from base docker-compose.yml
 
   api:
+    # Inherits from base docker-compose.yml
 
   cloudflared:
     image: cloudflare/cloudflared:latest
@@ -32,7 +42,8 @@ services:
     networks:
       - discipline-net
     depends_on:
-      - nginx
+      nginx:
+        condition: service_healthy
 
 networks:
   discipline-net:
