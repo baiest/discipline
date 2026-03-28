@@ -169,7 +169,7 @@ class ApiClient {
         return null;
       }
     }
-    return _tokenStorage.accessToken;
+    return await _tokenStorage.accessToken;
   }
 
   Future<Map<String, dynamic>> _post(String url,
