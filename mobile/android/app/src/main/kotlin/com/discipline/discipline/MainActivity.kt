@@ -1,6 +1,7 @@
 package com.discipline.discipline
 
 import android.content.Intent
+import android.content.SharedPreferences
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
@@ -17,7 +18,11 @@ class MainActivity : FlutterActivity() {
         private const val METHOD_REQUEST_BATTERY_EXEMPTION  = "requestBatteryOptimizationExemption"
         private const val METHOD_STOP_SPEAKING              = "stopSpeaking"
         private const val METHOD_OPEN_SETTINGS              = "openSettings"
+        private const val METHOD_GET_MUTED                  = "getMuted"
+        private const val METHOD_SET_MUTED                  = "setMuted"
         private const val SECURE_NOTIFICATION_LISTENERS     = "enabled_notification_listeners"
+        private const val PREFS_NAME                        = "discipline_prefs"
+        private const val PREF_MUTED                        = "tts_muted"
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -39,6 +44,19 @@ class MainActivity : FlutterActivity() {
                         sendBroadcast(Intent(NotificationReaderService.ACTION_STOP_SPEAKING))
                         result.success(null)
                     }
+                    METHOD_GET_MUTED -> {
+                        result.success(prefs().getBoolean(PREF_MUTED, false))
+                    }
+                    METHOD_SET_MUTED -> {
+                        val muted = call.arguments as? Boolean ?: false
+                        prefs().edit().putBoolean(PREF_MUTED, muted).apply()
+                        sendBroadcast(
+                            Intent(NotificationReaderService.ACTION_TOGGLE_MUTE)
+                                .setPackage(packageName)
+                                .putExtra("muted", muted)
+                        )
+                        result.success(null)
+                    }
                     METHOD_OPEN_SETTINGS -> {
                         startActivity(
                             Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
@@ -50,6 +68,9 @@ class MainActivity : FlutterActivity() {
                 }
             }
     }
+
+    private fun prefs(): SharedPreferences =
+        getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
 
     private fun isNotificationListenerEnabled(): Boolean {
         val flat = Settings.Secure.getString(contentResolver, SECURE_NOTIFICATION_LISTENERS)

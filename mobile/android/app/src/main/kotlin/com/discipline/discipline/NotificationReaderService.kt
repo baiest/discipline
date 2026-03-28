@@ -24,15 +24,31 @@ import androidx.core.app.NotificationCompat
 class NotificationReaderService : NotificationListenerService() {
 
     companion object {
-        private const val TAG = "NotificationReader"
+        private const val TAG        = "NotificationReader"
+        private const val PREFS_NAME = "discipline_prefs"
+        private const val PREF_MUTED = "tts_muted"
         const val ACTION_STOP_SPEAKING = "com.discipline.discipline.STOP_SPEAKING"
+        const val ACTION_TOGGLE_MUTE   = "com.discipline.discipline.TOGGLE_MUTE"
     }
 
     private lateinit var player: TtsPlayer
 
+    private val isMuted: Boolean
+        get() = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+            .getBoolean(PREF_MUTED, false)
+
     private val stopReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (intent?.action == ACTION_STOP_SPEAKING) player.stop()
+            when (intent?.action) {
+                ACTION_STOP_SPEAKING -> player.stop()
+                ACTION_TOGGLE_MUTE   -> {
+                    // The extra carries the authoritative value written by MainActivity
+                    val muted = intent.getBooleanExtra("muted", isMuted)
+                    if (muted) player.stop()
+                    updateForegroundNotification()
+                    Log.d(TAG, "Mute set: isMuted=$muted")
+                }
+            }
         }
     }
 
@@ -85,6 +101,7 @@ class NotificationReaderService : NotificationListenerService() {
 
         if (text.isNullOrBlank()) return
         if (!text.startsWith(TtsConstants.BOT_MARKER)) return
+        if (isMuted) return
 
         val cleanText = text.removePrefix(TtsConstants.BOT_MARKER)
 
@@ -95,13 +112,39 @@ class NotificationReaderService : NotificationListenerService() {
     // ── Helpers ───────────────────────────────────────────────────────────────
 
     private fun registerStopReceiver() {
-        val filter = IntentFilter(ACTION_STOP_SPEAKING)
+        val filter = IntentFilter().apply {
+            addAction(ACTION_STOP_SPEAKING)
+            addAction(ACTION_TOGGLE_MUTE)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             registerReceiver(stopReceiver, filter, RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("UnspecifiedRegisterReceiverFlag")
             registerReceiver(stopReceiver, filter)
         }
+    }
+
+    private fun buildNotification(): android.app.Notification {
+        val muteIntent = PendingIntent.getBroadcast(
+            this, 1,
+            Intent(ACTION_TOGGLE_MUTE).setPackage(packageName),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+        )
+        val muteLabel = if (isMuted) "Unmute" else "Mute"
+        val muteIcon  = if (isMuted) android.R.drawable.ic_lock_silent_mode_off
+                        else         android.R.drawable.ic_lock_silent_mode
+        val statusText = if (isMuted) "Muted — not reading notifications"
+                         else         "Listening for notifications to read aloud"
+
+        return NotificationCompat.Builder(this, TtsConstants.FG_CHANNEL_ID)
+            .setContentTitle("Notification Reader active")
+            .setContentText(statusText)
+            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
+            .setPriority(NotificationCompat.PRIORITY_MIN)
+            .setSilent(true)
+            .setOngoing(true)
+            .addAction(muteIcon, muteLabel, muteIntent)
+            .build()
     }
 
     private fun startForegroundNotification() {
@@ -119,22 +162,11 @@ class NotificationReaderService : NotificationListenerService() {
             manager.createNotificationChannel(channel)
         }
 
-        val stopIntent = PendingIntent.getBroadcast(
-            this, 0,
-            Intent(ACTION_STOP_SPEAKING),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
+        startForeground(TtsConstants.FG_NOTIFICATION_ID, buildNotification())
+    }
 
-        val notification = NotificationCompat.Builder(this, TtsConstants.FG_CHANNEL_ID)
-            .setContentTitle("Notification Reader active")
-            .setContentText("Listening for notifications to read aloud")
-            .setSmallIcon(android.R.drawable.ic_btn_speak_now)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .setSilent(true)
-            .setOngoing(true)
-            .addAction(android.R.drawable.ic_lock_silent_mode, "Silence", stopIntent)
-            .build()
-
-        startForeground(TtsConstants.FG_NOTIFICATION_ID, notification)
+    private fun updateForegroundNotification() {
+        val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+        manager.notify(TtsConstants.FG_NOTIFICATION_ID, buildNotification())
     }
 }

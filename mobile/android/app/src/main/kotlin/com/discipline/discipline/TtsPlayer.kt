@@ -44,7 +44,8 @@ internal class TtsPlayer(
 
     private val queue: Queue<String> = LinkedList()
     private val queued: MutableSet<String> = mutableSetOf() // SHA-256 hashes of queued texts
-    private var isSpeaking            = false
+    private var isSpeaking              = false
+    @Volatile private var isStopped     = false
     private var mediaPlayer: MediaPlayer? = null
 
     // Audio focus
@@ -72,6 +73,7 @@ internal class TtsPlayer(
 
     /** Enqueues [text] for spoken playback. Silently drops duplicates already in the queue. Safe to call from any thread. */
     fun enqueue(text: String) {
+        isStopped = false
         mainHandler.post {
             val hash = sha256(text)
             if (!queued.add(hash)) {
@@ -85,6 +87,7 @@ internal class TtsPlayer(
 
     /** Stops current playback and discards the queue. Safe to call from any thread. */
     fun stop() {
+        isStopped = true
         mainHandler.post {
             queue.clear()
             queued.clear()
@@ -142,6 +145,11 @@ internal class TtsPlayer(
     }
 
     private fun playFile(file: File) {
+        if (isStopped) {
+            Log.d(TAG, "Playback skipped — stopped while synthesizing")
+            isSpeaking = false
+            return
+        }
         try {
             mediaPlayer?.release()
             mediaPlayer = MediaPlayer().apply {

@@ -20,6 +20,26 @@ class NotificationReaderService {
     }
   }
 
+  /// Returns true if TTS is currently muted.
+  static Future<bool> getMuted() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('getMuted');
+      return result ?? false;
+    } on PlatformException catch (e) {
+      debugPrint('NotificationReader.getMuted error: $e');
+      return false;
+    }
+  }
+
+  /// Sets the mute state. Also stops any in-progress speech when muting.
+  static Future<void> setMuted(bool muted) async {
+    try {
+      await _channel.invokeMethod<void>('setMuted', muted);
+    } on PlatformException catch (e) {
+      debugPrint('NotificationReader.setMuted error: $e');
+    }
+  }
+
   /// Clears the pending message queue and stops TTS immediately.
   static Future<void> stopSpeaking() async {
     try {

@@ -4,17 +4,18 @@ import 'package:go_router/go_router.dart';
 import 'package:discipline/core/notification_reader/notification_reader_service.dart';
 import 'package:discipline/core/theme/app_typography.dart';
 import 'package:discipline/features/settings/providers/settings_provider.dart';
+import 'package:discipline/features/settings/providers/mute_provider.dart';
 import 'package:discipline/features/auth/providers/auth_provider.dart';
 import 'package:discipline/shared/widgets/app_scaffold.dart';
 
 /// Tile that shows the combined setup status and links to the dedicated screen.
-class _NotificationReaderTile extends StatefulWidget {
+class _NotificationReaderTile extends ConsumerStatefulWidget {
   @override
-  State<_NotificationReaderTile> createState() =>
+  ConsumerState<_NotificationReaderTile> createState() =>
       _NotificationReaderTileState();
 }
 
-class _NotificationReaderTileState extends State<_NotificationReaderTile>
+class _NotificationReaderTileState extends ConsumerState<_NotificationReaderTile>
     with WidgetsBindingObserver {
   bool _listenerEnabled = false;
   bool _batteryOptimized = false;
@@ -51,14 +52,31 @@ class _NotificationReaderTileState extends State<_NotificationReaderTile>
   @override
   Widget build(BuildContext context) {
     final allReady = _listenerEnabled && !_batteryOptimized;
+    final isMuted = ref.watch(muteProvider).value ?? false;
+
+    final IconData icon;
+    final Color? iconColor;
+    final String subtitle;
+
+    if (!allReady) {
+      icon = Icons.volume_off;
+      iconColor = null;
+      subtitle = 'Setup incomplete';
+    } else if (isMuted) {
+      icon = Icons.volume_mute;
+      iconColor = Colors.orange;
+      subtitle = 'Muted';
+    } else {
+      icon = Icons.volume_up;
+      iconColor = Colors.green;
+      subtitle = 'Active';
+    }
+
     return ListTile(
       contentPadding: EdgeInsets.zero,
-      leading: Icon(
-        allReady ? Icons.volume_up : Icons.volume_off,
-        color: allReady ? Colors.green : null,
-      ),
+      leading: Icon(icon, color: iconColor),
       title: const Text('Read notifications aloud'),
-      subtitle: Text(allReady ? 'Active' : 'Setup incomplete'),
+      subtitle: Text(subtitle),
       trailing: const Icon(Icons.chevron_right),
       onTap: () => context.go('/notification-settings'),
     );

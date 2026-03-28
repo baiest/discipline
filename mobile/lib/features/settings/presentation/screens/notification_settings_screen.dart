@@ -1,16 +1,18 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:discipline/core/notification_reader/notification_reader_service.dart';
+import 'package:discipline/features/settings/providers/mute_provider.dart';
 
-class NotificationSettingsScreen extends StatefulWidget {
+class NotificationSettingsScreen extends ConsumerStatefulWidget {
   const NotificationSettingsScreen({super.key});
 
   @override
-  State<NotificationSettingsScreen> createState() =>
+  ConsumerState<NotificationSettingsScreen> createState() =>
       _NotificationSettingsScreenState();
 }
 
 class _NotificationSettingsScreenState
-    extends State<NotificationSettingsScreen> with WidgetsBindingObserver {
+    extends ConsumerState<NotificationSettingsScreen> with WidgetsBindingObserver {
   bool _listenerEnabled = false;
   bool _batteryOptimized = false;
 
@@ -47,6 +49,8 @@ class _NotificationSettingsScreenState
   Widget build(BuildContext context) {
     final allGranted = _listenerEnabled && !_batteryOptimized;
     final scheme = Theme.of(context).colorScheme;
+    final muteState = ref.watch(muteProvider);
+    final isMuted = muteState.value ?? false;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Notification Reader')),
@@ -57,17 +61,45 @@ class _NotificationSettingsScreenState
           children: [
             const SizedBox(height: 16),
             Icon(
-              allGranted ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              isMuted
+                  ? Icons.volume_mute_rounded
+                  : allGranted
+                      ? Icons.volume_up_rounded
+                      : Icons.volume_off_rounded,
               size: 64,
-              color: allGranted ? Colors.green : scheme.onSurfaceVariant,
+              color: isMuted
+                  ? scheme.onSurfaceVariant
+                  : allGranted
+                      ? Colors.green
+                      : scheme.onSurfaceVariant,
             ),
             const SizedBox(height: 16),
             Text(
-              allGranted ? 'Everything is set up' : 'Setup required',
+              isMuted
+                  ? 'Muted'
+                  : allGranted
+                      ? 'Everything is set up'
+                      : 'Setup required',
               style: Theme.of(context).textTheme.headlineSmall,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 32),
+
+            // Mute toggle
+            Card(
+              child: SwitchListTile(
+                secondary: Icon(
+                  isMuted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+                ),
+                title: const Text('Read notifications aloud'),
+                subtitle: Text(isMuted ? 'Muted' : 'Active'),
+                value: !isMuted,
+                onChanged: allGranted || isMuted
+                    ? (_) => ref.read(muteProvider.notifier).toggle()
+                    : null,
+              ),
+            ),
+            const SizedBox(height: 24),
 
             // Step 1 — Notification access
             _StepTile(
