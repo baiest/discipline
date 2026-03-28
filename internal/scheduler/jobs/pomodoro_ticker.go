@@ -59,7 +59,7 @@ func PomodoroTickerJob(
 				}
 				totalPoints := completed.TotalPomodoros * pomodoroPoints
 				text := messages.PomodoroSessionComplete(completed.TotalPomodoros, totalPoints)
-				msg := tgbotapi.NewMessage(session.ChatID, text)
+				msg := telegram.NewTTSMessage(session.ChatID, text)
 				msg.ParseMode = tgbotapi.ModeMarkdownV2
 				if err := sender.Send(ctx, msg); err != nil {
 					log.Printf("pomodoro ticker: send congrats user %d: %v", user.ID, err)
@@ -80,7 +80,7 @@ func PomodoroTickerJob(
 					continue
 				}
 				text := messages.PomodoroBreakTime(session.CurrentPomodoro, session.TotalPomodoros, pomodoroBreakMinutes)
-				msg := tgbotapi.NewMessage(session.ChatID, text)
+				msg := telegram.NewTTSMessage(session.ChatID, text)
 				msg.ParseMode = tgbotapi.ModeMarkdownV2
 				if err := sender.Send(ctx, msg); err != nil {
 					log.Printf("pomodoro ticker: send break user %d: %v", user.ID, err)

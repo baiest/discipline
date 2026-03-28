@@ -62,7 +62,7 @@ func ExerciseJob(
 					if err := points.AwardPoints(ctx, h.UserID, exercisePoints, "Exercise session completed"); err != nil {
 						log.Printf("exercise job: award points user %d: %v", h.UserID, err)
 					}
-					msg := tgbotapi.NewMessage(user.TelegramID, messages.ExerciseComplete(h.DurationMinutes, exercisePoints))
+					msg := telegram.NewTTSMessage(user.TelegramID, messages.ExerciseComplete(h.DurationMinutes, exercisePoints))
 					msg.ParseMode = tgbotapi.ModeMarkdownV2
 					if err := sender.Send(ctx, msg); err != nil {
 						log.Printf("exercise job: send completion user %d: %v", user.ID, err)
