@@ -28,6 +28,13 @@ func (m *MockSender) Send(_ context.Context, c tgbotapi.Chattable) error {
 	return m.SendErr
 }
 
+func (m *MockSender) SendMessage(_ context.Context, c tgbotapi.Chattable) (tgbotapi.Message, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.Sent = append(m.Sent, c)
+	return tgbotapi.Message{}, m.SendErr
+}
+
 func (m *MockSender) AnswerCallback(_ context.Context, callbackID, text string) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -133,6 +140,8 @@ func (m *MockTaskService) FindByID(_ context.Context, _ int64) (*domain.Task, er
 func (m *MockTaskService) ListRecentlyCompleted(_ context.Context, _ int64, _ int, _ time.Time) ([]*domain.Task, error) {
 	return m.RecentlyCompleted, m.ListErr
 }
+func (m *MockTaskService) SetLastMessageID(_ context.Context, _ int64, _ int) error { return nil }
+func (m *MockTaskService) ClearLastMessageID(_ context.Context, _ int64) error      { return nil }
 
 // --- PointsService mock ---
 
