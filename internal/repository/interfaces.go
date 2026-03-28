@@ -67,6 +67,13 @@ type TaskRepository interface {
 	// FindCompletedByUserID returns recently completed tasks for the user,
 	// limited to those completed since the given time, ordered by completed_at DESC.
 	FindCompletedByUserID(ctx context.Context, userID int64, limit int, since time.Time) ([]*domain.Task, error)
+	// FindExistingOverdue returns all tasks currently with status = 'overdue'.
+	// Used at midnight to include tasks the nag job already marked overdue before the reset runs.
+	FindExistingOverdue(ctx context.Context) ([]*domain.Task, error)
+	// SetLastMessageID stores the Telegram message ID of the last reminder/nag sent for a task.
+	SetLastMessageID(ctx context.Context, taskID int64, messageID int) error
+	// ClearLastMessageID removes the stored message ID (e.g. after editing the message away).
+	ClearLastMessageID(ctx context.Context, taskID int64) error
 }
 
 // UserRepository defines persistence operations for users.
@@ -85,6 +92,9 @@ type ProgressRepository interface {
 	// FindUsersWithTaskCompletionSince returns distinct user IDs that have at least
 	// one task-completion progress entry (task_id IS NOT NULL) since the given time.
 	FindUsersWithTaskCompletionSince(ctx context.Context, since time.Time) ([]int64, error)
+	// CountTaskCompletionsByUserSince returns a map of userID → completed task count
+	// for all users who completed at least one task since the given time.
+	CountTaskCompletionsByUserSince(ctx context.Context, since time.Time) (map[int64]int, error)
 }
 
 // HydrationRepository manages per-user daily water intake records.
