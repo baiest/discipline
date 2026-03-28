@@ -1,0 +1,2 @@
+reminder = "📖 *Hora de leer*\n\n%d minutos de lectura"
+complete  = "🎉 *¡Lectura completada\\!*\n\n%d minutos listos\\. \\+%d puntos\\!"

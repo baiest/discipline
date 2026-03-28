@@ -31,6 +31,8 @@ type locale struct {
 	Hydration   hydrationLocale
 	Exercise    exerciseLocale
 	ExerciseCmd exerciseCmdLocale
+	Reading     readingLocale
+	ReadingCmd  readingCmdLocale
 	Pomodoro    pomodoroLocale
 	Water       waterLocale
 	Link        linkLocale
@@ -44,6 +46,8 @@ type buttonsLocale struct {
 	YesDone         string `toml:"yes_done"`
 	StartExercise   string `toml:"start_exercise"`
 	SilenceExercise string `toml:"silence_exercise"`
+	StartReading    string `toml:"start_reading"`
+	SilenceReading  string `toml:"silence_reading"`
 	PomodoroStart   string `toml:"pomodoro_start"`
 	WaterDrank      string `toml:"water_drank"`
 	WaterSnooze     string `toml:"water_snooze"`
@@ -159,6 +163,11 @@ type exerciseLocale struct {
 	Complete string `toml:"complete"`
 }
 
+type readingLocale struct {
+	Reminder string `toml:"reminder"`
+	Complete string `toml:"complete"`
+}
+
 type exerciseCmdLocale struct {
 	AddUsage            string `toml:"add_usage"`
 	RemoveUsage         string `toml:"remove_usage"`
@@ -176,6 +185,29 @@ type exerciseCmdLocale struct {
 	ListFooter          string `toml:"list_footer"`
 	ErrInvalidTime      string `toml:"err_invalid_time"`
 	ErrInvalidDuration  string `toml:"err_invalid_duration"`
+	ErrInvalidSession   string `toml:"err_invalid_session"`
+	ErrSessionNotFound  string `toml:"err_session_not_found"`
+	ErrGeneric          string `toml:"err_generic"`
+	GoToast             string `toml:"go_toast"`
+	SeeYouToast         string `toml:"see_you_toast"`
+}
+
+type readingCmdLocale struct {
+	AddUsage            string `toml:"add_usage"`
+	RemoveUsage         string `toml:"remove_usage"`
+	EnableUsage         string `toml:"enable_usage"`
+	DisableUsage        string `toml:"disable_usage"`
+	UsageGeneral        string `toml:"usage_general"`
+	NoSessions          string `toml:"no_sessions"`
+	SessionEnabled      string `toml:"session_enabled"`
+	SessionDisabled     string `toml:"session_disabled"`
+	SessionAdded        string `toml:"session_added"`
+	SessionRemoved      string `toml:"session_removed"`
+	SessionStarted      string `toml:"session_started"`
+	SkippedToday        string `toml:"skipped_today"`
+	ListHeader          string `toml:"list_header"`
+	ListFooter          string `toml:"list_footer"`
+	ErrInvalidTime      string `toml:"err_invalid_time"`
 	ErrInvalidSession   string `toml:"err_invalid_session"`
 	ErrSessionNotFound  string `toml:"err_session_not_found"`
 	ErrGeneric          string `toml:"err_generic"`
@@ -232,6 +264,8 @@ var fileTargets = map[string]any{
 	"hydration.toml":    &loc.Hydration,
 	"exercise.toml":     &loc.Exercise,
 	"exercise_cmd.toml": &loc.ExerciseCmd,
+	"reading.toml":      &loc.Reading,
+	"reading_cmd.toml":  &loc.ReadingCmd,
 	"pomodoro.toml":     &loc.Pomodoro,
 	"water.toml":        &loc.Water,
 	"link.toml":         &loc.Link,
