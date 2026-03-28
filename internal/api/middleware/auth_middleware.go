@@ -3,6 +3,7 @@ package middleware
 import (
 	"context"
 	"encoding/json"
+	"log"
 	"net/http"
 	"strings"
 
@@ -23,7 +24,9 @@ func JWTAuth(authClient client.AuthClient) func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			auth := r.Header.Get("Authorization")
+			log.Printf("[auth_middleware] Authorization header: '%s'", auth)
 			if !strings.HasPrefix(auth, "Bearer ") {
+				log.Printf("[auth_middleware] missing or invalid token from %s", r.RemoteAddr)
 				writeErr(w, http.StatusUnauthorized, "missing_token", "Authorization header required")
 				return
 			}
@@ -31,9 +34,11 @@ func JWTAuth(authClient client.AuthClient) func(http.Handler) http.Handler {
 			token := strings.TrimPrefix(auth, "Bearer ")
 			claims, err := authClient.ValidateToken(r.Context(), token)
 			if err != nil {
+				log.Printf("[auth_middleware] ValidateToken failed: %v", err)
 				writeErr(w, http.StatusUnauthorized, "invalid_token", "Invalid or expired token")
 				return
 			}
+			log.Printf("[auth_middleware] ValidateToken success for user_id=%d", claims.UserID)
 
 			ctx := context.WithValue(r.Context(), UserClaimsKey, claims)
 			next.ServeHTTP(w, r.WithContext(ctx))
