@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:discipline/core/api/api_config.dart';
 import 'package:discipline/core/api/api_exception.dart';
@@ -152,9 +153,16 @@ class ApiClient {
   // --- Internal HTTP helpers ---
 
   Future<String?> _getValidToken() async {
+    final hasTokens = await _tokenStorage.hasTokens;
+    debugPrint('[ApiClient] _getValidToken() hasTokens=$hasTokens');
+
     if (await _tokenStorage.isTokenExpired) {
+      debugPrint('[ApiClient] token expired, refreshing...');
       final refresh = await _tokenStorage.refreshToken;
-      if (refresh == null) return null;
+      if (refresh == null) {
+        debugPrint('[ApiClient] no refresh token');
+        return null;
+      }
       try {
         final result = await refreshToken(refresh);
         final data = result['data'] as Map<String, dynamic>;
@@ -163,13 +171,17 @@ class ApiClient {
           refreshToken: data['refresh_token'] as String,
           expiresIn: data['expires_in'] as int,
         );
+        debugPrint('[ApiClient] token refreshed');
         return data['access_token'] as String;
-      } catch (_) {
+      } catch (e) {
+        debugPrint('[ApiClient] refresh failed: $e');
         await _tokenStorage.clear();
         return null;
       }
     }
-    return await _tokenStorage.accessToken;
+    final token = await _tokenStorage.accessToken;
+    debugPrint('[ApiClient] token=${token == null ? 'null' : 'present'}');
+    return token;
   }
 
   Future<Map<String, dynamic>> _post(String url,
@@ -184,6 +196,7 @@ class ApiClient {
 
   Future<Map<String, dynamic>> _authGet(String url) async {
     final token = await _getValidToken();
+    debugPrint('[ApiClient] GET $url with token=${token == null ? 'null' : 'present'}');
     final response = await _http.get(
       Uri.parse(url),
       headers: {
@@ -197,6 +210,7 @@ class ApiClient {
   Future<Map<String, dynamic>> _authPost(String url,
       {Map<String, dynamic>? body}) async {
     final token = await _getValidToken();
+    debugPrint('[ApiClient] POST $url with token=${token == null ? 'null' : 'present'}');
     final response = await _http.post(
       Uri.parse(url),
       headers: {
