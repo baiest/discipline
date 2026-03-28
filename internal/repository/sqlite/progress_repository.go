@@ -70,6 +70,26 @@ func (r *progressRepository) FindUsersWithTaskCompletionSince(ctx context.Contex
 	return ids, rows.Err()
 }
 
+func (r *progressRepository) CountTaskCompletionsByUserSince(ctx context.Context, since time.Time) (map[int64]int, error) {
+	rows, err := r.db.QueryContext(ctx,
+		`SELECT user_id, COUNT(*) FROM progress WHERE task_id IS NOT NULL AND created_at >= ? GROUP BY user_id`,
+		fmtTime(since))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	counts := map[int64]int{}
+	for rows.Next() {
+		var userID int64
+		var count int
+		if err := rows.Scan(&userID, &count); err != nil {
+			return nil, err
+		}
+		counts[userID] = count
+	}
+	return counts, rows.Err()
+}
+
 func (r *progressRepository) query(ctx context.Context, q string, args ...any) ([]*domain.Progress, error) {
 	rows, err := r.db.QueryContext(ctx, q, args...)
 	if err != nil {
