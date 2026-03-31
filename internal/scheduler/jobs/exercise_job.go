@@ -115,6 +115,23 @@ func ExerciseJob(
 				continue
 			}
 
+			// Mark reminded BEFORE sending to avoid duplicate sends on restart.
+			if isFirstReminder {
+				// First daily reminder: mark reminded and schedule 15-min nag.
+				if err := exercise.MarkReminded(ctx, h.ID); err != nil {
+					log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
+					continue // Don't send if we can't mark as reminded
+				}
+				nagDeadline := now.UTC().Add(time.Duration(exerciseNagMinutes) * time.Minute)
+				_ = exercise.SetNextRemindAt(ctx, h.ID, nagDeadline)
+			} else {
+				// Nag reminder (15-min follow-up): mark reminded to clear next_remind_at.
+				if err := exercise.MarkReminded(ctx, h.ID); err != nil {
+					log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
+					continue // Don't send if we can't mark as reminded
+				}
+			}
+
 			msg := telegram.NewTTSMessage(user.TelegramID, messages.ExerciseReminder(h.DurationMinutes))
 			msg.ParseMode = tgbotapi.ModeMarkdown
 			msg.ReplyMarkup = tgbotapi.NewInlineKeyboardMarkup(
@@ -125,21 +142,6 @@ func ExerciseJob(
 			)
 			if err := sender.Send(ctx, msg); err != nil {
 				log.Printf("exercise job: send user %d: %v", user.ID, err)
-			}
-
-			// After sending, update reminder state:
-			if isFirstReminder {
-				// First daily reminder: mark reminded and schedule 15-min nag.
-				if err := exercise.MarkReminded(ctx, h.ID); err != nil {
-					log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
-				}
-				nagDeadline := now.UTC().Add(time.Duration(exerciseNagMinutes) * time.Minute)
-				_ = exercise.SetNextRemindAt(ctx, h.ID, nagDeadline)
-			} else {
-				// Nag reminder (15-min follow-up): mark reminded to clear next_remind_at.
-				if err := exercise.MarkReminded(ctx, h.ID); err != nil {
-					log.Printf("exercise job: mark reminded session %d: %v", h.ID, err)
-				}
 			}
 
 			if notif != nil {
