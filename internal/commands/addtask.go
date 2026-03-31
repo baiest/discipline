@@ -270,7 +270,7 @@ func parseTimeOnDate(s string, base time.Time, loc *time.Location) (time.Time, b
 	t := time.Date(anchor.Year(), anchor.Month(), anchor.Day(), h, m, 0, 0, loc)
 	// Auto-advance to tomorrow only when no explicit date was provided and the
 	// time has already passed today.
-	if base.IsZero() && t.Before(time.Now()) {
+	if base.IsZero() && t.Before(time.Now().In(loc)) {
 		t = t.AddDate(0, 0, 1)
 	}
 	return t.UTC(), true
