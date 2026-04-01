@@ -105,16 +105,16 @@ func New(cfg *config.Config) (*App, error) {
 	// Push the command list to Telegram so it appears in the "/" menu.
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
 		{Command: "start", Description: "Register and see the welcome message"},
-		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [date] [HH:MM] <title> [#tag1 #tag2]"},
-		{Command: "tasks", Description: "List pending tasks · /tasks #tag to filter by tag"},
-		{Command: "tags", Description: "Manage tags — /tags | add | del | set"},
-		{Command: "status", Description: "Show your points and streak"},
-		{Command: "report", Description: "Weekly summary"},
-		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
-		{Command: "water", Description: "Set daily hydration goal — /water <glasses>"},
-		{Command: "exercise", Description: "Manage exercise sessions — /exercise add|remove|enable|disable"},
-		{Command: "reading", Description: "Manage reading sessions — /reading add|remove|enable|disable"},
-		{Command: "pomodoro", Description: "Start a pomodoro session — /pomodoro <duration>"},
+		{Command: "addtask", Description: "/addtask <pts> [daily|weekly|biweekly|monthly] [date] [HH:MM] <title> [#tags]"},
+		{Command: "tasks", Description: "/tasks [#tag] — list pending tasks, optionally filtered by tag"},
+		{Command: "tags", Description: "/tags (list) | add <name> | del <name> | set <pos> #tags"},
+		{Command: "status", Description: "Show points, streak, and tag statistics"},
+		{Command: "report", Description: "Weekly summary with stats by tag"},
+		{Command: "deltask", Description: "/deltask <position> — delete a task"},
+		{Command: "water", Description: "/water <goal> — set daily glasses, or /water drunk to log intake"},
+		{Command: "exercise", Description: "/exercise add|remove|enable|disable|list|start|done|skip <name>"},
+		{Command: "reading", Description: "/reading add|remove|enable|disable|list|start|done|skip <name>"},
+		{Command: "pomodoro", Description: "/pomodoro <minutes> — start a work session"},
 		{Command: "login", Description: "Get a link to access the dashboard"},
 	}); err != nil {
 		return nil, err
