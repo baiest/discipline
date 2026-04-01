@@ -2,6 +2,7 @@ package telegram
 
 import (
 	"context"
+	"fmt"
 	"log"
 	"time"
 
@@ -14,6 +15,7 @@ type Middleware func(next Handler) Handler
 // LoggingMiddleware logs each update. Message text is intentionally NOT logged
 // (M2 fix: messages may contain sensitive personal data such as habits,
 // medication names, or health notes).
+// Also flags slow operations (> 1s) which may indicate database issues or hangs.
 func LoggingMiddleware() Middleware {
 	return func(next Handler) Handler {
 		return func(ctx context.Context, update tgbotapi.Update) error {
@@ -36,8 +38,16 @@ func LoggingMiddleware() Middleware {
 			}
 
 			err := next(ctx, update)
-			log.Printf("telegram: id=%d from=@%s what=%s took=%s err=%v",
-				update.UpdateID, who, what, time.Since(start), err)
+			elapsed := time.Since(start)
+
+			// Flag slow handlers (may indicate N+1 queries, deadlocks, or other issues)
+			if elapsed > 1*time.Second {
+				log.Printf("⚠️  SLOW HANDLER [%s] from @%s took %v err=%v",
+					what, who, elapsed, err)
+			} else {
+				log.Printf("telegram: id=%d from=@%s what=%s took=%s err=%v",
+					update.UpdateID, who, what, elapsed, err)
+			}
 			return err
 		}
 	}
@@ -85,8 +95,9 @@ func RecoveryMiddleware() Middleware {
 		return func(ctx context.Context, update tgbotapi.Update) (err error) {
 			defer func() {
 				if r := recover(); r != nil {
-					log.Printf("telegram: panic in update handler (id=%d): %v", update.UpdateID, r)
-					err = nil // swallow so the loop continues
+					log.Printf("❌ PANIC in update handler (id=%d): %v", update.UpdateID, r)
+					// Don't swallow the error — let caller see something went wrong
+					err = fmt.Errorf("handler panic: %v", r)
 				}
 			}()
 			return next(ctx, update)

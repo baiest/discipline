@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"log"
+	"time"
 
 	"github.com/baiest/discipline/internal/domain"
 	"github.com/baiest/discipline/internal/repository"
@@ -116,6 +118,14 @@ func (r *tagRepository) PopulateTaskTags(ctx context.Context, tasks []*domain.Ta
 		return nil
 	}
 
+	start := time.Now()
+	defer func() {
+		elapsed := time.Since(start)
+		if elapsed > 100*time.Millisecond {
+			log.Printf("⚠️  SLOW PopulateTaskTags took %v (tasks=%d)", elapsed, len(tasks))
+		}
+	}()
+
 	// Collect task IDs
 	taskIDs := make([]int64, len(tasks))
 	taskMap := make(map[int64]*domain.Task)
@@ -143,6 +153,9 @@ func (r *tagRepository) PopulateTaskTags(ctx context.Context, tasks []*domain.Ta
 		ORDER BY tt.task_id, t.name
 	`, args...)
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			log.Printf("⏱️  PopulateTaskTags TIMEOUT (context deadline exceeded, tasks=%d)", len(tasks))
+		}
 		return fmt.Errorf("populate task tags: %w", err)
 	}
 	defer rows.Close()

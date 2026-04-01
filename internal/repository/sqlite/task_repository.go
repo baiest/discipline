@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log"
 	"time"
 
 	"github.com/baiest/discipline/internal/domain"
@@ -133,8 +134,12 @@ func (r *taskRepository) FindExistingOverdue(ctx context.Context) ([]*domain.Tas
 }
 
 func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...any) ([]*domain.Task, error) {
+	start := time.Now()
 	rows, err := r.db.QueryContext(ctx, query, args...)
 	if err != nil {
+		if ctx.Err() == context.DeadlineExceeded {
+			log.Printf("⏱️  queryTasks TIMEOUT (context deadline exceeded)")
+		}
 		return nil, err
 	}
 	defer rows.Close()
@@ -147,6 +152,12 @@ func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...a
 		}
 		tasks = append(tasks, t)
 	}
+
+	elapsed := time.Since(start)
+	if elapsed > 500*time.Millisecond {
+		log.Printf("⚠️  SLOW queryTasks took %v (loaded %d tasks)", elapsed, len(tasks))
+	}
+
 	return tasks, rows.Err()
 }
 
