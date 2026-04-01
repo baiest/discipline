@@ -24,6 +24,7 @@ type CreateTaskInput struct {
 	Points      int
 	Recurrence  domain.Recurrence
 	DueAt       *time.Time
+	Tags        []string // tag names to assign to the task
 }
 
 // TaskService manages task lifecycle.
@@ -182,4 +183,28 @@ type PomodoroService interface {
 	FindFocusEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
 	// FindBreaksEndedBefore returns break sessions whose 5-min timer has elapsed.
 	FindBreaksEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
+}
+
+// TagService manages user-defined task labels.
+type TagService interface {
+	// GetUserTags returns all tags for a user.
+	GetUserTags(ctx context.Context, userID int64) ([]*domain.Tag, error)
+	// GetTaskTags returns all tags for a specific task.
+	GetTaskTags(ctx context.Context, taskID int64) ([]*domain.Tag, error)
+	// CreateTag creates a new tag for the user (or returns existing tag if already exists).
+	CreateTag(ctx context.Context, userID int64, tagName string) (*domain.Tag, error)
+	// SetTagsOnTask replaces all tags on a task with the given tag names.
+	SetTagsOnTask(ctx context.Context, userID, taskID int64, tagNames []string) error
+	// AddTagToTask adds a tag to a task by name (creates tag if it doesn't exist).
+	AddTagToTask(ctx context.Context, userID, taskID int64, tagName string) error
+	// DeleteTag removes a tag and all its associations.
+	DeleteTag(ctx context.Context, userID int64, tagName string) error
+	// UpdateTagColor sets the color for a tag.
+	UpdateTagColor(ctx context.Context, userID int64, tagName, color string) error
+	// FindTasksByTag returns all tasks with a specific tag for the user.
+	FindTasksByTag(ctx context.Context, userID int64, tagName string) ([]*domain.Task, error)
+	// GetTagStats returns statistics for a tag.
+	GetTagStats(ctx context.Context, userID int64, tagName string) (*domain.TagStats, error)
+	// CountTasksByTag returns pending task counts grouped by tag.
+	CountTasksByTag(ctx context.Context, userID int64) (map[string]int, error)
 }

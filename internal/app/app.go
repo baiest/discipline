@@ -51,6 +51,7 @@ func New(cfg *config.Config) (*App, error) {
 	readingRepo := sqliterepo.NewReadingSessionRepository(db)
 	pomodoroRepo := sqliterepo.NewPomodoroRepository(db)
 	notifRepo := sqliterepo.NewNotificationRepository(db)
+	tagRepo := sqliterepo.NewTagRepository(db)
 
 	// ── Notifier ─────────────────────────────────────────────────────────
 	appNotifier := notifier.NewQueueNotifier(notifRepo)
@@ -64,6 +65,10 @@ func New(cfg *config.Config) (*App, error) {
 	exerciseSvc := services.NewExerciseService(exerciseRepo)
 	readingSvc := services.NewReadingService(readingRepo)
 	pomodoroSvc := services.NewPomodoroService(pomodoroRepo, pointsSvc)
+	tagSvc := services.NewTagService(tagRepo, taskRepo)
+
+	// Inject tagRepo into taskRepo so tasks are populated with tags when fetched.
+	taskRepo.SetTagRepository(tagRepo)
 
 	// ── Telegram bot ──────────────────────────────────────────────────────────
 	bot, err := telegram.New(cfg.TelegramToken, cfg.Debug)
@@ -83,12 +88,13 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Command registry ──────────────────────────────────────────────────────
 	registry := commands.NewRegistry()
 	registry.Register(commands.NewStartCommand(bot, userSvc))
-	addTaskCmd := commands.NewAddTaskCommand(bot, userSvc, taskSvc, loc)
+	addTaskCmd := commands.NewAddTaskCommand(bot, userSvc, taskSvc, tagSvc, loc)
 	registry.Register(addTaskCmd)
-	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc, hydrationSvc, exerciseSvc, pomodoroSvc, reportSvc, loc))
-	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc, loc))
-	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc))
+	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc, hydrationSvc, exerciseSvc, pomodoroSvc, reportSvc, tagSvc, loc))
+	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc, tagSvc, loc))
+	registry.Register(commands.NewReportCommand(bot, userSvc, reportSvc, tagSvc))
 	registry.Register(commands.NewDelTaskCommand(bot, userSvc, taskSvc))
+	registry.Register(commands.NewTagsCommand(bot, userSvc, taskSvc, tagSvc))
 
 	// doneCmd handles "done:<id>" callbacks from reminder/nag buttons (direct completion).
 	// It is NOT registered as a text command — use /tasks done <position> instead.
@@ -102,8 +108,9 @@ func New(cfg *config.Config) (*App, error) {
 	// Push the command list to Telegram so it appears in the "/" menu.
 	if err := bot.RegisterCommands([]tgbotapi.BotCommand{
 		{Command: "start", Description: "Register and see the welcome message"},
-		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [date] [HH:MM] <title>"},
-		{Command: "tasks", Description: "List pending tasks · /tasks done <position> to mark one done"},
+		{Command: "addtask", Description: "Add a new task — /addtask <pts> [recurrence] [date] [HH:MM] <title> [#tag1 #tag2]"},
+		{Command: "tasks", Description: "List pending tasks · /tasks #tag to filter by tag"},
+		{Command: "tags", Description: "Manage tags — /tags | add | del | set"},
 		{Command: "status", Description: "Show your points and streak"},
 		{Command: "report", Description: "Weekly summary"},
 		{Command: "deltask", Description: "Delete a task — /deltask <position>"},
@@ -125,7 +132,7 @@ func New(cfg *config.Config) (*App, error) {
 	router.RegisterCallback("undo:", commands.NewUndoHandler(bot, userSvc, taskSvc, cfg.UndoExpiresMinutes))
 	router.RegisterCallback("undo_history:", commands.NewUndoHistoryHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
-	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, loc))
+	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, tagSvc, loc))
 	router.RegisterCallback("cancel_task:", commands.NewCancelTaskHandler(bot))
 	// Hydration callbacks.
 	router.RegisterCallback("water_drank:", commands.NewWaterDrankHandler(bot, userSvc, hydrationSvc, pointsSvc, loc))

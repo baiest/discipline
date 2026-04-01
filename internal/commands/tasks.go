@@ -19,15 +19,16 @@ type tasksCommand struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
+	tags   services.TagService
 	loc    *time.Location // configured app timezone for displaying due times
 }
 
 // NewTasksCommand creates the /tasks command handler.
-func NewTasksCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, loc *time.Location) Command {
+func NewTasksCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location) Command {
 	if loc == nil {
 		loc = time.UTC
 	}
-	return &tasksCommand{sender: sender, users: users, tasks: tasks, loc: loc}
+	return &tasksCommand{sender: sender, users: users, tasks: tasks, tags: tags, loc: loc}
 }
 
 func (c *tasksCommand) Name() string { return "tasks" }
@@ -57,19 +58,41 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 		return c.sendUndoHistory(ctx, msg.Chat.ID, user.ID, limit)
 	}
 
-	// /tasks — list view with one inline "Done" button per task
-	tasks, err := c.tasks.ListPendingTasks(ctx, user.ID)
-	if err != nil {
-		return err
+	// Check if first argument is a tag filter (#tagname)
+	var tasks []*domain.Task
+	var tagFilter string
+	if len(args) >= 1 && strings.HasPrefix(args[0], "#") {
+		tagFilter = strings.ToLower(strings.TrimPrefix(args[0], "#"))
+		var err error
+		tasks, err = c.tags.FindTasksByTag(ctx, user.ID, tagFilter)
+		if err != nil {
+			return err
+		}
+	} else {
+		// /tasks — list view with one inline "Done" button per task
+		var err error
+		tasks, err = c.tasks.ListPendingTasks(ctx, user.ID)
+		if err != nil {
+			return err
+		}
 	}
 
 	if len(tasks) == 0 {
+		if tagFilter != "" {
+			reply := tgbotapi.NewMessage(msg.Chat.ID, fmt.Sprintf("📋 No pending tasks with tag `%s`", escapeMD(tagFilter)))
+			reply.ParseMode = tgbotapi.ModeMarkdown
+			return c.sender.Send(ctx, reply)
+		}
 		reply := tgbotapi.NewMessage(msg.Chat.ID, messages.TasksEmpty())
 		return c.sender.Send(ctx, reply)
 	}
 
 	var sb strings.Builder
-	sb.WriteString(messages.TasksHeader())
+	if tagFilter != "" {
+		sb.WriteString(fmt.Sprintf("*Tasks tagged with #%s*\n\n", escapeMD(tagFilter)))
+	} else {
+		sb.WriteString(messages.TasksHeader())
+	}
 	for i, t := range tasks {
 		sb.WriteString(taskLine(i+1, t, c.loc))
 	}
@@ -197,6 +220,9 @@ func taskLine(i int, t *domain.Task, loc *time.Location) string {
 	line := fmt.Sprintf("%s *%d.* %s — %d pts", icon, i, escapeMD(t.Title), t.Points)
 	if t.DueAt != nil {
 		line += fmt.Sprintf(" _(⏰ %s)_", t.DueAt.In(loc).Format("15:04"))
+	}
+	if len(t.Tags) > 0 {
+		line += fmt.Sprintf(" _🏷️ %s_", strings.Join(t.Tags, ", "))
 	}
 	return line + "\n"
 }

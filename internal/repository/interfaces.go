@@ -204,3 +204,25 @@ type PomodoroRepository interface {
 	// is older than before (25-minute focus block has elapsed).
 	FindFocusEndedBefore(ctx context.Context, before time.Time) ([]*domain.PomodoroSession, error)
 }
+
+// TagRepository manages user-defined task labels.
+type TagRepository interface {
+	// FindOrCreate gets a tag by name, creating it if it doesn't exist.
+	FindOrCreate(ctx context.Context, userID int64, name string) (*domain.Tag, error)
+	// SetTaskTags replaces all tags on a task with the given tag IDs.
+	SetTaskTags(ctx context.Context, taskID int64, tagIDs []int64) error
+	// AddTaskTag adds a single tag to a task (idempotent).
+	AddTaskTag(ctx context.Context, taskID int64, tagID int64) error
+	// FindByTaskID returns all tags for a task.
+	FindByTaskID(ctx context.Context, taskID int64) ([]*domain.Tag, error)
+	// FindByUserID returns all tags for a user.
+	FindByUserID(ctx context.Context, userID int64) ([]*domain.Tag, error)
+	// FindTasksByTag returns all tasks tagged with a specific tag name for the user.
+	FindTasksByTag(ctx context.Context, userID int64, tagName string) ([]*domain.Task, error)
+	// Delete removes a tag (cascade deletes task_tags).
+	Delete(ctx context.Context, userID int64, name string) error
+	// UpdateColor sets the color for a tag.
+	UpdateColor(ctx context.Context, userID int64, name, color string) error
+	// CountTasksByTag returns the count of pending tasks for each tag of the user.
+	CountTasksByTag(ctx context.Context, userID int64) (map[string]int, error)
+}

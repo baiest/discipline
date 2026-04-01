@@ -37,16 +37,17 @@ type addTaskCommand struct {
 	sender telegram.Sender
 	users  services.UserService
 	tasks  services.TaskService
+	tags   services.TagService
 	loc    *time.Location // configured app timezone
 }
 
 // NewAddTaskCommand creates the /addtask command handler.
 // loc is the application timezone (from TIMEZONE env var); pass time.UTC if unset.
-func NewAddTaskCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, loc *time.Location) Command {
+func NewAddTaskCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location) Command {
 	if loc == nil {
 		loc = time.UTC
 	}
-	return &addTaskCommand{sender: sender, users: users, tasks: tasks, loc: loc}
+	return &addTaskCommand{sender: sender, users: users, tasks: tasks, tags: tags, loc: loc}
 }
 
 func (c *addTaskCommand) Name() string { return "addtask" }
@@ -75,7 +76,7 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 // NewConfirmTaskHandler returns the callback handler for "confirm_task:".
 // It reads the original args from the "#args:" line embedded in the preview
 // message, re-parses them, and creates the task — no in-memory state needed.
-func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService, loc *time.Location) telegram.Handler {
+func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location) telegram.Handler {
 	return func(ctx context.Context, update tgbotapi.Update) error {
 		cb := update.CallbackQuery
 		chatID := cb.Message.Chat.ID
@@ -102,6 +103,18 @@ func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, t
 		task, err := tasks.CreateTask(ctx, *input)
 		if err != nil {
 			return err
+		}
+
+		// Set tags if any were provided
+		if len(input.Tags) > 0 {
+			if err := tags.SetTagsOnTask(ctx, user.ID, task.ID, input.Tags); err != nil {
+				return fmt.Errorf("set task tags: %w", err)
+			}
+			// Reload task to populate tags field
+			task, err = tasks.FindByID(ctx, task.ID)
+			if err != nil {
+				return err
+			}
 		}
 
 		// Replace preview with success message (removes the inline buttons).
@@ -195,17 +208,37 @@ func parseAddTask(args string, loc *time.Location) (*services.CreateTaskInput, e
 		dueAt = &t
 	}
 
-	// 5. Everything remaining is the title.
+	// 5. Everything remaining is the title and optional tags (tokens starting with #).
 	if idx >= len(tokens) {
 		return nil, fmt.Errorf("title is required")
 	}
-	title := strings.Join(tokens[idx:], " ")
+
+	// Extract tags (tokens starting with #) and title (everything else).
+	var titleTokens []string
+	var tags []string
+	for _, token := range tokens[idx:] {
+		if strings.HasPrefix(token, "#") {
+			// Remove the # and add to tags
+			tagName := strings.TrimPrefix(token, "#")
+			if tagName != "" { // ignore bare #
+				tags = append(tags, strings.ToLower(tagName))
+			}
+		} else {
+			titleTokens = append(titleTokens, token)
+		}
+	}
+
+	if len(titleTokens) == 0 {
+		return nil, fmt.Errorf("title is required")
+	}
+	title := strings.Join(titleTokens, " ")
 
 	return &services.CreateTaskInput{
 		Title:      title,
 		Points:     points,
 		Recurrence: recurrence,
 		DueAt:      dueAt,
+		Tags:       tags,
 	}, nil
 }
 
@@ -287,6 +320,9 @@ func formatPreview(input *services.CreateTaskInput, rawArgs string, loc *time.Lo
 	}
 	if input.DueAt != nil {
 		lines = append(lines, fmt.Sprintf("⏰ %s", formatDueDate(*input.DueAt, loc)))
+	}
+	if len(input.Tags) > 0 {
+		lines = append(lines, fmt.Sprintf("🏷️ %s", strings.Join(input.Tags, ", ")))
 	}
 	// Hidden args line — read back by confirm/cancel handlers.
 	lines = append(lines, "#args:"+rawArgs)

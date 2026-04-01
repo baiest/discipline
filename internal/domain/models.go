@@ -53,6 +53,7 @@ type Task struct {
 	NagCount      int        // number of nag messages sent; resets to 0 on snooze
 	UndoExpiresAt *time.Time // deadline after which the task cannot be reopened via undo
 	LastMessageID *int       // Telegram message ID of the last reminder/nag sent; used to edit it away on the next nag
+	Tags          []string   // tag names; populated on read, not persisted in the tasks row
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 }
@@ -98,4 +99,22 @@ type ReadingSession struct {
 	LastCompletedAt  *time.Time
 	CreatedAt        time.Time
 	UpdatedAt        time.Time
+}
+
+// Tag represents a user-defined label for tasks.
+type Tag struct {
+	ID     int64
+	UserID int64
+	Name   string
+	Color  string // stored but not displayed yet; for future web/app UI
+}
+
+// TagStats represents statistics for a tag.
+type TagStats struct {
+	TagName     string
+	Total       int
+	Done        int
+	Failed      int
+	Pending     int
+	TotalPoints int
 }

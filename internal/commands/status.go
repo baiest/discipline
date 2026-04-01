@@ -21,6 +21,7 @@ type statusCommand struct {
 	exercise  services.ExerciseService
 	pomodoro  services.PomodoroService
 	reports   services.ReportService
+	tags      services.TagService
 	loc       *time.Location
 }
 
@@ -33,6 +34,7 @@ func NewStatusCommand(
 	exercise services.ExerciseService,
 	pomodoro services.PomodoroService,
 	reports services.ReportService,
+	tags services.TagService,
 	loc *time.Location,
 ) Command {
 	if loc == nil {
@@ -46,6 +48,7 @@ func NewStatusCommand(
 		exercise:  exercise,
 		pomodoro:  pomodoro,
 		reports:   reports,
+		tags:      tags,
 		loc:       loc,
 	}
 }
@@ -121,6 +124,14 @@ func (c *statusCommand) Execute(ctx context.Context, update tgbotapi.Update) err
 		elapsed := time.Since(session.PhaseStartedAt).Round(time.Minute)
 		sb.WriteString(messages.StatusPomodoro(session.CurrentPomodoro, session.TotalPomodoros,
 			string(session.Phase), formatDuration(elapsed)))
+	}
+
+	// Tag statistics.
+	if tagCounts, err := c.tags.CountTasksByTag(ctx, user.ID); err == nil && len(tagCounts) > 0 {
+		sb.WriteString("\n\n*📋 Tag Statistics*:\n")
+		for tagName, count := range tagCounts {
+			sb.WriteString(fmt.Sprintf("• `%s` — %d pending\n", escapeMD(tagName), count))
+		}
 	}
 
 	reply := tgbotapi.NewMessage(msg.Chat.ID, sb.String())

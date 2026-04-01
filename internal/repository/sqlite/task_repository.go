@@ -8,23 +8,32 @@ import (
 	"time"
 
 	"github.com/baiest/discipline/internal/domain"
+	"github.com/baiest/discipline/internal/repository"
 )
 
 const taskColumns = `id, user_id, title, description, points, status, recurrence, due_at, completed_at, reminded_at, nag_count, undo_expires_at, last_message_id, created_at, updated_at`
 
 type taskRepository struct {
-	db  *sql.DB
-	loc *time.Location // configured app timezone for "end of day" calculations
+	db       *sql.DB
+	loc      *time.Location // configured app timezone for "end of day" calculations
+	tagRepo  repository.TagRepository
 }
 
 // NewTaskRepository returns a SQLite-backed TaskRepository.
 // loc is the application timezone (from TIMEZONE env var) used to determine
 // day boundaries; pass time.UTC if no timezone is configured.
+// tagRepo is optional; if provided, task tags will be populated when fetching tasks.
 func NewTaskRepository(db *sql.DB, loc *time.Location) *taskRepository {
 	if loc == nil {
 		loc = time.UTC
 	}
 	return &taskRepository{db: db, loc: loc}
+}
+
+// SetTagRepository injects a TagRepository for populating task tags.
+// This is called from app.go after both repos are created to avoid circular dependencies.
+func (r *taskRepository) SetTagRepository(tagRepo repository.TagRepository) {
+	r.tagRepo = tagRepo
 }
 
 func (r *taskRepository) Create(ctx context.Context, t *domain.Task) error {
@@ -144,6 +153,16 @@ func (r *taskRepository) queryTasks(ctx context.Context, query string, args ...a
 		t, err := scanTask(rows)
 		if err != nil {
 			return nil, err
+		}
+		// Populate tags if tagRepo is available
+		if r.tagRepo != nil {
+			tags, err := r.tagRepo.FindByTaskID(ctx, t.ID)
+			if err != nil {
+				return nil, fmt.Errorf("load tags for task %d: %w", t.ID, err)
+			}
+			for _, tag := range tags {
+				t.Tags = append(t.Tags, tag.Name)
+			}
 		}
 		tasks = append(tasks, t)
 	}
