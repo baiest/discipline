@@ -90,11 +90,12 @@ func (c *tagsCommand) listTags(ctx context.Context, chatID int64, userID int64) 
 	lines := []string{"📋 *Your Tags*:"}
 	for _, tag := range userTags {
 		count := counts[tag.Name]
-		lines = append(lines, fmt.Sprintf("• `%s` — %d pending task(s)", escapeMD(tag.Name), count))
+		// In MarkdownV2, parentheses must be escaped
+		lines = append(lines, fmt.Sprintf("• `%s` — %d pending tasks", escapeMD(tag.Name), count))
 	}
 
 	msg := tgbotapi.NewMessage(chatID, strings.Join(lines, "\n"))
-	msg.ParseMode = "MarkdownV2"
+	msg.ParseMode = tgbotapi.ModeMarkdownV2
 	return c.sender.Send(ctx, msg)
 }
 
@@ -112,7 +113,7 @@ func (c *tagsCommand) addTag(ctx context.Context, chatID int64, userID int64, na
 	}
 
 	msg := tgbotapi.NewMessage(chatID, fmt.Sprintf("✅ Tag `%s` created", escapeMD(tag.Name)))
-	msg.ParseMode = "MarkdownV2"
+	msg.ParseMode = tgbotapi.ModeMarkdownV2
 	return c.sender.Send(ctx, msg)
 }
 
@@ -127,7 +128,7 @@ func (c *tagsCommand) delTag(ctx context.Context, chatID int64, userID int64, na
 	}
 
 	msg := tgbotapi.NewMessage(chatID, fmt.Sprintf("✅ Tag `%s` deleted", escapeMD(name)))
-	msg.ParseMode = "MarkdownV2"
+	msg.ParseMode = tgbotapi.ModeMarkdownV2
 	return c.sender.Send(ctx, msg)
 }
 
