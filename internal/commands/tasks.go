@@ -75,6 +75,10 @@ func (c *tasksCommand) Execute(ctx context.Context, update tgbotapi.Update) erro
 		if err != nil {
 			return err
 		}
+		// Populate tags for display
+		if err := c.tags.PopulateTaskTags(ctx, tasks); err != nil {
+			return err
+		}
 	}
 
 	if len(tasks) == 0 {

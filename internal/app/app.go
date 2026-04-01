@@ -67,9 +67,6 @@ func New(cfg *config.Config) (*App, error) {
 	pomodoroSvc := services.NewPomodoroService(pomodoroRepo, pointsSvc)
 	tagSvc := services.NewTagService(tagRepo, taskRepo)
 
-	// Inject tagRepo into taskRepo so tasks are populated with tags when fetched.
-	taskRepo.SetTagRepository(tagRepo)
-
 	// ── Telegram bot ──────────────────────────────────────────────────────────
 	bot, err := telegram.New(cfg.TelegramToken, cfg.Debug)
 	if err != nil {

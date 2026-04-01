@@ -110,6 +110,61 @@ func (r *tagRepository) FindByTaskID(ctx context.Context, taskID int64) ([]*doma
 	return tags, nil
 }
 
+// PopulateTaskTags populates the Tags field on a slice of tasks (bulk operation to avoid N+1).
+func (r *tagRepository) PopulateTaskTags(ctx context.Context, tasks []*domain.Task) error {
+	if len(tasks) == 0 {
+		return nil
+	}
+
+	// Collect task IDs
+	taskIDs := make([]int64, len(tasks))
+	taskMap := make(map[int64]*domain.Task)
+	for i, t := range tasks {
+		taskIDs[i] = t.ID
+		taskMap[t.ID] = t
+	}
+
+	// Query all tags for all tasks in one go
+	placeholders := ""
+	args := make([]interface{}, len(taskIDs))
+	for i, id := range taskIDs {
+		if i > 0 {
+			placeholders += ","
+		}
+		placeholders += "?"
+		args[i] = id
+	}
+
+	rows, err := r.db.QueryContext(ctx, `
+		SELECT tt.task_id, t.name
+		FROM tags t
+		INNER JOIN task_tags tt ON t.id = tt.tag_id
+		WHERE tt.task_id IN (`+placeholders+`)
+		ORDER BY tt.task_id, t.name
+	`, args...)
+	if err != nil {
+		return fmt.Errorf("populate task tags: %w", err)
+	}
+	defer rows.Close()
+
+	for rows.Next() {
+		var taskID int64
+		var tagName string
+		if err := rows.Scan(&taskID, &tagName); err != nil {
+			return fmt.Errorf("scan task tag: %w", err)
+		}
+		if task, ok := taskMap[taskID]; ok {
+			task.Tags = append(task.Tags, tagName)
+		}
+	}
+
+	if err := rows.Err(); err != nil {
+		return fmt.Errorf("iterate task tags: %w", err)
+	}
+
+	return nil
+}
+
 // FindByUserID returns all tags for a user.
 func (r *tagRepository) FindByUserID(ctx context.Context, userID int64) ([]*domain.Tag, error) {
 	rows, err := r.db.QueryContext(ctx, `

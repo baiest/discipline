@@ -95,6 +95,7 @@ func (s *tagService) FindTasksByTag(ctx context.Context, userID int64, tagName s
 	if err != nil {
 		return nil, fmt.Errorf("find tasks by tag: %w", err)
 	}
+	// Tags are already populated by FindTasksByTag
 	return tasks, nil
 }
 
@@ -129,4 +130,9 @@ func (s *tagService) GetTagStats(ctx context.Context, userID int64, tagName stri
 // CountTasksByTag returns pending task counts grouped by tag.
 func (s *tagService) CountTasksByTag(ctx context.Context, userID int64) (map[string]int, error) {
 	return s.tagRepo.CountTasksByTag(ctx, userID)
+}
+
+// PopulateTaskTags populates the Tags field on a slice of tasks (bulk operation).
+func (s *tagService) PopulateTaskTags(ctx context.Context, tasks []*domain.Task) error {
+	return s.tagRepo.PopulateTaskTags(ctx, tasks)
 }

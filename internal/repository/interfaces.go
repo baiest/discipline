@@ -215,6 +215,8 @@ type TagRepository interface {
 	AddTaskTag(ctx context.Context, taskID int64, tagID int64) error
 	// FindByTaskID returns all tags for a task.
 	FindByTaskID(ctx context.Context, taskID int64) ([]*domain.Tag, error)
+	// PopulateTaskTags populates the Tags field on a slice of tasks (bulk operation).
+	PopulateTaskTags(ctx context.Context, tasks []*domain.Task) error
 	// FindByUserID returns all tags for a user.
 	FindByUserID(ctx context.Context, userID int64) ([]*domain.Tag, error)
 	// FindTasksByTag returns all tasks tagged with a specific tag name for the user.

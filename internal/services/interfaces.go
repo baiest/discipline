@@ -207,4 +207,6 @@ type TagService interface {
 	GetTagStats(ctx context.Context, userID int64, tagName string) (*domain.TagStats, error)
 	// CountTasksByTag returns pending task counts grouped by tag.
 	CountTasksByTag(ctx context.Context, userID int64) (map[string]int, error)
+	// PopulateTaskTags populates the Tags field on a slice of tasks (bulk operation).
+	PopulateTaskTags(ctx context.Context, tasks []*domain.Task) error
 }
