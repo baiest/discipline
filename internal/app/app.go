@@ -85,7 +85,7 @@ func New(cfg *config.Config) (*App, error) {
 	// ── Command registry ──────────────────────────────────────────────────────
 	registry := commands.NewRegistry()
 	registry.Register(commands.NewStartCommand(bot, userSvc))
-	addTaskCmd := commands.NewAddTaskCommand(bot, userSvc, taskSvc, tagSvc, loc)
+	addTaskCmd := commands.NewAddTaskCommand(bot, userSvc, taskSvc, tagSvc, loc, cfg.ReminderHour, cfg.ReminderMinute)
 	registry.Register(addTaskCmd)
 	registry.Register(commands.NewStatusCommand(bot, userSvc, taskSvc, hydrationSvc, exerciseSvc, pomodoroSvc, reportSvc, tagSvc, loc))
 	registry.Register(commands.NewTasksCommand(bot, userSvc, taskSvc, tagSvc, loc))
@@ -129,7 +129,7 @@ func New(cfg *config.Config) (*App, error) {
 	router.RegisterCallback("undo:", commands.NewUndoHandler(bot, userSvc, taskSvc, cfg.UndoExpiresMinutes))
 	router.RegisterCallback("undo_history:", commands.NewUndoHistoryHandler(bot, userSvc, taskSvc))
 	router.RegisterCallback("fail:", commands.NewFailHandler(bot, userSvc, taskSvc))
-	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, tagSvc, loc))
+	router.RegisterCallback("confirm_task:", commands.NewConfirmTaskHandler(bot, userSvc, taskSvc, tagSvc, loc, cfg.ReminderHour, cfg.ReminderMinute))
 	router.RegisterCallback("cancel_task:", commands.NewCancelTaskHandler(bot))
 	// Hydration callbacks.
 	router.RegisterCallback("water_drank:", commands.NewWaterDrankHandler(bot, userSvc, hydrationSvc, pointsSvc, loc))
@@ -159,6 +159,10 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	log.Printf("app: daily reminder scheduled at %02d:%02d (%s)", cfg.ReminderHour, cfg.ReminderMinute, cfg.Timezone)
+	if err := sched.Register("recurring_morning_nag", reminderExpr,
+		jobs.RecurringMorningNagJob(bot, userSvc, taskSvc, loc, cfg.SleepStartHour, cfg.SleepEndHour)); err != nil {
+		return nil, err
+	}
 	if err := sched.Register("daily_reset", "0 0 * * *",
 		jobs.DailyResetJob(taskRepo, userRepo, progRepo, pointsSvc, appNotifier)); err != nil {
 		return nil, err
@@ -168,11 +172,14 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 	if err := sched.Register("task_reminder", "* * * * *",
-		jobs.TaskReminderJob(bot, userSvc, taskSvc, appNotifier)); err != nil {
+		jobs.TaskReminderJob(bot, userSvc, taskSvc, appNotifier, loc, cfg.SleepStartHour, cfg.SleepEndHour)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("nag", "* * * * *",
-		jobs.NagJob(bot, userSvc, taskSvc, time.Duration(cfg.NagAfterMinutes)*time.Minute, cfg.MaxNags, appNotifier)); err != nil {
+		jobs.NagJob(bot, userSvc, taskSvc,
+			time.Duration(cfg.NagAfterMinutes)*time.Minute,
+			time.Duration(cfg.RecurringNagIntervalMinutes)*time.Minute,
+			cfg.MaxNags, appNotifier, loc, cfg.SleepStartHour, cfg.SleepEndHour)); err != nil {
 		return nil, err
 	}
 	if err := sched.Register("hydration_reminder", "* * * * *",

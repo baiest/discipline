@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/baiest/discipline/internal/domain"
 	"github.com/baiest/discipline/internal/scheduler/jobs"
@@ -21,7 +22,7 @@ func TestTaskReminderJob_SendsReminders(t *testing.T) {
 		},
 	}
 
-	job := jobs.TaskReminderJob(sender, userSvc, taskSvc, nil)
+	job := jobs.TaskReminderJob(sender, userSvc, taskSvc, nil, time.UTC, 22, 7)
 	job(context.Background())
 
 	c.Equal([]int64{10}, taskSvc.RemindedIDs)
@@ -36,7 +37,7 @@ func TestTaskReminderJob_MarkRemindedError(t *testing.T) {
 		RemindErr: errors.New("db fail"),
 	}
 
-	job := jobs.TaskReminderJob(sender, &testutil.MockUserService{}, taskSvc, nil)
+	job := jobs.TaskReminderJob(sender, &testutil.MockUserService{}, taskSvc, nil, time.UTC, 22, 7)
 	job(context.Background())
 
 	c.Empty(sender.Sent) // skipped because mark failed
@@ -47,7 +48,7 @@ func TestTaskReminderJob_NoDueTasks(t *testing.T) {
 	sender := &testutil.MockSender{}
 	taskSvc := &testutil.MockTaskService{DueTasks: nil}
 
-	job := jobs.TaskReminderJob(sender, &testutil.MockUserService{}, taskSvc, nil)
+	job := jobs.TaskReminderJob(sender, &testutil.MockUserService{}, taskSvc, nil, time.UTC, 22, 7)
 	job(context.Background())
 
 	c.Empty(sender.Sent)
@@ -58,7 +59,7 @@ func TestTaskReminderJob_FindError(t *testing.T) {
 	sender := &testutil.MockSender{}
 	taskSvc := &testutil.MockTaskService{DueErr: errors.New("fail")}
 
-	job := jobs.TaskReminderJob(sender, &testutil.MockUserService{}, taskSvc, nil)
+	job := jobs.TaskReminderJob(sender, &testutil.MockUserService{}, taskSvc, nil, time.UTC, 22, 7)
 	job(context.Background())
 
 	c.Empty(sender.Sent)
@@ -72,7 +73,7 @@ func TestTaskReminderJob_UserNotFound(t *testing.T) {
 		DueTasks: []*domain.Task{{ID: 10, UserID: 1}},
 	}
 
-	job := jobs.TaskReminderJob(sender, userSvc, taskSvc, nil)
+	job := jobs.TaskReminderJob(sender, userSvc, taskSvc, nil, time.UTC, 22, 7)
 	job(context.Background())
 
 	c.Empty(sender.Sent)

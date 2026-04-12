@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"time"
 
 	tgbotapi "github.com/go-telegram-bot-api/telegram-bot-api/v5"
 
@@ -23,8 +24,14 @@ func TaskReminderJob(
 	users services.UserService,
 	tasks services.TaskService,
 	notif notifier.Notifier,
+	loc *time.Location,
+	sleepStartHour, sleepEndHour int,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
+		if inSleepWindow(time.Now(), loc, sleepStartHour, sleepEndHour) {
+			return
+		}
+
 		due, err := tasks.FindDueAndUnreminded(ctx)
 		if err != nil {
 			log.Printf("task reminder job: find due tasks: %v", err)

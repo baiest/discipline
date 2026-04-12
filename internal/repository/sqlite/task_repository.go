@@ -174,10 +174,29 @@ func (r *taskRepository) MarkReminded(ctx context.Context, taskID int64, at time
 	return err
 }
 
-func (r *taskRepository) FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int) ([]*domain.Task, error) {
+func (r *taskRepository) FindPendingRecurringOverdue(ctx context.Context) ([]*domain.Task, error) {
+	now := time.Now().UTC()
 	return r.queryTasks(ctx,
-		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND reminded_at < ? AND nag_count < ?`,
-		fmtTime(remindedBefore), maxNags)
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND recurrence != '' AND due_at IS NOT NULL AND due_at < ? AND reminded_at IS NOT NULL`,
+		fmtTime(now))
+}
+
+func (r *taskRepository) FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int, recurringRemindedBefore time.Time) ([]*domain.Task, error) {
+	return r.queryTasks(ctx,
+		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND (
+			(recurrence = '' AND reminded_at < ? AND nag_count < ?)
+			OR
+			(recurrence != '' AND reminded_at < ? AND nag_count < ?)
+		)`,
+		fmtTime(remindedBefore), maxNags, fmtTime(recurringRemindedBefore), maxNags)
+}
+
+func (r *taskRepository) ResetNagCycle(ctx context.Context, taskID int64, at time.Time) error {
+	_, err := r.db.ExecContext(ctx,
+		`UPDATE tasks SET reminded_at = ?, nag_count = 0, updated_at = ? WHERE id = ?`,
+		fmtTime(at), fmtTime(time.Now().UTC()), taskID,
+	)
+	return err
 }
 
 func (r *taskRepository) MarkNagged(ctx context.Context, taskID int64, at time.Time) error {

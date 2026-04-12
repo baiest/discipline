@@ -17,23 +17,33 @@ import (
 
 // NagJob runs every minute and scolds the user when a task has been pending
 // for longer than nagAfter since its due-time reminder was sent.
+// recurringNagAfter is the interval used for recurring tasks (weekly/biweekly/monthly);
+// they are never marked overdue — nagging continues until the task is completed.
 func NagJob(
 	sender telegram.Sender,
 	users services.UserService,
 	tasks services.TaskService,
 	nagAfter time.Duration,
+	recurringNagAfter time.Duration,
 	maxNags int,
 	notif notifier.Notifier,
+	loc *time.Location,
+	sleepStartHour, sleepEndHour int,
 ) func(ctx context.Context) {
 	return func(ctx context.Context) {
-		naggable, err := tasks.FindNaggable(ctx, nagAfter, maxNags)
+		if inSleepWindow(time.Now(), loc, sleepStartHour, sleepEndHour) {
+			return
+		}
+
+		naggable, err := tasks.FindNaggable(ctx, nagAfter, maxNags, recurringNagAfter)
 		if err != nil {
 			log.Printf("nag job: find naggable tasks: %v", err)
 			return
 		}
 
 		for _, task := range naggable {
-			isOverdue := task.NagCount >= maxNags-1
+			// Recurring tasks are never marked overdue — they keep nagging until done.
+			isOverdue := task.Recurrence == domain.RecurrenceNone && task.NagCount >= maxNags-1
 
 			if isOverdue {
 				if err := tasks.MarkOverdue(ctx, task.ID); err != nil {
