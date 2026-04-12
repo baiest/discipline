@@ -34,20 +34,24 @@ import (
 //	/addtask 10 2026-03-20 09:00 Call bank
 //	/addtask 20 weekly 09:00 Weekly review
 type addTaskCommand struct {
-	sender telegram.Sender
-	users  services.UserService
-	tasks  services.TaskService
-	tags   services.TagService
-	loc    *time.Location // configured app timezone
+	sender          telegram.Sender
+	users           services.UserService
+	tasks           services.TaskService
+	tags            services.TagService
+	loc             *time.Location // configured app timezone
+	reminderHour    int
+	reminderMinute  int
 }
 
 // NewAddTaskCommand creates the /addtask command handler.
 // loc is the application timezone (from TIMEZONE env var); pass time.UTC if unset.
-func NewAddTaskCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location) Command {
+// reminderHour and reminderMinute are used as the default due time when a
+// recurring task is created without an explicit time.
+func NewAddTaskCommand(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location, reminderHour, reminderMinute int) Command {
 	if loc == nil {
 		loc = time.UTC
 	}
-	return &addTaskCommand{sender: sender, users: users, tasks: tasks, tags: tags, loc: loc}
+	return &addTaskCommand{sender: sender, users: users, tasks: tasks, tags: tags, loc: loc, reminderHour: reminderHour, reminderMinute: reminderMinute}
 }
 
 func (c *addTaskCommand) Name() string { return "addtask" }
@@ -57,7 +61,7 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 	chatID := msg.Chat.ID
 	rawArgs := msg.CommandArguments()
 
-	input, err := parseAddTask(rawArgs, c.loc)
+	input, err := parseAddTask(rawArgs, c.loc, c.reminderHour, c.reminderMinute)
 	if err != nil {
 		return c.sender.Send(ctx, tgbotapi.NewMessage(chatID, messages.AddTaskUsage(err.Error())))
 	}
@@ -76,7 +80,7 @@ func (c *addTaskCommand) Execute(ctx context.Context, update tgbotapi.Update) er
 // NewConfirmTaskHandler returns the callback handler for "confirm_task:".
 // It reads the original args from the "#args:" line embedded in the preview
 // message, re-parses them, and creates the task — no in-memory state needed.
-func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location) telegram.Handler {
+func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, tasks services.TaskService, tags services.TagService, loc *time.Location, reminderHour, reminderMinute int) telegram.Handler {
 	return func(ctx context.Context, update tgbotapi.Update) error {
 		cb := update.CallbackQuery
 		chatID := cb.Message.Chat.ID
@@ -88,7 +92,7 @@ func NewConfirmTaskHandler(sender telegram.Sender, users services.UserService, t
 			return nil
 		}
 
-		input, err := parseAddTask(rawArgs, loc)
+		input, err := parseAddTask(rawArgs, loc, reminderHour, reminderMinute)
 		if err != nil {
 			_ = sender.AnswerCallback(ctx, cb.ID, messages.AddTaskErrParse())
 			return nil
@@ -157,7 +161,9 @@ func extractArgs(text string) (string, bool) {
 
 // parseAddTask parses command arguments into a CreateTaskInput.
 // Grammar: <points> [recurrence] [date] [HH:MM] <title words...>
-func parseAddTask(args string, loc *time.Location) (*services.CreateTaskInput, error) {
+// When a recurrence is given but no explicit time, dueAt defaults to today at
+// reminderHour:reminderMinute (tomorrow if that time has already passed).
+func parseAddTask(args string, loc *time.Location, reminderHour, reminderMinute int) (*services.CreateTaskInput, error) {
 	tokens := strings.Fields(args)
 	if len(tokens) < 2 {
 		return nil, fmt.Errorf("not enough arguments")
@@ -232,6 +238,18 @@ func parseAddTask(args string, loc *time.Location) (*services.CreateTaskInput, e
 		return nil, fmt.Errorf("title is required")
 	}
 	title := strings.Join(titleTokens, " ")
+
+	// When a recurrence is set but no explicit time was given, default to the
+	// configured reminder time so the task doesn't silently land at 00:00.
+	if dueAt == nil && recurrence != domain.RecurrenceNone {
+		now := time.Now().In(loc)
+		t := time.Date(now.Year(), now.Month(), now.Day(), reminderHour, reminderMinute, 0, 0, loc)
+		if !t.After(now) {
+			t = t.AddDate(0, 0, 1)
+		}
+		utc := t.UTC()
+		dueAt = &utc
+	}
 
 	return &services.CreateTaskInput{
 		Title:      title,
