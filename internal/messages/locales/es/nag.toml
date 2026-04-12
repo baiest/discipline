@@ -34,6 +34,13 @@ savage = [
   "😮‍💨 %s, te lo he recordado una y otra vez. *%s* sigue ahí. Haz algo.",
   "🔴 %s, un recordatorio más ignorado y *%s* vence. ¿Es eso lo que quieres?",
 ]
+morning_nag = [
+  "🌅 Buenos días %s. *%s* sigue pendiente desde ayer. Hoy es el día.",
+  "☀️ %s, nueva mañana, mismo pendiente: *%s*. Sin excusas.",
+  "🔔 %s, arrancamos el día con *%s* en la lista. Ciérrala hoy.",
+  "🌄 Otro día, %s. *%s* no se va a hacer sola. Empieza cuando puedas.",
+  "⏰ %s, recordatorio matutino: *%s* sigue esperando. Dale.",
+]
 overdue = [
   "☠️ *%s, se acabó.*\n\nIgnoraste *%s* demasiadas veces. Ahora está *Vencida*. Sin más recordatorios — pero sigue en tu lista.",
   "🪦 *Game over por ahora, %s.*\n\n*%s* fue marcada como *Vencida*. Tuviste tus chances. Todavía está ahí esperando.",

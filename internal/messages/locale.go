@@ -152,6 +152,7 @@ type nagLocale struct {
 	Aggressive []string `toml:"aggressive"`
 	Savage     []string `toml:"savage"`
 	Overdue    []string `toml:"overdue"`
+	MorningNag []string `toml:"morning_nag"`
 }
 
 type hydrationLocale struct {

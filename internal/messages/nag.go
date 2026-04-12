@@ -41,3 +41,10 @@ func TaskOverdue(name, title string) string {
 	tpl := loc.Nag.Overdue[rand.Intn(len(loc.Nag.Overdue))]
 	return fmt.Sprintf(tpl, name, title)
 }
+
+// RecurringMorningNag returns a morning reminder message for a recurring task
+// that was not completed the previous day.
+func RecurringMorningNag(name, title string) string {
+	tpl := loc.Nag.MorningNag[rand.Intn(len(loc.Nag.MorningNag))]
+	return fmt.Sprintf(tpl, name, title)
+}

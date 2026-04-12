@@ -34,6 +34,13 @@ savage = [
   "😮‍💨 %s, I've reminded you over and over. *%s* is still there. Do something.",
   "🔴 %s, one more ignored reminder and *%s* goes overdue. Is that what you want?",
 ]
+morning_nag = [
+  "🌅 Good morning %s. *%s* is still pending from yesterday. Today's the day.",
+  "☀️ %s, new morning, same pending task: *%s*. No excuses.",
+  "🔔 %s, starting the day with *%s* on the list. Close it out today.",
+  "🌄 Another day, %s. *%s* won't do itself. Get to it when you can.",
+  "⏰ %s, morning reminder: *%s* is still waiting. Let's go.",
+]
 overdue = [
   "☠️ *%s, that's it.*\n\nYou ignored *%s* one too many times. It's now *Overdue*. No more reminders — but it's still on your list.",
   "🪦 *Game over for now, %s.*\n\n*%s* has been marked *Overdue*. You had your chances. It's still there waiting.",
