@@ -22,6 +22,7 @@ func (m *mockExecutor) Execute(_ context.Context, name string, _ tgbotapi.Update
 type mockSender struct{}
 
 func (m *mockSender) Send(_ context.Context, _ tgbotapi.Chattable) error { return nil }
+func (m *mockSender) SendMessage(_ context.Context, _ tgbotapi.Chattable) (tgbotapi.Message, error) { return tgbotapi.Message{}, nil }
 func (m *mockSender) AnswerCallback(_ context.Context, _, _ string) error { return nil }
 
 func makeCommandUpdate(cmd string) tgbotapi.Update {

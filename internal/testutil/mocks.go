@@ -119,9 +119,13 @@ func (m *MockTaskService) MarkOverdue(_ context.Context, id int64) error {
 	m.OverdueIDs = append(m.OverdueIDs, id)
 	return m.OverdueErr
 }
-func (m *MockTaskService) FindNaggable(_ context.Context, _ time.Duration, _ int) ([]*domain.Task, error) {
+func (m *MockTaskService) FindNaggable(_ context.Context, _ time.Duration, _ int, _ time.Duration) ([]*domain.Task, error) {
 	return m.NaggableList, m.ListErr
 }
+func (m *MockTaskService) FindPendingRecurringOverdue(_ context.Context) ([]*domain.Task, error) {
+	return m.NaggableList, m.ListErr
+}
+func (m *MockTaskService) ResetNagCycle(_ context.Context, _ int64) error { return nil }
 func (m *MockTaskService) FailTask(_ context.Context, _, _ int64) error {
 	return m.FailErr
 }
@@ -348,9 +352,13 @@ func (m *MockTaskRepo) MarkReminded(_ context.Context, _ int64, _ time.Time) err
 func (m *MockTaskRepo) SnoozeTask(_ context.Context, _, _ int64, _ time.Time) error {
 	return m.MarkErr
 }
-func (m *MockTaskRepo) FindNaggable(_ context.Context, _ time.Time, _ int) ([]*domain.Task, error) {
+func (m *MockTaskRepo) FindNaggable(_ context.Context, _ time.Time, _ int, _ time.Time) ([]*domain.Task, error) {
 	return m.Tasks, m.FindErr
 }
+func (m *MockTaskRepo) FindPendingRecurringOverdue(_ context.Context) ([]*domain.Task, error) {
+	return m.Tasks, m.FindErr
+}
+func (m *MockTaskRepo) ResetNagCycle(_ context.Context, _ int64, _ time.Time) error { return nil }
 func (m *MockTaskRepo) MarkNagged(_ context.Context, _ int64, _ time.Time) error {
 	return m.MarkErr
 }
@@ -369,6 +377,11 @@ func (m *MockTaskRepo) ReopenIfDone(_ context.Context, _, _ int64) (bool, error)
 func (m *MockTaskRepo) FindCompletedByUserID(_ context.Context, _ int64, _ int, _ time.Time) ([]*domain.Task, error) {
 	return m.Tasks, m.FindErr
 }
+func (m *MockTaskRepo) FindExistingOverdue(_ context.Context) ([]*domain.Task, error) {
+	return m.Tasks, m.FindErr
+}
+func (m *MockTaskRepo) SetLastMessageID(_ context.Context, _ int64, _ int) error  { return nil }
+func (m *MockTaskRepo) ClearLastMessageID(_ context.Context, _ int64) error       { return nil }
 
 // --- ProgressRepository mock ---
 
@@ -396,5 +409,8 @@ func (m *MockProgressRepo) SumPointsByUserIDSince(_ context.Context, _ int64, _ 
 	return m.Sum, m.SumErr
 }
 func (m *MockProgressRepo) FindUsersWithTaskCompletionSince(_ context.Context, _ time.Time) ([]int64, error) {
+	return nil, nil
+}
+func (m *MockProgressRepo) CountTaskCompletionsByUserSince(_ context.Context, _ time.Time) (map[int64]int, error) {
 	return nil, nil
 }

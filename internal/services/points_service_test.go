@@ -65,6 +65,9 @@ func (m *mockProgressRepo) SumPointsByUserIDSince(context.Context, int64, time.T
 func (m *mockProgressRepo) FindUsersWithTaskCompletionSince(context.Context, time.Time) ([]int64, error) {
 	return nil, nil
 }
+func (m *mockProgressRepo) CountTaskCompletionsByUserSince(context.Context, time.Time) (map[int64]int, error) {
+	return nil, nil
+}
 
 func TestPointsService_AwardPoints_Atomic(t *testing.T) {
 	c := require.New(t)

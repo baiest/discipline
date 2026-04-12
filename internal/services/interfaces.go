@@ -42,6 +42,9 @@ type TaskService interface {
 	FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error)
 	// MarkReminded stamps the task so it is not re-notified.
 	MarkReminded(ctx context.Context, taskID int64) error
+	// ResetNagCycle sets reminded_at = now and nag_count = 0 for recurring tasks,
+	// restarting the full reminder/nag cycle each morning.
+	ResetNagCycle(ctx context.Context, taskID int64) error
 	// SnoozeTask pushes the task's due time forward by 5 minutes and clears
 	// reminded_at so the notifier fires again. userID is required for ownership check.
 	SnoozeTask(ctx context.Context, taskID, userID int64) error
@@ -49,9 +52,14 @@ type TaskService interface {
 	MarkNagged(ctx context.Context, taskID int64) error
 	// MarkOverdue marks a task as overdue once it has reached its MaxNags.
 	MarkOverdue(ctx context.Context, taskID int64) error
-	// FindNaggable returns pending tasks that have been reminded but not completed
-	// for longer than the given duration — i.e., tasks the user is ignoring.
-	FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int) ([]*domain.Task, error)
+	// FindPendingRecurringOverdue returns recurring pending tasks that have
+	// already been reminded and are past their due time. Used by the morning
+	// nag job to restart the nag cycle each day.
+	FindPendingRecurringOverdue(ctx context.Context) ([]*domain.Task, error)
+	// FindNaggable returns pending tasks that have been reminded but not completed.
+	// Non-recurring tasks: ignored for longer than olderThan, capped at maxNags.
+	// Recurring tasks: ignored for longer than recurringOlderThan, no cap.
+	FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int, recurringOlderThan time.Duration) ([]*domain.Task, error)
 	// FailTask marks a task as failed (user explicitly said they can't do it).
 	// The task is hidden from the list and never nagged again. No points awarded.
 	FailTask(ctx context.Context, taskID, userID int64) error

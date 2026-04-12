@@ -43,12 +43,21 @@ type TaskRepository interface {
 	FindDueAndUnreminded(ctx context.Context, before time.Time) ([]*domain.Task, error)
 	// MarkReminded stamps reminded_at so the task is not re-notified.
 	MarkReminded(ctx context.Context, taskID int64, at time.Time) error
+	// ResetNagCycle sets reminded_at = now and nag_count = 0, restarting the
+	// full reminder/nag cycle for recurring tasks each morning.
+	ResetNagCycle(ctx context.Context, taskID int64, at time.Time) error
 	// SnoozeTask pushes due_at forward and clears reminded_at so the
 	// due-time notifier fires again after the snooze window.
 	SnoozeTask(ctx context.Context, taskID, userID int64, until time.Time) error
-	// FindNaggable returns pending tasks that were reminded before remindedBefore
-	// and are still not completed — i.e., the user has ignored the reminder.
-	FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int) ([]*domain.Task, error)
+	// FindPendingRecurringOverdue returns pending recurring tasks whose due_at is
+	// in the past and reminded_at is not NULL (they have already been through at
+	// least one reminder cycle). Used by the morning nag job to restart the nag
+	// cycle each day.
+	FindPendingRecurringOverdue(ctx context.Context) ([]*domain.Task, error)
+	// FindNaggable returns pending tasks that have been ignored.
+	// Non-recurring tasks: reminded before remindedBefore and nag_count < maxNags.
+	// Recurring tasks: reminded before recurringRemindedBefore, no nag count cap.
+	FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int, recurringRemindedBefore time.Time) ([]*domain.Task, error)
 	// MarkNagged updates the last reminded time and increments the nag count.
 	MarkNagged(ctx context.Context, taskID int64, at time.Time) error
 	// MarkOverdue marks a task as overdue once it has reached its MaxNags.

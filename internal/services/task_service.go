@@ -176,8 +176,13 @@ func (s *taskService) DeleteTask(ctx context.Context, taskID, userID int64) erro
 	return s.tasks.Delete(ctx, taskID)
 }
 
-func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int) ([]*domain.Task, error) {
-	return s.tasks.FindNaggable(ctx, time.Now().UTC().Add(-olderThan), maxNags)
+func (s *taskService) FindPendingRecurringOverdue(ctx context.Context) ([]*domain.Task, error) {
+	return s.tasks.FindPendingRecurringOverdue(ctx)
+}
+
+func (s *taskService) FindNaggable(ctx context.Context, olderThan time.Duration, maxNags int, recurringOlderThan time.Duration) ([]*domain.Task, error) {
+	now := time.Now().UTC()
+	return s.tasks.FindNaggable(ctx, now.Add(-olderThan), maxNags, now.Add(-recurringOlderThan))
 }
 
 func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task, error) {
@@ -186,6 +191,10 @@ func (s *taskService) FindDueAndUnreminded(ctx context.Context) ([]*domain.Task,
 
 func (s *taskService) MarkReminded(ctx context.Context, taskID int64) error {
 	return s.tasks.MarkReminded(ctx, taskID, time.Now().UTC())
+}
+
+func (s *taskService) ResetNagCycle(ctx context.Context, taskID int64) error {
+	return s.tasks.ResetNagCycle(ctx, taskID, time.Now().UTC())
 }
 
 func (s *taskService) MarkNagged(ctx context.Context, taskID int64) error {

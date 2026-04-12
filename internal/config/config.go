@@ -56,6 +56,11 @@ type Config struct {
 	// after a task is marked done. Default: 2.
 	// Set via UNDO_EXPIRES_MINUTES=2
 	UndoExpiresMinutes int
+	// RecurringNagIntervalMinutes is the interval (in minutes) between nag
+	// messages for recurring tasks (weekly, biweekly, monthly). Recurring tasks
+	// are never marked overdue — they nag indefinitely until completed.
+	// Default: 60. Set via RECURRING_NAG_INTERVAL_MINUTES=60
+	RecurringNagIntervalMinutes int
 	// Locale is the BCP-47 language tag used for all bot messages.
 	// Supported values: "en", "es", "es-CO". Default: "es".
 	// Set via LOCALE=es-CO
@@ -190,6 +195,15 @@ func Load() (*Config, error) {
 		undoExpiresMinutes = v
 	}
 
+	recurringNagIntervalMinutes := 60
+	if raw := os.Getenv("RECURRING_NAG_INTERVAL_MINUTES"); raw != "" {
+		v, err := strconv.Atoi(raw)
+		if err != nil || v < 1 {
+			return nil, fmt.Errorf("RECURRING_NAG_INTERVAL_MINUTES must be a positive integer, got %q", raw)
+		}
+		recurringNagIntervalMinutes = v
+	}
+
 	locale := os.Getenv("LOCALE")
 	if locale == "" {
 		locale = "es"
@@ -216,7 +230,8 @@ func Load() (*Config, error) {
 		LoginFlowMode:      loginFlowMode,
 		SleepStartHour:     sleepStartHour,
 		SleepEndHour:       sleepEndHour,
-		UndoExpiresMinutes: undoExpiresMinutes,
-		Locale:             locale,
+		UndoExpiresMinutes:          undoExpiresMinutes,
+		RecurringNagIntervalMinutes: recurringNagIntervalMinutes,
+		Locale:                      locale,
 	}, nil
 }
