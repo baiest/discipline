@@ -42,7 +42,12 @@ func (r *reportTaskRepo) CompleteIfPending(context.Context, int64, int64, time.T
 func (r *reportTaskRepo) FindDueAndUnreminded(context.Context, time.Time) ([]*domain.Task, error)  { return nil, nil }
 func (r *reportTaskRepo) MarkReminded(context.Context, int64, time.Time) error                     { return nil }
 func (r *reportTaskRepo) SnoozeTask(context.Context, int64, int64, time.Time) error                { return nil }
-func (r *reportTaskRepo) FindNaggable(context.Context, time.Time, int) ([]*domain.Task, error)     { return nil, nil }
+func (r *reportTaskRepo) FindNaggable(context.Context, time.Time, int, time.Time) ([]*domain.Task, error) { return nil, nil }
+func (r *reportTaskRepo) FindPendingRecurringOverdue(context.Context) ([]*domain.Task, error)         { return nil, nil }
+func (r *reportTaskRepo) ResetNagCycle(context.Context, int64, time.Time) error                       { return nil }
+func (r *reportTaskRepo) FindExistingOverdue(context.Context) ([]*domain.Task, error)                 { return nil, nil }
+func (r *reportTaskRepo) SetLastMessageID(context.Context, int64, int) error                          { return nil }
+func (r *reportTaskRepo) ClearLastMessageID(context.Context, int64) error                             { return nil }
 func (r *reportTaskRepo) MarkNagged(context.Context, int64, time.Time) error                       { return nil }
 func (r *reportTaskRepo) MarkOverdue(context.Context, int64) error                                 { return nil }
 func (r *reportTaskRepo) MarkFailed(context.Context, int64, int64) error                           { return nil }
@@ -64,6 +69,9 @@ func (r *reportProgressRepo) SumPointsByUserIDSince(context.Context, int64, time
 	return r.sum, r.sumErr
 }
 func (r *reportProgressRepo) FindUsersWithTaskCompletionSince(context.Context, time.Time) ([]int64, error) {
+	return nil, nil
+}
+func (r *reportProgressRepo) CountTaskCompletionsByUserSince(context.Context, time.Time) (map[int64]int, error) {
 	return nil, nil
 }
 
