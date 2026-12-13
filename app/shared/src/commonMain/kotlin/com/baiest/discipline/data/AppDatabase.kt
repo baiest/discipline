@@ -39,3 +39,9 @@ expect object AppDatabaseConstructor : RoomDatabaseConstructor<AppDatabase> {
 /** Runs [block] in a single write transaction. Call only from top-level service methods (no nesting). */
 suspend fun <T> AppDatabase.tx(block: suspend () -> T): T =
     useWriterConnection { it.immediateTransaction { block() } }
+
+/** Emits whenever a table that affects reminder timing changes (first emission = current state). */
+class SchedulingChanges(private val db: AppDatabase) {
+    fun flow(): kotlinx.coroutines.flow.Flow<Set<String>> =
+        db.invalidationTracker.createFlow("tasks", "hydration", "habit_sessions", "pomodoro", "meta")
+}
