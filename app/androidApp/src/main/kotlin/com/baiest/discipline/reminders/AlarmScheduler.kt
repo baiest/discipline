@@ -1,0 +1,68 @@
+package com.baiest.discipline.reminders
+
+import android.app.AlarmManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import android.util.Log
+import com.baiest.discipline.service.Engine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.datetime.Instant
+
+/**
+ * Keeps exactly one alarm armed: at [Engine.nextWakeAt]. Every caller (alarm, boot, data change,
+ * notification action) ends with [reschedule], so the alarm always reflects the current DB.
+ */
+class AlarmScheduler(
+    private val context: Context,
+    private val engine: Engine,
+    private val notifier: Notifier,
+) {
+    private val alarms = context.getSystemService(AlarmManager::class.java)
+    private val mutex = Mutex()
+
+    /** Runs the engine, shows what it produced and arms the next alarm. Safe to call anytime. */
+    suspend fun tickAndReschedule() = mutex.withLock {
+        runCatching { engine.tick() }
+            .onSuccess { notices -> notices.forEach(notifier::show) }
+            .onFailure { Log.e(TAG, "tick failed", it) }
+        rescheduleLocked()
+    }
+
+    /** Re-arms the alarm without running jobs (used after plain data edits). */
+    suspend fun reschedule() = mutex.withLock { rescheduleLocked() }
+
+    private suspend fun rescheduleLocked() {
+        val at = runCatching { engine.nextWakeAt() }.getOrElse {
+            Log.e(TAG, "nextWakeAt failed", it); return
+        }
+        arm(at)
+    }
+
+    private fun arm(at: Instant) {
+        val pi = PendingIntent.getBroadcast(
+            context, REQUEST_CODE,
+            Intent(context, AlarmReceiver::class.java).setAction(ACTION_TICK),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val ms = at.toEpochMilliseconds()
+        if (canScheduleExact()) {
+            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+        } else {
+            // Without the exact-alarm grant reminders may arrive a few minutes late, but they still arrive.
+            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+        }
+        Log.d(TAG, "next wake at $at (exact=${canScheduleExact()})")
+    }
+
+    fun canScheduleExact(): Boolean =
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
+
+    companion object {
+        private const val TAG = "AlarmScheduler"
+        private const val REQUEST_CODE = 1
+        const val ACTION_TICK = "com.baiest.discipline.TICK"
+    }
+}

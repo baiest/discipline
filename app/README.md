@@ -16,6 +16,12 @@ Key shared types:
 - `service/TaskService`, `HabitService`, `StatsService`, `SettingsService`: what the UI calls.
 - `service/Engine`: replaces the Go scheduler jobs. The platform calls `tick()` when an alarm fires, shows the returned `Notice`s, then schedules one exact alarm at `nextWakeAt()`.
 
+Reminders (`androidApp/reminders/`):
+- `AlarmScheduler` keeps exactly one exact alarm armed at `Engine.nextWakeAt()`; `AlarmReceiver` runs `Engine.tick()`, posts the notices and re-arms.
+- `ActionReceiver` handles notification buttons (done / snooze / can't, drink / snooze, start / skip session, next pomodoro block) without opening the app.
+- `SystemEventReceiver` re-arms after reboot, app update, clock or timezone change. `ReminderSync` re-arms on DB changes while the process is alive.
+- Debug builds show a "Probar recordatorio en 1 min" button to exercise the full loop.
+
 Behavior changes vs. the Go bot (intentional bug fixes):
 - Undo deletes the next occurrence a recurring task created, and revokes today's chest.
 - Undo rows never count as completions for the streak or stats.
