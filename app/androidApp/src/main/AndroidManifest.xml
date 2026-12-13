@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Self-update: installs APKs downloaded from this app's own GitHub Releases. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Reminder app: exact alarms are its core feature. API 33+ grants USE_EXACT_ALARM at install;
@@ -36,6 +39,10 @@
 
         <receiver
             android:name=".reminders.ActionReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name=".update.InstallReceiver"
             android:exported="false" />
 
         <receiver

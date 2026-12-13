@@ -8,6 +8,7 @@ import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.reminders.AlarmScheduler
 import com.baiest.discipline.reminders.Notifier
 import com.baiest.discipline.reminders.ReminderSync
+import com.baiest.discipline.update.Updater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +38,7 @@ class DisciplineApp : Application() {
                     single { Notifier(get(), get()) }
                     single { AlarmScheduler(get(), get(), get()) }
                     single { ReminderSync(get(), get()) }
+                    single { Updater(get(), appScope) }
                     viewModel { TodayViewModel(get(), get(), get(), get()) }
                     viewModel { HabitsViewModel(get(), get()) }
                     viewModel { PomodoroViewModel(get(), get()) }

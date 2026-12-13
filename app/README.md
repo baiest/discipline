@@ -49,3 +49,22 @@ Requires JDK 17+ (Android Studio's bundled JBR works) and the Android SDK (`loca
 ```
 
 The `jvm()` target in `shared` exists only to run service tests against an in-memory Room DB on the host.
+
+## Releases and self-update
+
+The app updates itself from this repo's GitHub Releases (`update/Updater.kt`):
+- Release builds check once a day on launch; Ajustes → "Buscar actualizaciones" checks on demand. Debug builds never check on their own.
+- It takes the newest release that is not a draft or prerelease, has a tag `app-vX.Y.Z`, and has an `.apk` asset. The release notes are shown in the dialog.
+- Before installing it verifies that the APK has the same package name and the version code the tag promises. Android itself rejects an APK signed with a different key.
+- The first time, Android asks to allow "install unknown apps" for Discipline. Play Protect may also suggest scanning the app.
+
+Publishing a release by hand:
+
+1. Build the signed APK. **Always use the same keystore**: if the key changes, phones can't update and must uninstall, which deletes their data. Keep the keystore and its passwords out of the repo.
+   ```bash
+   export DISCIPLINE_KEYSTORE=/path/to/discipline.jks
+   export DISCIPLINE_KEYSTORE_PASSWORD=...  DISCIPLINE_KEY_ALIAS=...  DISCIPLINE_KEY_PASSWORD=...
+   ./gradlew :androidApp:assembleRelease -PappVersionName=0.2.0
+   ```
+   The version code is derived from the name (X*10000 + Y*100 + Z), so every release needs a higher version.
+2. On GitHub, create a release with tag `app-v0.2.0` (same version) and attach `androidApp/build/outputs/apk/release/androidApp-release.apk`. Any `.apk` file name works. The release text becomes the changelog shown in the app.

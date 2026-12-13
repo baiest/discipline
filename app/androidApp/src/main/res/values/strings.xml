@@ -366,6 +366,29 @@
     <string name="granted">● Concedido</string>
     <string name="fix">Activar</string>
     <string name="section_app">Aplicación</string>
+    <string name="check_updates">Buscar actualizaciones</string>
+    <string name="check_updates_desc">Nuevas versiones desde GitHub</string>
+    <string name="update_checking">Buscando…</string>
+    <string name="update_up_to_date">Al día ✅</string>
+    <string name="update_available_pill">v%1$s 🚀</string>
+    <string name="update_failed_pill">No se pudo revisar</string>
+
+    <!-- Update dialog -->
+    <string name="update_title">¡Nueva versión %1$s! 🚀</string>
+    <string name="update_body_default">Trae mejoras y correcciones.</string>
+    <string name="update_size">Descarga: %1$s</string>
+    <string name="update_now">Actualizar</string>
+    <string name="update_later">Luego</string>
+    <string name="update_downloading">Descargando… %1$d%%</string>
+    <string name="update_installing">Abriendo el instalador…</string>
+    <string name="update_permission">Para actualizar, Android necesita que permitas a Discipline instalar apps. Actívalo y vuelve aquí.</string>
+    <string name="update_permission_button">Dar permiso</string>
+    <string name="update_retry">Reintentar</string>
+    <string name="update_close">Cerrar</string>
+    <string name="update_error_network">No pude descargar la actualización. Revisa tu conexión.</string>
+    <string name="update_error_bad_apk">El archivo descargado no es una actualización válida de esta app.</string>
+    <string name="update_error_install">La instalación no se completó.</string>
+
     <string name="version">Versión</string>
     <string name="version_desc">Compilación actual</string>
 </resources>
