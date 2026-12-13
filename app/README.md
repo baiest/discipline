@@ -1,0 +1,34 @@
+# Discipline Quest — mobile app (local-first)
+
+Gamified, offline-first replacement for the Flutter app in `../mobile`. All data lives on the
+phone (SQLite via Room); reminders and nags run locally. No server or Telegram needed.
+
+## Layout
+
+| Module | What lives there |
+|--------|------------------|
+| `shared/` (Kotlin Multiplatform) | Domain rules, Room DB, services, reminder engine. `commonMain` has no `android.*` imports, so iOS later = add a target. |
+| `androidApp/` | Compose UI, alarms/notifications, updater, (later) home-screen widget. |
+| `design/stitch/` | Screens generated in Stitch (source of truth for the UI). |
+
+Key shared types:
+- `domain/Rules.kt`: pure business rules ported from the Go bot (recurrence, nag levels, quiet hours, streak, penalties, levels).
+- `service/TaskService`, `HabitService`, `StatsService`, `SettingsService`: what the UI calls.
+- `service/Engine`: replaces the Go scheduler jobs. The platform calls `tick()` when an alarm fires, shows the returned `Notice`s, then schedules one exact alarm at `nextWakeAt()`.
+
+Behavior changes vs. the Go bot (intentional bug fixes):
+- Undo deletes the next occurrence a recurring task created, and revokes today's chest.
+- Undo rows never count as completions for the streak or stats.
+- Hydration goal bonus is paid once per day (Go paid it on every glass after the goal).
+- Stats count pomodoro and reading by `ProgressKind`, not by parsing descriptions.
+
+## Build & test
+
+Requires JDK 17+ (Android Studio's bundled JBR works) and the Android SDK (`local.properties`).
+
+```bash
+./gradlew :shared:jvmTest :shared:testDebugUnitTest   # business rules + DB-backed service tests
+./gradlew :androidApp:assembleDebug                    # debug APK
+```
+
+The `jvm()` target in `shared` exists only to run service tests against an in-memory Room DB on the host.
