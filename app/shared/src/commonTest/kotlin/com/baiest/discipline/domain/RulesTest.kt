@@ -117,9 +117,15 @@ class RulesTest {
         assertEquals(at(2026, 12, 11, 9), Rules.nextDailyAt(at(2026, 12, 10, 9), tz, 9, 0))
     }
 
-    @Test fun copyFillsPlaceholders() {
-        val msg = Copy.scolding(0, "Juan", "Leer")
-        assertTrue(msg.contains("Juan") && msg.contains("Leer"))
-        assertTrue(Copy.goodMorning("", 0).contains("Campeón"))
+    @Test fun messagesCarryTheirKind() {
+        assertEquals(NoticeKind.TASK_NAG, Notice("k", Message.TaskNag(2, "", "Leer")).kind)
+        assertEquals(NoticeKind.EXERCISE, Message.HabitReminder(HabitType.EXERCISE, "x", 20, 10).kind)
+        assertEquals(NoticeKind.READING, Message.HabitReminder(HabitType.READING, "x", 30, 10).kind)
+        assertTrue(Message.randomVariant() >= 0)
+    }
+
+    @Test fun validationRaisesCode() {
+        val e = kotlin.runCatching { validate(false, ValidationError.EMPTY_TITLE) }.exceptionOrNull()
+        assertEquals(ValidationError.EMPTY_TITLE, (e as ValidationException).error)
     }
 }

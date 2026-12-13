@@ -10,6 +10,8 @@ import com.baiest.discipline.domain.Limits
 import com.baiest.discipline.domain.PomodoroPhase
 import com.baiest.discipline.domain.ProgressKind
 import com.baiest.discipline.domain.Rules
+import com.baiest.discipline.domain.ValidationError
+import com.baiest.discipline.domain.validate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Instant
@@ -35,7 +37,7 @@ class HabitService(
     }
 
     suspend fun setWaterGoal(goal: Int) {
-        require(goal in 1..50) { "La meta debe estar entre 1 y 50 vasos" }
+        validate(goal in 1..50, ValidationError.WATER_GOAL_OUT_OF_RANGE)
         val now = clock.now()
         db.tx {
             val h = dao.hydration() ?: HydrationEntity()
@@ -61,10 +63,10 @@ class HabitService(
             val s = settings.get()
             val count = (if (h.lastResetDate == today) h.currentCount else 0) + 1
             var earned = Limits.WATER_POINTS
-            ledger.award(ProgressKind.WATER, Limits.WATER_POINTS, "Vaso de agua", now)
+            ledger.award(ProgressKind.WATER, Limits.WATER_POINTS, "", now)
             val reached = h.dailyGoal > 0 && count >= h.dailyGoal && h.bonusPaidDate != today
             if (reached) {
-                ledger.award(ProgressKind.WATER_BONUS, Limits.WATER_GOAL_BONUS, "Meta de hidratación", now)
+                ledger.award(ProgressKind.WATER_BONUS, Limits.WATER_GOAL_BONUS, "", now)
                 earned += Limits.WATER_GOAL_BONUS
             }
             val next = if (h.dailyGoal > 0) Rules.pushOutOfSleep(
@@ -94,12 +96,12 @@ class HabitService(
     /** Adds a session, or updates and re-enables an existing one with the same name. */
     suspend fun upsertSession(type: HabitType, name: String, time: String, durationMinutes: Int) {
         val clean = name.trim().ifEmpty { "default" }
-        requireNotNull(Rules.parseHHMM(time)) { "Hora inválida, usa HH:MM" }
+        validate(Rules.parseHHMM(time) != null, ValidationError.INVALID_TIME)
         val duration = when (type) {
             HabitType.READING -> durationMinutes.takeIf { it > 0 } ?: Limits.READING_DURATION_MINUTES
             HabitType.EXERCISE -> durationMinutes
         }
-        require(duration in 1..480) { "Duración entre 1 y 480 min" }
+        validate(duration in 1..480, ValidationError.DURATION_OUT_OF_RANGE)
         db.tx {
             val existing = dao.sessionByName(type.name, clean)
             if (existing != null) {
@@ -143,7 +145,7 @@ class HabitService(
         val points = if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS
         val kind = if (type == HabitType.EXERCISE) ProgressKind.EXERCISE else ProgressKind.READING
         dao.updateSession(s.copy(startedAt = null, lastCompletedAt = now.toEpochMilliseconds(), nextRemindAt = null))
-        ledger.award(kind, points, "${if (type == HabitType.EXERCISE) "Ejercicio" else "Lectura"}: ${s.name}", now)
+        ledger.award(kind, points, s.name, now)
         return points
     }
 
@@ -153,7 +155,7 @@ class HabitService(
 
     /** Creates (or resets) a session; the first block waits for the user to press start. */
     suspend fun startPomodoro(minutes: Int) {
-        require(minutes >= Limits.POMODORO_FOCUS_MINUTES) { "Mínimo ${Limits.POMODORO_FOCUS_MINUTES} minutos" }
+        validate(minutes >= Limits.POMODORO_FOCUS_MINUTES, ValidationError.POMODORO_TOO_SHORT)
         val now = clock.now().toEpochMilliseconds()
         db.tx {
             dao.clearPomodoro()

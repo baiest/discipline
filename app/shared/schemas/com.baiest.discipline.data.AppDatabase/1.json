@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 1,
-    "identityHash": "b6269d50062229dcb2c1b174ea02ef8f",
+    "identityHash": "1a3c4924ebdc3ff0a12ea0f9d257c79e",
     "entities": [
       {
         "tableName": "tasks",
@@ -218,7 +218,7 @@
       },
       {
         "tableName": "progress",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER, `kind` TEXT NOT NULL, `description` TEXT NOT NULL, `points` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `taskId` INTEGER, `kind` TEXT NOT NULL, `subject` TEXT NOT NULL, `points` INTEGER NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`taskId`) REFERENCES `tasks`(`id`) ON UPDATE NO ACTION ON DELETE SET NULL )",
         "fields": [
           {
             "fieldPath": "id",
@@ -238,8 +238,8 @@
             "notNull": true
           },
           {
-            "fieldPath": "description",
-            "columnName": "description",
+            "fieldPath": "subject",
+            "columnName": "subject",
             "affinity": "TEXT",
             "notNull": true
           },
@@ -540,7 +540,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'b6269d50062229dcb2c1b174ea02ef8f')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '1a3c4924ebdc3ff0a12ea0f9d257c79e')"
     ]
   }
 }

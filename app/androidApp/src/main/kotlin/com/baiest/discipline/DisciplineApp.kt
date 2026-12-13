@@ -4,6 +4,7 @@ import android.app.Application
 import com.baiest.discipline.data.AppDatabase
 import com.baiest.discipline.data.buildDatabase
 import com.baiest.discipline.di.sharedModule
+import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.reminders.AlarmScheduler
 import com.baiest.discipline.reminders.Notifier
 import com.baiest.discipline.reminders.ReminderSync
@@ -26,7 +27,8 @@ class DisciplineApp : Application() {
             modules(
                 module {
                     single<AppDatabase> { buildDatabase(get()) }
-                    single { Notifier(get()) }
+                    single { Strings(get()) }
+                    single { Notifier(get(), get()) }
                     single { AlarmScheduler(get(), get(), get()) }
                     single { ReminderSync(get(), get()) }
                 },

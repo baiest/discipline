@@ -22,6 +22,12 @@ Reminders (`androidApp/reminders/`):
 - `SystemEventReceiver` re-arms after reboot, app update, clock or timezone change. `ReminderSync` re-arms on DB changes while the process is alive.
 - Debug builds show a "Probar recordatorio en 1 min" button to exercise the full loop.
 
+Translations (no hardcoded user-facing text):
+- `shared` never builds strings. The engine returns `Notice(message = Message.TaskNag(level, name, title, variant), …)`; validation fails with `ValidationException(ValidationError.X)`; achievements are ids; progress rows store `kind` + `subject` (task title or session name), never a sentence.
+- `androidApp/i18n/Strings` is the only place that turns those into text, using `res/values/strings.xml` (Spanish is the default locale). Phrasing variants are `string-array`s, counts are `plurals`.
+- To add a language, copy `res/values/strings.xml` to `res/values-<lang>/strings.xml` and translate it. Keep the names and the `%N$` placeholders. No code changes are needed.
+- New text goes in `strings.xml`. Never put user-facing string literals in Kotlin.
+
 Behavior changes vs. the Go bot (intentional bug fixes):
 - Undo deletes the next occurrence a recurring task created, and revokes today's chest.
 - Undo rows never count as completions for the streak or stats.

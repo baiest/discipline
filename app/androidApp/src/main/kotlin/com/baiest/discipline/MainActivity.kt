@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -62,14 +63,15 @@ private fun Placeholder(stats: StatsService = koinInject(), tasks: TaskService =
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Text("Discipline Quest", color = Color(0xFFF5F3FF), fontSize = 28.sp)
-        Text("Nivel ${summary?.level?.level ?: 1} · ${summary?.points ?: 0} XP", color = Color(0xFFB6A0FF), fontSize = 18.sp)
+        Text(stringResource(R.string.placeholder_title), color = Color(0xFFF5F3FF), fontSize = 28.sp)
+        Text(stringResource(R.string.placeholder_level, summary?.level?.level ?: 1, summary?.points ?: 0), color = Color(0xFFB6A0FF), fontSize = 18.sp)
         if (BuildConfig.DEBUG) {
             Spacer(Modifier.height(24.dp))
             // Debug-only: lets us exercise the alarm → notification → action loop before the real UI exists.
+            val testTitle = stringResource(R.string.debug_test_task_title)
             Button(onClick = {
-                scope.launch { tasks.create("Misión de prueba", 10, Clock.System.now() + 1.minutes, Recurrence.NONE) }
-            }) { Text("Probar recordatorio en 1 min") }
+                scope.launch { tasks.create(testTitle, 10, Clock.System.now() + 1.minutes, Recurrence.NONE) }
+            }) { Text(stringResource(R.string.debug_test_reminder)) }
         }
     }
 }

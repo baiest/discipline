@@ -16,7 +16,8 @@ import kotlinx.datetime.toLocalDateTime
 
 data class DayXp(val date: LocalDate, val xp: Int, val isToday: Boolean)
 
-data class Achievement(val id: String, val title: String, val emoji: String, val unlocked: Boolean)
+/** [id] is stable; the platform maps it to a localized title. */
+data class Achievement(val id: String, val emoji: String, val unlocked: Boolean)
 
 data class ProgressSummary(
     val points: Int,
@@ -72,11 +73,11 @@ class StatsService(private val db: AppDatabase, private val clock: AppClock) {
     private fun pomodoroBlocks(p: ProgressEntity): Int = p.points / com.baiest.discipline.domain.Limits.POMODORO_POINTS_PER_BLOCK
 
     private fun achievements(bestStreak: Int, xp: Int, tasksWeek: Int, rows: List<ProgressEntity>): List<Achievement> = listOf(
-        Achievement("streak7", "Primera semana", "🔥", bestStreak >= 7),
-        Achievement("streak30", "Mes imparable", "🏆", bestStreak >= 30),
-        Achievement("xp1000", "1.000 XP", "⚡", xp >= 1000),
-        Achievement("tasks20", "20 misiones en una semana", "🎯", tasksWeek >= 20),
-        Achievement("hydrated", "Hidratado", "💧", rows.any { it.kind == ProgressKind.WATER_BONUS.name }),
-        Achievement("chest", "Día perfecto", "🎁", rows.any { it.kind == ProgressKind.CHEST.name }),
+        Achievement("streak7", "🔥", bestStreak >= 7),
+        Achievement("streak30", "🏆", bestStreak >= 30),
+        Achievement("xp1000", "⚡", xp >= 1000),
+        Achievement("tasks20", "🎯", tasksWeek >= 20),
+        Achievement("hydrated", "💧", rows.any { it.kind == ProgressKind.WATER_BONUS.name }),
+        Achievement("chest", "🎁", rows.any { it.kind == ProgressKind.CHEST.name }),
     )
 }

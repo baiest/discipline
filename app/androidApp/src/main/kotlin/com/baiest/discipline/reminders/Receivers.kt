@@ -4,6 +4,8 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.util.Log
+import com.baiest.discipline.R
+import com.baiest.discipline.domain.Limits
 import com.baiest.discipline.service.HabitService
 import com.baiest.discipline.service.TaskService
 import kotlinx.coroutines.CoroutineScope
@@ -76,13 +78,16 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
                     val r = tasks.complete(taskId)
                     if (r == null) notifier.cancel(key)
                     else notifier.feedback(
-                        key, "✅ ¡Misión cumplida!",
-                        if (r.chestEarned) "+${r.pointsEarned} XP · 🎁 ¡Cofre del día abierto!" else "+${r.pointsEarned} XP",
+                        key, context.getString(R.string.feedback_done_title),
+                        context.getString(if (r.chestEarned) R.string.feedback_xp_chest else R.string.feedback_xp, r.pointsEarned),
                     )
                 }
                 SNOOZE -> {
                     tasks.snooze(taskId)
-                    notifier.feedback(key, "⏰ Pospuesta", "Te recuerdo en 5 minutos")
+                    notifier.feedback(
+                        key, context.getString(R.string.feedback_snoozed_title),
+                        context.getString(R.string.feedback_snoozed_body, Limits.SNOOZE_MINUTES),
+                    )
                 }
                 FAIL -> {
                     tasks.fail(taskId)
@@ -90,11 +95,12 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
                 }
                 DRINK -> {
                     val r = habits.drink()
-                    val progress = if (r.goal > 0) "${r.count}/${r.goal}" else "${r.count}"
-                    notifier.feedback(
-                        key, "💧 ¡Bien hidratado!",
-                        if (r.goalReached) "Meta cumplida $progress · +${r.pointsEarned} XP" else "$progress vasos · +${r.pointsEarned} XP",
-                    )
+                    val body = when {
+                        r.goalReached -> context.getString(R.string.feedback_water_goal, r.count, r.goal, r.pointsEarned)
+                        r.goal > 0 -> context.getString(R.string.feedback_water_progress, r.count, r.goal, r.pointsEarned)
+                        else -> context.getString(R.string.feedback_water_count, r.count, r.pointsEarned)
+                    }
+                    notifier.feedback(key, context.getString(R.string.feedback_water_title), body)
                 }
                 WATER_SNOOZE -> {
                     habits.snoozeWater()
@@ -102,7 +108,7 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
                 }
                 SESSION_START -> {
                     habits.startSession(sessionId)
-                    notifier.feedback(key, "▶ ¡A darle!", "Te aviso cuando termines")
+                    notifier.feedback(key, context.getString(R.string.feedback_session_title), context.getString(R.string.feedback_session_body))
                 }
                 SESSION_SKIP -> {
                     habits.skipSession(sessionId)
@@ -110,7 +116,10 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
                 }
                 POMODORO_START -> {
                     habits.startPomodoroBlock()
-                    notifier.feedback(key, "🍅 Enfoque", "25 minutos, sin distracciones")
+                    notifier.feedback(
+                        key, context.getString(R.string.feedback_focus_title),
+                        context.getString(R.string.feedback_focus_body, Limits.POMODORO_FOCUS_MINUTES),
+                    )
                 }
                 else -> return@runAsync
             }
