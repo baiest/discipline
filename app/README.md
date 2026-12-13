@@ -22,6 +22,11 @@ Reminders (`androidApp/reminders/`):
 - `SystemEventReceiver` re-arms after reboot, app update, clock or timezone change. `ReminderSync` re-arms on DB changes while the process is alive.
 - Debug builds show a "Probar recordatorio en 1 min" button to exercise the full loop.
 
+UI (`androidApp/ui/`, Compose + Material 3):
+- Bottom nav: Hoy · Hábitos · Progreso · Ajustes, plus a full-screen Pomodoro route. Screens follow `design/stitch/`.
+- One ViewModel per screen, registered in Koin. Each re-queries on `currentDate()` so "today" never goes stale after midnight.
+- `ui/theme/Theme.kt` holds the Stitch palette; `ui/components/` holds the shared cards, pills, rings and bars.
+
 Translations (no hardcoded user-facing text):
 - `shared` never builds strings. The engine returns `Notice(message = Message.TaskNag(level, name, title, variant), …)`; validation fails with `ValidationException(ValidationError.X)`; achievements are ids; progress rows store `kind` + `subject` (task title or session name), never a sentence.
 - `androidApp/i18n/Strings` is the only place that turns those into text, using `res/values/strings.xml` (Spanish is the default locale). Phrasing variants are `string-array`s, counts are `plurals`.
