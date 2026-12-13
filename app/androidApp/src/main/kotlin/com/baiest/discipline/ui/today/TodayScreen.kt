@@ -1,0 +1,351 @@
+package com.baiest.discipline.ui.today
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.baiest.discipline.R
+import com.baiest.discipline.data.TaskWithTags
+import com.baiest.discipline.domain.TaskStatus
+import com.baiest.discipline.i18n.Strings
+import com.baiest.discipline.ui.components.Pill
+import com.baiest.discipline.ui.components.ProgressRing
+import com.baiest.discipline.ui.components.QuestCard
+import com.baiest.discipline.ui.components.XpBar
+import com.baiest.discipline.ui.localTime
+import com.baiest.discipline.ui.task.TaskSheet
+import com.baiest.discipline.ui.theme.Quest
+import kotlinx.coroutines.launch
+import kotlinx.datetime.Clock
+import kotlinx.datetime.Instant
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import org.koin.androidx.compose.koinViewModel
+import org.koin.compose.koinInject
+
+@Composable
+fun TodayScreen(
+    snackbar: SnackbarHostState,
+    onOpenHabits: () -> Unit,
+    vm: TodayViewModel = koinViewModel(),
+    strings: Strings = koinInject(),
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val haptics = LocalHapticFeedback.current
+    val context = LocalContext.current
+    var editing by rememberSaveable { mutableStateOf<Long?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    var burst by remember { mutableStateOf<TodayEvent.Completed?>(null) }
+
+    LaunchedEffect(Unit) {
+        vm.events.collect { e ->
+            when (e) {
+                is TodayEvent.Completed -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                    burst = e
+                    launch {
+                        val msg = if (e.chest) context.getString(R.string.snack_completed_chest, e.points, strings.celebration())
+                        else context.getString(R.string.snack_completed, e.points, strings.celebration())
+                        val r = snackbar.showSnackbar(msg, context.getString(R.string.action_undo), duration = SnackbarDuration.Short)
+                        if (r == SnackbarResult.ActionPerformed) vm.undo(e.taskId)
+                    }
+                }
+                is TodayEvent.Drank -> {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    val msg = when {
+                        e.goalReached -> context.getString(R.string.feedback_water_goal, e.count, e.goal, e.points)
+                        e.goal > 0 -> context.getString(R.string.feedback_water_progress, e.count, e.goal, e.points)
+                        else -> context.getString(R.string.feedback_water_count, e.count, e.points)
+                    }
+                    launch { snackbar.showSnackbar(msg, duration = SnackbarDuration.Short) }
+                }
+            }
+        }
+    }
+
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 120.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            item { GreetingCard(state) }
+            item { StreakCard(state.summary?.streak ?: 0) }
+            item { DailyMissionCard(state) }
+            item { QuickHabits(state, onDrink = vm::drink, onOpenHabits = onOpenHabits) }
+            item {
+                Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.today_tasks), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
+                    Pill(pluralStringResource(R.plurals.missions_count, state.tasks.size, state.tasks.size), Quest.TextMuted, Quest.SurfaceHigh)
+                }
+            }
+            if (state.loaded && state.tasks.isEmpty()) {
+                item { EmptyTasks(onCreate = { creating = true }) }
+            }
+            items(state.tasks, key = { it.task.id }) { item ->
+                TaskRow(item, onToggle = { vm.toggle(item) }, onOpen = { editing = item.task.id })
+            }
+        }
+
+        FloatingActionButton(
+            onClick = { creating = true },
+            containerColor = Quest.Xp,
+            contentColor = Color.White,
+            shape = MaterialTheme.shapes.medium,
+            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).size(64.dp),
+        ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_mission), modifier = Modifier.size(32.dp)) }
+
+        XpBurst(burst, onDone = { burst = null }, modifier = Modifier.align(Alignment.Center))
+    }
+
+    if (creating) TaskSheet(taskId = null, snackbar = snackbar, onDismiss = { creating = false })
+    editing?.let { id -> TaskSheet(taskId = id, snackbar = snackbar, onDismiss = { editing = null }) }
+}
+
+@Composable
+private fun GreetingCard(state: TodayState) {
+    val hour = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour }
+    val greeting = stringResource(
+        when (hour) { in 5..11 -> R.string.greeting_morning; in 12..18 -> R.string.greeting_afternoon; else -> R.string.greeting_evening },
+        state.settings.name.ifBlank { stringResource(R.string.default_player_name) },
+    )
+    val level = state.summary?.level
+    QuestCard(background = Quest.Surface) {
+        Row(verticalAlignment = Alignment.Top) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.greeting_kicker), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
+                Text(greeting, style = MaterialTheme.typography.headlineMedium)
+            }
+            Pill(stringResource(R.string.level_chip, level?.level ?: 1), Quest.Night, Quest.XpLight)
+        }
+        Spacer(Modifier.height(16.dp))
+        Row {
+            Text(stringResource(R.string.level_progress), color = Quest.XpLight, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.xp_of, level?.xpInLevel ?: 0, level?.xpForNext ?: 100), style = MaterialTheme.typography.labelLarge)
+        }
+        Spacer(Modifier.height(10.dp))
+        XpBar(level?.progress ?: 0f)
+    }
+}
+
+@Composable
+private fun StreakCard(streak: Int) {
+    QuestCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(Quest.StreakBg), contentAlignment = Alignment.Center) {
+                Text("🔥", fontSize = 28.sp)
+            }
+            Spacer(Modifier.width(16.dp))
+            Column(Modifier.weight(1f)) {
+                Text(pluralStringResource(R.plurals.days_count, streak, streak), style = MaterialTheme.typography.headlineMedium)
+                Text(stringResource(if (streak > 0) R.string.streak_subtitle else R.string.streak_subtitle_zero), color = Quest.TextMuted)
+            }
+            if (streak > 0) Pill(stringResource(R.string.streak_cheer), Quest.Night, Quest.Streak)
+        }
+    }
+}
+
+@Composable
+private fun DailyMissionCard(state: TodayState) {
+    QuestCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    Modifier.clip(CircleShape).background(Quest.SurfaceHigh).padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Box(Modifier.size(8.dp).clip(CircleShape).background(Quest.Success))
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.daily_mission), style = MaterialTheme.typography.labelLarge)
+                }
+                val headline = when {
+                    state.total == 0 -> stringResource(R.string.daily_empty)
+                    state.remaining == 0 -> stringResource(R.string.daily_complete)
+                    state.done == 0 -> pluralStringResource(R.plurals.daily_start, state.total, state.total)
+                    else -> pluralStringResource(R.plurals.daily_progress, state.remaining, state.remaining)
+                }
+                Text(headline, style = MaterialTheme.typography.titleLarge)
+                if (state.total > 0) {
+                    val chestOpen = state.remaining == 0
+                    Pill(
+                        stringResource(if (chestOpen) R.string.chest_opened else R.string.chest_bonus),
+                        if (chestOpen) Quest.Success else Quest.Streak,
+                        if (chestOpen) Quest.SuccessBg else Quest.StreakBg,
+                    )
+                }
+            }
+            Spacer(Modifier.width(12.dp))
+            ProgressRing(state.progress, Quest.Success) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("${(state.progress * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.tasks_ratio, state.done, state.total), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun QuickHabits(state: TodayState, onDrink: () -> Unit, onOpenHabits: () -> Unit) {
+    Column {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            Text(stringResource(R.string.quick_habits), style = MaterialTheme.typography.titleMedium, color = Quest.TextMuted, modifier = Modifier.weight(1f))
+            Text(stringResource(R.string.quick_habits_hint), style = MaterialTheme.typography.bodyMedium, color = Quest.XpLight)
+        }
+        Spacer(Modifier.height(8.dp))
+        val water = state.hydration
+        val waterLabel = if (water.dailyGoal > 0) stringResource(R.string.quick_water_goal, water.currentCount, water.dailyGoal)
+        else stringResource(R.string.quick_water, water.currentCount)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { HabitChip("💧", waterLabel, Quest.Water, onDrink) }
+            item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise, onOpenHabits) }
+            item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading, onOpenHabits) }
+            item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onOpenHabits) }
+        }
+    }
+}
+
+@Composable
+private fun HabitChip(emoji: String, label: String, tint: Color, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(CircleShape).background(Quest.Surface).border(1.dp, tint.copy(alpha = 0.25f), CircleShape)
+            .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(emoji, fontSize = 20.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(label, style = MaterialTheme.typography.titleMedium)
+    }
+}
+
+@Composable
+private fun TaskRow(item: TaskWithTags, onToggle: () -> Unit, onOpen: () -> Unit) {
+    val t = item.task
+    val done = t.status == TaskStatus.DONE.name
+    val rescue = t.status == TaskStatus.OVERDUE.name
+    val bg = when { done -> Quest.SuccessBg; rescue -> Quest.RescueBg; else -> Quest.Surface }
+    val accent = when { done -> Quest.Success; rescue -> Quest.Rescue; else -> Quest.XpLight }
+    val time = t.dueAt?.let { Instant.fromEpochMilliseconds(it) }.localTime()
+
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(bg).clickable(onClick = onOpen).padding(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier.size(40.dp).clip(CircleShape)
+                .then(if (done) Modifier.background(Quest.Success) else Modifier.border(2.5.dp, accent.copy(alpha = 0.8f), CircleShape))
+                .clickable(onClick = onToggle),
+            contentAlignment = Alignment.Center,
+        ) {
+            if (done) Icon(Icons.Filled.Check, contentDescription = null, tint = Quest.Night)
+        }
+        Spacer(Modifier.width(16.dp))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (rescue) Pill(stringResource(R.string.rescue_mission), Quest.Rescue, Quest.Rescue.copy(alpha = 0.15f))
+            Text(
+                t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                textDecoration = if (done) TextDecoration.LineThrough else null,
+                color = if (done) Quest.Success.copy(alpha = 0.8f) else Quest.Text,
+            )
+            val meta = listOfNotNull(time, item.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" }).joinToString(" · ")
+            if (meta.isNotEmpty()) Text(meta, color = if (rescue) Quest.Rescue else Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
+        }
+        Spacer(Modifier.width(8.dp))
+        Pill(
+            stringResource(if (done) R.string.xp_earned else R.string.xp_reward, t.points),
+            accent, accent.copy(alpha = 0.15f),
+        )
+    }
+}
+
+@Composable
+private fun EmptyTasks(onCreate: () -> Unit) {
+    QuestCard(onClick = onCreate, border = Quest.Outline) {
+        Text("🗺️", fontSize = 36.sp, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Spacer(Modifier.height(8.dp))
+        Text(stringResource(R.string.empty_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.align(Alignment.CenterHorizontally))
+        Text(stringResource(R.string.empty_subtitle), color = Quest.TextMuted, modifier = Modifier.align(Alignment.CenterHorizontally))
+    }
+}
+
+/** Floating "+15 XP" that pops and rises when a mission is completed. */
+@Composable
+private fun XpBurst(event: TodayEvent.Completed?, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    val rise = remember { Animatable(0f) }
+    LaunchedEffect(event) {
+        if (event == null) return@LaunchedEffect
+        rise.snapTo(0f)
+        rise.animateTo(1f, tween(1100))
+        onDone()
+    }
+    AnimatedVisibility(event != null, modifier, enter = scaleIn() + fadeIn(), exit = fadeOut()) {
+        val e = event ?: return@AnimatedVisibility
+        Column(
+            Modifier.padding(bottom = (rise.value * 120).dp).alpha(1f - rise.value * 0.6f),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            if (e.chest) Text("🎁", fontSize = 64.sp)
+            Text(
+                stringResource(R.string.xp_reward, e.points),
+                fontSize = 44.sp, fontWeight = FontWeight.Black,
+                style = MaterialTheme.typography.headlineLarge.copy(
+                    brush = Brush.verticalGradient(listOf(Quest.XpLight, Quest.Success)),
+                ),
+            )
+        }
+    }
+}

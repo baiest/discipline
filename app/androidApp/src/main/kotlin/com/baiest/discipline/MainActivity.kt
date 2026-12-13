@@ -1,42 +1,42 @@
 package com.baiest.discipline
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.sp
-import com.baiest.discipline.service.StatsService
-import org.koin.compose.koinInject
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.baiest.discipline.reminders.AlarmScheduler
+import com.baiest.discipline.ui.DisciplineAppUi
+import com.baiest.discipline.ui.theme.QuestTheme
+import kotlinx.coroutines.launch
+import org.koin.android.ext.android.inject
 
-/** Placeholder entry point; the real UI arrives in the feat/app-ui PR. */
 class MainActivity : ComponentActivity() {
+    private val scheduler: AlarmScheduler by inject()
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* reminders degrade silently if denied */ }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        setContent { Placeholder() }
+        askNotificationPermission()
+        setContent { QuestTheme { DisciplineAppUi() } }
     }
-}
 
-@Composable
-private fun Placeholder(stats: StatsService = koinInject()) {
-    val summary by stats.observeSummary().collectAsState(initial = null)
-    Column(
-        Modifier.fillMaxSize().background(Color(0xFF12101A)),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text("Discipline Quest", color = Color(0xFFF5F3FF), fontSize = 28.sp)
-        Text("Nivel ${summary?.level?.level ?: 1} · ${summary?.points ?: 0} XP", color = Color(0xFFB6A0FF), fontSize = 18.sp)
+    override fun onResume() {
+        super.onResume()
+        // Catch up on anything due while the app was in the background (e.g. a missed alarm).
+        lifecycleScope.launch { scheduler.tickAndReschedule() }
+    }
+
+    private fun askNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) return
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 }

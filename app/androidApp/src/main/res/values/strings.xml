@@ -1,4 +1,371 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!--
+  Default locale: Spanish. To add a language, copy this file to values-<lang>/strings.xml
+  (e.g. values-en) and translate. Keep every name and the same %N$ placeholders.
+  Arrays are phrasing variants: a locale may have more or fewer items than another.
+  Placeholders used in arrays: %1$s = user name, %2$s = task title or a pluralized amount.
+-->
 <resources>
     <string name="app_name">Discipline</string>
+    <string name="default_player_name">Campeón</string>
+
+    <!-- Quantities -->
+    <plurals name="missions_count">
+        <item quantity="one">%d misión</item>
+        <item quantity="other">%d misiones</item>
+    </plurals>
+    <plurals name="days_count">
+        <item quantity="one">%d día</item>
+        <item quantity="other">%d días</item>
+    </plurals>
+
+    <!-- Weekday initials, Monday first -->
+    <string-array name="weekday_initials">
+        <item>L</item>
+        <item>M</item>
+        <item>M</item>
+        <item>J</item>
+        <item>V</item>
+        <item>S</item>
+        <item>D</item>
+    </string-array>
+
+    <!-- Recurrence -->
+    <string name="recurrence_none">Una vez</string>
+    <string name="recurrence_daily">Diaria</string>
+    <string name="recurrence_weekly">Semanal</string>
+    <string name="recurrence_biweekly">Quincenal</string>
+    <string name="recurrence_monthly">Mensual</string>
+
+    <!-- Habits -->
+    <string name="habit_exercise">Ejercicio</string>
+    <string name="habit_reading">Lectura</string>
+    <string name="habit_water">Agua</string>
+    <string name="habit_pomodoro">Pomodoro</string>
+
+    <!-- Notification channels -->
+    <string name="channel_missions">Misiones</string>
+    <string name="channel_missions_desc">Recordatorios y regaños de tus misiones</string>
+    <string name="channel_habits">Hábitos</string>
+    <string name="channel_habits_desc">Agua, ejercicio, lectura y pomodoro</string>
+    <string name="channel_digest">Resúmenes</string>
+    <string name="channel_digest_desc">Buenos días, buenas noches y reportes</string>
+    <string name="channel_feedback">Recompensas</string>
+    <string name="channel_feedback_desc">Confirmación de XP ganado</string>
+
+    <!-- Notification actions -->
+    <string name="action_done">✅ Hecho</string>
+    <string name="action_snooze_minutes">⏰ %1$d min</string>
+    <string name="action_fail">❌ Ahora no puedo</string>
+    <string name="action_drink">💧 Tomé agua</string>
+    <string name="action_start">▶ Empezar</string>
+    <string name="action_skip_today">Hoy no</string>
+    <string name="action_next_block">▶ Siguiente bloque</string>
+
+    <!-- Action feedback -->
+    <string name="feedback_done_title">✅ ¡Misión cumplida!</string>
+    <string name="feedback_xp">+%1$d XP</string>
+    <string name="feedback_xp_chest">+%1$d XP · 🎁 ¡Cofre del día abierto!</string>
+    <string name="feedback_snoozed_title">⏰ Pospuesta</string>
+    <string name="feedback_snoozed_body">Te recuerdo en %1$d minutos</string>
+    <string name="feedback_water_title">💧 ¡Bien hidratado!</string>
+    <string name="feedback_water_progress">%1$d/%2$d vasos · +%3$d XP</string>
+    <string name="feedback_water_count">%1$d vasos · +%2$d XP</string>
+    <string name="feedback_water_goal">Meta cumplida %1$d/%2$d · +%3$d XP</string>
+    <string name="feedback_session_title">▶ ¡A darle!</string>
+    <string name="feedback_session_body">Te aviso cuando termines</string>
+    <string name="feedback_focus_title">🍅 Enfoque</string>
+    <string name="feedback_focus_body">%1$d minutos, sin distracciones</string>
+
+    <!-- Notification titles -->
+    <string name="title_today_missions">Misiones de hoy</string>
+    <string name="title_weekly_report">Reporte semanal</string>
+    <string name="title_training">Entrenamiento</string>
+
+    <!-- Task reminders -->
+    <string name="task_due">⏰ Es hora: «%1$s» · +%2$d XP te esperan</string>
+
+    <string-array name="nag_gentle">
+        <item>⏰ %1$s, ¿todavía no empezaste «%2$s»? El tiempo corre.</item>
+        <item>👀 %1$s... «%2$s» está ahí esperándote.</item>
+        <item>📌 %1$s, pusiste esta tarea por algo. «%2$s» — ve a hacerla.</item>
+        <item>🔔 Oye %1$s, «%2$s» no se va a hacer sola.</item>
+        <item>🤔 %1$s, no has tocado «%2$s» todavía. ¿Todo bien?</item>
+        <item>💭 %1$s, recuerda por qué agregaste «%2$s». Esa razón sigue existiendo.</item>
+        <item>🙃 %1$s, pequeño check-in — «%2$s» sigue pendiente.</item>
+    </string-array>
+    <string-array name="nag_pressure">
+        <item>😒 %1$s, «%2$s» sigue sin hacerse. ¿Qué pasa?</item>
+        <item>⚡ %1$s, dijiste que harías «%2$s». ¿Fue una mentira que te contaste?</item>
+        <item>😐 %1$s... «%2$s». Sigue. Sin. Hacerse.</item>
+        <item>🫵 %1$s, sigues esquivando «%2$s». Eso es un patrón. Cámbialo.</item>
+        <item>💀 %1$s, la procrastinación tiene un costo. «%2$s» lleva demasiado tiempo ignorada.</item>
+        <item>😤 %1$s, esto ya cansa. «%2$s» — hazla de una vez.</item>
+        <item>📉 %1$s, cada hora que ignoras «%2$s» se siente más difícil. Empieza ya.</item>
+    </string-array>
+    <string-array name="nag_aggressive">
+        <item>🔥 %1$s, ¿qué está pasando?! «%2$s» SIGUE pendiente.</item>
+        <item>😠 %1$s, estás evitando activamente «%2$s» y los dos lo sabemos.</item>
+        <item>💢 %1$s, no voy a fingir que esto está bien. Haz «%2$s». Ya.</item>
+        <item>🤦 %1$s, esto es doloroso de ver. «%2$s» no es tan difícil.</item>
+        <item>😡 %1$s, deja de poner excusas y termina «%2$s».</item>
+        <item>⛔ %1$s, te estás saboteando ignorando «%2$s».</item>
+        <item>🚨 %1$s, estás a punto de dejar que «%2$s» venza. ¿Es eso lo que quieres?</item>
+    </string-array>
+    <string-array name="nag_savage">
+        <item>💀 %1$s, esto es vergonzoso. «%2$s» lleva demasiado tiempo ignorada.</item>
+        <item>🪦 %1$s, tu disciplina está en soporte vital. Haz «%2$s» o admite que no lo harás.</item>
+        <item>😤 %1$s, tu yo del futuro va a estar furioso contigo por culpa de «%2$s».</item>
+        <item>🧨 %1$s, esta es tu ÚLTIMA oportunidad antes de que «%2$s» venza.</item>
+        <item>🫠 %1$s, te has rendido con «%2$s». Demuéstrame que me equivoco. Ahora.</item>
+        <item>😮‍💨 %1$s, te lo he recordado una y otra vez. «%2$s» sigue ahí. Haz algo.</item>
+        <item>🔴 %1$s, un recordatorio más ignorado y «%2$s» vence.</item>
+    </string-array>
+    <string-array name="morning_nag">
+        <item>🌅 Buenos días %1$s. «%2$s» sigue pendiente desde ayer. Hoy es el día.</item>
+        <item>☀️ %1$s, nueva mañana, mismo pendiente: «%2$s». Sin excusas.</item>
+        <item>🔔 %1$s, arrancamos el día con «%2$s» en la lista. Ciérrala hoy.</item>
+        <item>🌄 Otro día, %1$s. «%2$s» no se va a hacer sola. Empieza cuando puedas.</item>
+        <item>⏰ %1$s, recordatorio matutino: «%2$s» sigue esperando. Dale.</item>
+    </string-array>
+    <string-array name="task_overdue">
+        <item>☠️ %1$s, se acabó. Ignoraste «%2$s» demasiadas veces. Ahora es una misión de rescate — sigue en tu lista.</item>
+        <item>🪦 Game over por ahora, %1$s. «%2$s» quedó vencida. Todavía está ahí esperando.</item>
+        <item>😤 %1$s, ya no te voy a molestar con «%2$s». Aún puedes hacerla — tú decides.</item>
+        <item>🔕 Bien %1$s, mensaje recibido. «%2$s» está vencida. La pelota está en tu cancha.</item>
+    </string-array>
+
+    <!-- Greetings. %2$s = pluralized missions ("3 misiones"), %3$d = XP earned today -->
+    <string-array name="morning_with_tasks">
+        <item>☀️ ¡Buenos días, %1$s! Tienes %2$s esperando — ¡a darle!</item>
+        <item>🌅 ¡Despierta, %1$s! %2$s en el tablero. Elige una y empieza. 🚀</item>
+        <item>⚡ ¡Buenos días, %1$s! %2$s te esperan. Cada una es un voto por quien quieres ser. 🏆</item>
+        <item>🔥 ¡Arriba, %1$s! %2$s hoy. La disciplina le gana al talento. 💯</item>
+    </string-array>
+    <string-array name="morning_no_tasks">
+        <item>☀️ ¡Buenos días, %1$s! Tu lista está limpia 🎉 Agrega un nuevo reto.</item>
+        <item>✨ ¡Buenos días, %1$s! Lista en cero. Gran comienzo 💪</item>
+    </string-array>
+    <string-array name="night_with_pending">
+        <item>🌙 ¡Buenas noches, %1$s! Hoy ganaste %3$d XP 🏆 Quedan %2$s; mañana es otra oportunidad. 😴</item>
+        <item>🌙 Hora de descansar, %1$s. +%3$d XP hoy 💪 Aún tienes %2$s. Recarga y vuelve más fuerte. 🔋</item>
+    </string-array>
+    <string-array name="night_no_pending">
+        <item>🌙 ¡Lo aplastaste hoy, %1$s! %3$d XP y todas las misiones listas 🎉 Descansa.</item>
+        <item>🌙 ¡Día perfecto, %1$s! %3$d XP en el banco y lista limpia 🌟 Dulces sueños.</item>
+    </string-array>
+    <string-array name="night_nothing">
+        <item>🌙 ¡Buenas noches, %1$s! Mañana es un lienzo nuevo. Descansa y vuelve a ganar XP 💪</item>
+        <item>🌙 Toda gran racha empieza en algún lugar, %1$s. Mañana das el primer paso 🚀</item>
+    </string-array>
+
+    <!-- Summaries -->
+    <string name="summary_none">Sin misiones pendientes. ¡Día libre para conquistar algo nuevo!</string>
+    <string name="summary_some">Tienes %1$s para hoy. ¡A por ellas!</string>
+    <!-- %1$d XP, %2$s days, %3$d done, %4$d pending -->
+    <string name="weekly_report">📊 Tu semana: +%1$d XP · 🔥 %2$s · ✅ %3$d misiones · ⏳ %4$d pendientes</string>
+
+    <!-- Habits -->
+    <string name="hydration_reminder">💧 Hora de hidratarte · Vaso %1$d/%2$d</string>
+    <string name="exercise_reminder">🏃 Hora de ejercitar (%1$s) · %2$d min · +%3$d XP</string>
+    <string name="reading_reminder">📖 Hora de leer (%1$s) · %2$d min · +%3$d XP</string>
+    <string name="habit_done">🎉 ¡%1$s completado! %2$d min listos · +%3$d XP</string>
+    <string name="pomodoro_break">☕ ¡Descanso! Bloque %1$d/%2$d listo. %3$d min, te lo ganaste.</string>
+    <string name="pomodoro_next">🍅 Bloque %1$d/%2$d listo para empezar. ¿Le damos?</string>
+    <string name="pomodoro_done">🎉 ¡Sesión completa! %1$d bloques · +%2$d XP</string>
+
+    <!-- Achievements (ids from StatsService) -->
+    <string name="achievement_streak7">Primera semana</string>
+    <string name="achievement_streak30">Mes imparable</string>
+    <string name="achievement_xp1000">1.000 XP</string>
+    <string name="achievement_tasks20">20 misiones en una semana</string>
+    <string name="achievement_hydrated">Hidratado</string>
+    <string name="achievement_chest">Día perfecto</string>
+
+    <!-- Validation errors (ValidationError) -->
+    <string name="error_empty_title">El título no puede estar vacío</string>
+    <string name="error_points_out_of_range">Los XP deben estar entre %1$d y %2$d</string>
+    <string name="error_water_goal_out_of_range">La meta debe estar entre 1 y 50 vasos</string>
+    <string name="error_invalid_time">Hora inválida, usa HH:MM</string>
+    <string name="error_duration_out_of_range">La duración debe estar entre 1 y 480 min</string>
+    <string name="error_pomodoro_too_short">Mínimo %1$d minutos</string>
+
+    <!-- Celebrations -->
+    <string-array name="celebrations">
+        <item>¡Vamos! 🔥</item>
+        <item>¡Imparable! ⚡</item>
+        <item>¡Eso es! 💪</item>
+        <item>¡Crack! 🏆</item>
+        <item>¡Así se hace! 🎯</item>
+    </string-array>
+
+    <!-- App shell -->
+    <string name="app_title">Discipline Quest</string>
+    <string name="nav_today">Hoy</string>
+    <string name="nav_habits">Hábitos</string>
+    <string name="nav_progress">Progreso</string>
+    <string name="nav_settings">Ajustes</string>
+    <string name="streak_chip">🔥 %1$d</string>
+
+    <!-- Common -->
+    <string name="ok">Aceptar</string>
+    <string name="cancel">Cancelar</string>
+    <string name="save">Guardar</string>
+    <string name="delete">Eliminar</string>
+    <string name="close">Cerrar</string>
+    <string name="action_undo">Deshacer</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="xp_reward">+%1$d XP</string>
+    <string name="xp_earned">+%1$d XP ganado</string>
+    <string name="xp_of">%1$d / %2$d XP</string>
+    <string name="level_chip">⚡ Nivel %1$d</string>
+
+    <!-- Today -->
+    <string name="greeting_kicker">¡A por todas hoy!</string>
+    <string name="greeting_morning">¡Buenos días, %1$s!</string>
+    <string name="greeting_afternoon">¡Buenas tardes, %1$s!</string>
+    <string name="greeting_evening">¡Buenas noches, %1$s!</string>
+    <string name="level_progress">Progreso de nivel</string>
+    <string name="streak_subtitle">Racha imparable</string>
+    <string name="streak_subtitle_zero">Completa misiones para encenderla</string>
+    <string name="streak_cheer">¡Sigue así!</string>
+    <string name="daily_mission">Misión de hoy</string>
+    <string name="daily_empty">Sin misiones hoy. ¡Agrega una y gana XP!</string>
+    <string name="daily_complete">¡Día completo! Eres imparable 🏆</string>
+    <plurals name="daily_start">
+        <item quantity="one">¡Arranca! %d misión te espera</item>
+        <item quantity="other">¡Arranca! %d misiones te esperan</item>
+    </plurals>
+    <plurals name="daily_progress">
+        <item quantity="one">¡Vas bien! 1 más para completar el día</item>
+        <item quantity="other">¡Vas bien! %d más para completar el día</item>
+    </plurals>
+    <string name="chest_bonus">🎁 Cofre bonus: +50 XP</string>
+    <string name="chest_opened">🎁 ¡Cofre abierto!</string>
+    <string name="tasks_ratio">%1$d/%2$d tareas</string>
+    <string name="quick_habits">Hábitos rápidos</string>
+    <string name="quick_habits_hint">Toca para sumar</string>
+    <string name="quick_water">Agua %1$d</string>
+    <string name="quick_water_goal">Agua %1$d/%2$d</string>
+    <string name="today_tasks">Tareas de hoy</string>
+    <string name="rescue_mission">⚠ Misión de rescate</string>
+    <string name="empty_title">Tu mapa está vacío</string>
+    <string name="empty_subtitle">Toca aquí o el + para crear tu primera misión</string>
+    <string name="snack_completed">+%1$d XP · %2$s</string>
+    <string name="snack_completed_chest">+%1$d XP · 🎁 ¡Cofre del día! %2$s</string>
+
+    <!-- Mission sheet -->
+    <string name="new_mission">Nueva misión</string>
+    <string name="edit_mission">Editar misión</string>
+    <string name="mission_placeholder">¿Qué vas a conquistar?</string>
+    <string name="label_xp_reward">Recompensa XP</string>
+    <string name="label_time_date">Hora y fecha</string>
+    <string name="label_frequency">Frecuencia</string>
+    <string name="label_tags">Etiquetas (opcional)</string>
+    <string name="no_time">⏰ Sin hora</string>
+    <string name="clear_time">Quitar hora</string>
+    <string name="day_today">Hoy</string>
+    <string name="day_tomorrow">Mañana</string>
+    <string name="day_pick">Elegir</string>
+    <string name="tag_placeholder">etiqueta</string>
+    <string name="add_tag">+ Añadir</string>
+    <string name="create_mission">Crear misión 🚀</string>
+    <string name="save_mission">Guardar cambios</string>
+
+    <!-- Habits -->
+    <string name="habits_subtitle">Pequeñas victorias, todos los días</string>
+    <string name="water_progress">%1$d de %2$d vasos hoy</string>
+    <string name="water_no_goal">%1$d vasos hoy</string>
+    <string name="drink_glass">💧 +1 vaso</string>
+    <string name="water_goal_hint">Meta diaria: te recuerdo tomar agua durante el día</string>
+    <string name="water_goal_off">Sin meta: toca + para activar recordatorios</string>
+    <string name="sessions">Sesiones</string>
+    <string name="add_session">Nueva sesión</string>
+    <string name="edit_session">Editar sesión</string>
+    <string name="sessions_empty">Programa una sesión de ejercicio o lectura y te aviso a la hora.</string>
+    <string name="session_meta">⏰ %1$s · %2$d min</string>
+    <string name="session_running">En curso · faltan %1$d min</string>
+    <string name="session_finish">Terminar</string>
+    <string name="session_done_today">✅ Hecho hoy</string>
+    <string name="session_name_hint">Nombre (ej: mañana, gimnasio)</string>
+    <string name="reading_fixed">La lectura dura %1$d minutos</string>
+    <string name="pomodoro_pitch">Bloques de %1$d min de enfoque · +%2$d XP por bloque</string>
+    <string name="pomodoro_active">Bloque %1$d de %2$d en curso</string>
+    <string name="pomodoro_continue">Continuar sesión</string>
+    <string name="pomodoro_start">🍅 Empezar sesión</string>
+
+    <!-- Pomodoro -->
+    <string name="pomodoro_focus_on">● Modo enfoque activado 🔥</string>
+    <string name="pomodoro_break_on">☕ Descanso</string>
+    <string name="pomodoro_ready">🍅 Listo para el siguiente bloque</string>
+    <string name="pomodoro_finished">🎉 ¡Sesión completa!</string>
+    <string name="pomodoro_block_focus">Bloque %1$d de %2$d · Concentración</string>
+    <string name="pomodoro_block_break">Bloque %1$d de %2$d · Descanso</string>
+    <string name="pomodoro_reward">⚡ +%1$d XP al terminar</string>
+    <string name="pomodoro_start_block">▶ Empezar bloque %1$d</string>
+    <string name="pomodoro_back">Volver</string>
+    <string name="pomodoro_abandon">Abandonar</string>
+    <string name="pomodoro_then_break">Luego: descanso %1$d min</string>
+
+    <!-- Progress -->
+    <string name="your_rank">🏅 Tu rango actual</string>
+    <string name="level_rank">Nivel %1$d · %2$s</string>
+    <string name="total_xp">%1$d XP</string>
+    <string name="next_level">Siguiente nivel: Nivel %1$d</string>
+    <string name="active_streak">Racha activa</string>
+    <string name="streak_record">🔥 %1$s · Récord %2$d</string>
+    <string name="streak_hint">Completa al menos una misión hoy para seguir sumando</string>
+    <string name="weekly_xp">XP semanal</string>
+    <string name="weekly_xp_subtitle">Tu energía acumulada estos 7 días</string>
+    <string name="today_xp">Hoy: +%1$d XP</string>
+    <string name="stats">Estadísticas (7 días)</string>
+    <string name="stat_tasks">Tareas completadas</string>
+    <string name="stat_water">Vasos de agua</string>
+    <string name="stat_exercise">Sesiones de ejercicio</string>
+    <string name="stat_pomodoro">Bloques pomodoro</string>
+    <string name="stat_reading">Sesiones de lectura</string>
+    <string name="achievements">Logros</string>
+    <string name="achievements_count">%1$d / %2$d desbloqueados</string>
+    <string name="unlocked">Desbloqueado</string>
+    <string name="locked">Bloqueado</string>
+    <!-- One rank every 3 levels -->
+    <string-array name="ranks">
+        <item>Aprendiz</item>
+        <item>Explorador constante</item>
+        <item>Guerrero disciplinado</item>
+        <item>Maestro del hábito</item>
+        <item>Leyenda imparable</item>
+    </string-array>
+
+    <!-- Settings -->
+    <string name="settings_subtitle">Configura tu aventura diaria</string>
+    <string name="section_profile">Perfil</string>
+    <string name="player_name">Tu nombre</string>
+    <string name="section_schedule">Horario</string>
+    <string name="sleep_time">Hora de dormir</string>
+    <string name="sleep_time_desc">Sin avisos desde aquí hasta despertar</string>
+    <string name="wake_time">Hora de despertar</string>
+    <string name="wake_time_desc">Arranque de tu jornada</string>
+    <string name="summary_time">Resumen matutino</string>
+    <string name="summary_time_desc">Misiones del día en tu pantalla</string>
+    <string name="hour_only_hint">Se usa la hora en punto</string>
+    <string name="section_reminders">Recordatorios</string>
+    <string name="nag_after">Insistir después de</string>
+    <string name="nag_after_desc">Misiones únicas y diarias</string>
+    <string name="recurring_nag">Insistir en semanales</string>
+    <string name="recurring_nag_desc">Semanales, quincenales y mensuales</string>
+    <string name="max_nags">Máximo de insistencias</string>
+    <string name="max_nags_desc">Luego la misión pasa a rescate</string>
+    <string name="section_permissions">Permisos</string>
+    <string name="perm_notifications">Notificaciones</string>
+    <string name="perm_notifications_desc">Para recibir recordatorios</string>
+    <string name="perm_exact">Alarmas exactas</string>
+    <string name="perm_exact_desc">Recordatorios puntuales al minuto</string>
+    <string name="perm_battery">Sin restricción de batería</string>
+    <string name="perm_battery_desc">Evita que el sistema retrase los avisos</string>
+    <string name="granted">● Concedido</string>
+    <string name="fix">Activar</string>
+    <string name="section_app">Aplicación</string>
+    <string name="version">Versión</string>
+    <string name="version_desc">Compilación actual</string>
 </resources>

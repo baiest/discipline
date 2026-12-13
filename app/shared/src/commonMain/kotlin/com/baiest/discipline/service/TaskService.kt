@@ -11,8 +11,11 @@ import com.baiest.discipline.domain.ProgressKind
 import com.baiest.discipline.domain.Recurrence
 import com.baiest.discipline.domain.Rules
 import com.baiest.discipline.domain.TaskStatus
+import com.baiest.discipline.domain.ValidationError
+import com.baiest.discipline.domain.validate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Instant
 import kotlin.time.Duration.Companion.minutes
 
@@ -57,6 +60,10 @@ class TaskService(
 
     suspend fun get(id: Long): TaskEntity? = dao.get(id)
 
+    fun observeTags(): Flow<List<String>> = db.tags().observeAll().map { tags -> tags.map { it.name } }
+
+    suspend fun tagsFor(id: Long): List<String> = db.tags().namesFor(id)
+
     suspend fun create(
         title: String,
         points: Int,
@@ -66,8 +73,8 @@ class TaskService(
         description: String = "",
     ): Long {
         val clean = title.trim()
-        require(clean.isNotEmpty()) { "El título no puede estar vacío" }
-        require(points in Limits.MIN_TASK_POINTS..Limits.MAX_TASK_POINTS) { "XP fuera de rango" }
+        validate(clean.isNotEmpty(), ValidationError.EMPTY_TITLE)
+        validate(points in Limits.MIN_TASK_POINTS..Limits.MAX_TASK_POINTS, ValidationError.POINTS_OUT_OF_RANGE)
         val now = clock.now().toEpochMilliseconds()
         return db.tx {
             val id = dao.insert(
@@ -83,8 +90,8 @@ class TaskService(
     }
 
     suspend fun update(id: Long, title: String, points: Int, dueAt: Instant?, recurrence: Recurrence, tags: List<String>) {
-        require(title.isNotBlank())
-        require(points in Limits.MIN_TASK_POINTS..Limits.MAX_TASK_POINTS)
+        validate(title.isNotBlank(), ValidationError.EMPTY_TITLE)
+        validate(points in Limits.MIN_TASK_POINTS..Limits.MAX_TASK_POINTS, ValidationError.POINTS_OUT_OF_RANGE)
         db.tx {
             val t = dao.get(id) ?: return@tx
             val dueChanged = t.dueAt != dueAt?.toEpochMilliseconds()
@@ -146,7 +153,7 @@ class TaskService(
                     updatedAt = now.toEpochMilliseconds(),
                 )
             )
-            ledger.award(ProgressKind.TASK, t.points, "Misión completada: ${t.title}", now, t.id)
+            ledger.award(ProgressKind.TASK, t.points, t.title, now, t.id)
 
             // Daily chest: everything for today is done.
             val start = Rules.startOfDay(now, tz)
@@ -154,7 +161,7 @@ class TaskService(
             val openLeft = dao.openForDay(start.toEpochMilliseconds(), end.toEpochMilliseconds()).size
             val chestAlready = db.progress().chestPointsBetween(start.toEpochMilliseconds(), end.toEpochMilliseconds()) > 0
             val chest = openLeft == 0 && !chestAlready
-            if (chest) ledger.award(ProgressKind.CHEST, Limits.DAILY_CHEST_BONUS, "Cofre del día", now)
+            if (chest) ledger.award(ProgressKind.CHEST, Limits.DAILY_CHEST_BONUS, "", now)
             CompleteResult(t.points + if (chest) Limits.DAILY_CHEST_BONUS else 0, chest)
         }
     }
@@ -174,13 +181,13 @@ class TaskService(
                     remindedAt = null, nagCount = 0, nextOccurrenceId = null, updatedAt = now.toEpochMilliseconds(),
                 )
             )
-            ledger.award(ProgressKind.UNDO, -t.points, "Deshacer: ${t.title}", now, t.id)
+            ledger.award(ProgressKind.UNDO, -t.points, t.title, now, t.id)
             // Reopening a task means today is no longer complete: revoke today's chest.
             val tz = clock.zone()
             val start = Rules.startOfDay(now, tz).toEpochMilliseconds()
             val end = Rules.endOfDay(now, tz).toEpochMilliseconds()
             if (db.progress().chestPointsBetween(start, end) > 0) {
-                ledger.award(ProgressKind.CHEST, -Limits.DAILY_CHEST_BONUS, "Cofre revocado", now)
+                ledger.award(ProgressKind.CHEST, -Limits.DAILY_CHEST_BONUS, "", now)
             }
             true
         }

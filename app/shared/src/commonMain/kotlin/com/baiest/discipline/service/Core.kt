@@ -83,10 +83,10 @@ class SettingsService(private val db: AppDatabase) {
  * lifetime XP (used for levels) only grows. Must be called inside a transaction.
  */
 class Ledger(private val db: AppDatabase) {
-    suspend fun award(kind: ProgressKind, points: Int, description: String, at: Instant, taskId: Long? = null) {
+    suspend fun award(kind: ProgressKind, points: Int, subject: String, at: Instant, taskId: Long? = null) {
         if (points == 0) return
         db.progress().insert(
-            ProgressEntity(taskId = taskId, kind = kind.name, description = description, points = points, createdAt = at.toEpochMilliseconds())
+            ProgressEntity(taskId = taskId, kind = kind.name, subject = subject, points = points, createdAt = at.toEpochMilliseconds())
         )
         val s = db.stats().get() ?: StatsEntity()
         db.stats().upsert(

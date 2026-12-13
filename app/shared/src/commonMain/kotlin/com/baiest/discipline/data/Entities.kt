@@ -54,7 +54,8 @@ data class ProgressEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val taskId: Long? = null,
     val kind: String,
-    val description: String,
+    /** What the entry refers to (task title, session name…); never localized text. Meaning comes from [kind]. */
+    val subject: String = "",
     val points: Int,
     val createdAt: Long,
 )

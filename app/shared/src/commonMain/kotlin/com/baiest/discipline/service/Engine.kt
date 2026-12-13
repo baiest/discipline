@@ -4,9 +4,9 @@ import com.baiest.discipline.data.AppDatabase
 import com.baiest.discipline.data.HabitSessionEntity
 import com.baiest.discipline.data.StatsEntity
 import com.baiest.discipline.data.tx
-import com.baiest.discipline.domain.Copy
 import com.baiest.discipline.domain.HabitType
 import com.baiest.discipline.domain.Limits
+import com.baiest.discipline.domain.Message
 import com.baiest.discipline.domain.Notice
 import com.baiest.discipline.domain.NoticeKind
 import com.baiest.discipline.domain.PomodoroPhase
@@ -77,24 +77,24 @@ class Engine(
 
         val name = s.name
         once(M_GOOD_MORNING, s.sleepEndHour, 0, 3.hours) {
-            out += Notice("good-morning", "Discipline", Copy.goodMorning(name, openTodayCount(now, tz)), NoticeKind.GOOD_MORNING)
+            out += Notice("good-morning", Message.GoodMorning(name, openTodayCount(now, tz)))
         }
         once(M_SUMMARY, s.reminderHour, s.reminderMinute, 3.hours) {
-            out += Notice("summary", "Misiones de hoy", Copy.dailySummary(openTodayCount(now, tz)), NoticeKind.DAILY_SUMMARY)
+            out += Notice("summary", Message.DailySummary(openTodayCount(now, tz)))
         }
         // Recurring morning nag: restart the nag cycle of stalled recurring tasks.
         once(M_MORNING_NAG, s.reminderHour, s.reminderMinute, 12.hours) {
             if (!Rules.inSleepWindow(now, tz, s.sleepStartHour, s.sleepEndHour)) {
                 db.tasks().stalledRecurring(now.toEpochMilliseconds()).forEach { t ->
                     db.tasks().update(t.copy(remindedAt = now.toEpochMilliseconds(), nagCount = 0, updatedAt = now.toEpochMilliseconds()))
-                    out += Notice("task-${t.id}", t.title, Copy.morningNag(name, t.title), NoticeKind.MORNING_NAG, taskId = t.id)
+                    out += Notice("task-${t.id}", Message.MorningNag(name, t.title), taskId = t.id)
                 }
             }
         }
         once(M_GOOD_NIGHT, s.sleepStartHour, 0, 2.hours) {
             val start = Rules.startOfDay(now, tz).toEpochMilliseconds()
             val pts = db.progress().netPointsBetween(start, now.toEpochMilliseconds() + 1)
-            out += Notice("good-night", "Discipline", Copy.goodNight(name, openTodayCount(now, tz), pts), NoticeKind.GOOD_NIGHT)
+            out += Notice("good-night", Message.GoodNight(name, openTodayCount(now, tz), pts))
         }
         if (now.toLocalDateTime(tz).dayOfWeek == DayOfWeek.SUNDAY) {
             once(M_WEEKLY, 9, 0, 6.hours) {
@@ -104,7 +104,7 @@ class Engine(
                 val done = (db.progress().countKindBetween(ProgressKind.TASK.name, from, to) -
                     db.progress().countKindBetween(ProgressKind.UNDO.name, from, to)).coerceAtLeast(0)
                 val streak = db.stats().get()?.streak ?: 0
-                out += Notice("weekly", "Reporte semanal", Copy.weeklyReport(xp, streak, done, openTodayCount(now, tz)), NoticeKind.WEEKLY_REPORT)
+                out += Notice("weekly", Message.WeeklyReport(xp, streak, done, openTodayCount(now, tz)))
             }
         }
     }
@@ -125,7 +125,7 @@ class Engine(
         val newlyOverdue = db.tasks().pendingPastDue(todayStart.toEpochMilliseconds())
         for (t in newlyOverdue) {
             db.tasks().update(t.copy(status = TaskStatus.OVERDUE.name, updatedAt = nowMs))
-            ledger.award(ProgressKind.PENALTY, -Rules.overduePenalty(t.points), "Vencida: ${t.title}", now, t.id)
+            ledger.award(ProgressKind.PENALTY, -Rules.overduePenalty(t.points), t.title, now, t.id)
         }
         // Tasks the nag job marked overdue yesterday count for the streak but are not penalised again.
         val nagOverdue = db.tasks().revivable().count {
@@ -159,7 +159,7 @@ class Engine(
     private suspend fun taskReminders(now: Instant, s: Settings, out: MutableList<Notice>) {
         for (t in db.tasks().dueForReminder(now.toEpochMilliseconds())) {
             db.tasks().update(t.copy(remindedAt = now.toEpochMilliseconds(), updatedAt = now.toEpochMilliseconds()))
-            out += Notice("task-${t.id}", t.title, Copy.taskDue(t.title, t.points), NoticeKind.TASK_REMINDER, taskId = t.id)
+            out += Notice("task-${t.id}", Message.TaskDue(t.title, t.points), taskId = t.id)
         }
     }
 
@@ -171,11 +171,11 @@ class Engine(
             val nowMs = now.toEpochMilliseconds()
             if (Rules.nagMakesOverdue(rec, t.nagCount, s.maxNags)) {
                 db.tasks().update(t.copy(status = TaskStatus.OVERDUE.name, nagCount = t.nagCount + 1, remindedAt = nowMs, updatedAt = nowMs))
-                out += Notice("task-${t.id}", t.title, Copy.taskOverdue(s.name, t.title), NoticeKind.TASK_OVERDUE, taskId = t.id)
+                out += Notice("task-${t.id}", Message.TaskOverdue(s.name, t.title), taskId = t.id)
             } else {
                 db.tasks().update(t.copy(nagCount = t.nagCount + 1, remindedAt = nowMs, updatedAt = nowMs))
                 val level = Rules.nagLevel(t.nagCount, s.maxNags)
-                out += Notice("task-${t.id}", t.title, Copy.scolding(level, s.name, t.title), NoticeKind.TASK_NAG, taskId = t.id)
+                out += Notice("task-${t.id}", Message.TaskNag(level, s.name, t.title), taskId = t.id)
             }
         }
     }
@@ -190,7 +190,7 @@ class Engine(
         val count = if (h.lastResetDate == today) h.currentCount else 0
         val nextAt = Rules.pushOutOfSleep(now + Rules.hydrationIntervalMinutes(h.dailyGoal).minutes, tz, s.sleepStartHour, s.sleepEndHour)
         db.habits().upsertHydration(h.copy(nextRemindAt = nextAt.toEpochMilliseconds()))
-        if (count < h.dailyGoal) out += Notice("water", "Agua", Copy.hydration(count, h.dailyGoal), NoticeKind.HYDRATION)
+        if (count < h.dailyGoal) out += Notice("water", Message.Hydration(count + 1, h.dailyGoal))
     }
 
     private suspend fun sessions(now: Instant, tz: TimeZone, out: MutableList<Notice>) {
@@ -203,8 +203,7 @@ class Engine(
             if (started != null) {
                 if (nowMs >= started + sess.durationMinutes.minutes.inWholeMilliseconds) {
                     val pts = habits.completeSessionInTx(sess, now)
-                    val label = if (type == HabitType.EXERCISE) "Entrenamiento" else "Lectura"
-                    out += Notice("session-${sess.id}", label, Copy.habitDone(label, sess.durationMinutes, pts), NoticeKind.HABIT_DONE, sessionId = sess.id)
+                    out += Notice("session-${sess.id}", Message.HabitDone(type, sess.durationMinutes, pts), sessionId = sess.id)
                 }
                 continue
             }
@@ -225,10 +224,11 @@ class Engine(
     }
 
     private fun sessionNotice(sess: HabitSessionEntity, type: HabitType): Notice =
-        if (type == HabitType.EXERCISE)
-            Notice("session-${sess.id}", "Ejercicio", Copy.exerciseReminder(sess.name, sess.durationMinutes), NoticeKind.EXERCISE, sessionId = sess.id)
-        else
-            Notice("session-${sess.id}", "Lectura", Copy.readingReminder(sess.name, sess.durationMinutes), NoticeKind.READING, sessionId = sess.id)
+        Notice(
+            "session-${sess.id}",
+            Message.HabitReminder(type, sess.name, sess.durationMinutes, if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS),
+            sessionId = sess.id,
+        )
 
     private suspend fun pomodoro(now: Instant, out: MutableList<Notice>) {
         val p = db.habits().pomodoro() ?: return
@@ -238,17 +238,17 @@ class Engine(
                 if (p.currentBlock >= p.totalBlocks) {
                     val pts = p.totalBlocks * Limits.POMODORO_POINTS_PER_BLOCK
                     db.habits().updatePomodoro(p.copy(phase = PomodoroPhase.DONE.name, phaseStartedAt = nowMs))
-                    ledger.award(ProgressKind.POMODORO, pts, "Pomodoro: ${p.totalBlocks} bloques", now)
-                    out += Notice("pomodoro", "Pomodoro", Copy.pomodoroDone(p.totalBlocks, pts), NoticeKind.POMODORO_DONE)
+                    ledger.award(ProgressKind.POMODORO, pts, "", now)
+                    out += Notice("pomodoro", Message.PomodoroDone(p.totalBlocks, pts))
                 } else {
                     db.habits().updatePomodoro(p.copy(phase = PomodoroPhase.BREAK.name, phaseStartedAt = nowMs))
-                    out += Notice("pomodoro", "Pomodoro", Copy.pomodoroBreak(p.currentBlock, p.totalBlocks), NoticeKind.POMODORO_BREAK)
+                    out += Notice("pomodoro", Message.PomodoroBreak(p.currentBlock, p.totalBlocks, Limits.POMODORO_BREAK_MINUTES))
                 }
             }
             PomodoroPhase.BREAK -> if (nowMs >= p.phaseStartedAt + Limits.POMODORO_BREAK_MINUTES.minutes.inWholeMilliseconds) {
                 val next = p.currentBlock + 1
                 db.habits().updatePomodoro(p.copy(phase = PomodoroPhase.WAITING.name, currentBlock = next, phaseStartedAt = nowMs))
-                out += Notice("pomodoro", "Pomodoro", Copy.pomodoroNext(next, p.totalBlocks), NoticeKind.POMODORO_NEXT)
+                out += Notice("pomodoro", Message.PomodoroNext(next, p.totalBlocks))
             }
             PomodoroPhase.WAITING, PomodoroPhase.DONE -> Unit
         }
