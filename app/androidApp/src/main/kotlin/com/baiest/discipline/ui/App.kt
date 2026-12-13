@@ -44,6 +44,7 @@ import com.baiest.discipline.ui.progress.ProgressScreen
 import com.baiest.discipline.ui.settings.SettingsScreen
 import com.baiest.discipline.ui.theme.Quest
 import com.baiest.discipline.ui.today.TodayScreen
+import com.baiest.discipline.ui.update.UpdateDialog
 import org.koin.compose.koinInject
 
 private enum class Tab(val route: String, val label: Int, val icon: ImageVector) {
@@ -109,4 +110,5 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
             composable(ROUTE_POMODORO) { PomodoroScreen(onClose = { nav.popBackStack() }) }
         }
     }
+    UpdateDialog()
 }

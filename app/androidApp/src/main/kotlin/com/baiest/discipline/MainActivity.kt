@@ -13,11 +13,13 @@ import androidx.lifecycle.lifecycleScope
 import com.baiest.discipline.reminders.AlarmScheduler
 import com.baiest.discipline.ui.DisciplineAppUi
 import com.baiest.discipline.ui.theme.QuestTheme
+import com.baiest.discipline.update.Updater
 import kotlinx.coroutines.launch
 import org.koin.android.ext.android.inject
 
 class MainActivity : ComponentActivity() {
     private val scheduler: AlarmScheduler by inject()
+    private val updater: Updater by inject()
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* reminders degrade silently if denied */ }
 
@@ -32,6 +34,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Catch up on anything due while the app was in the background (e.g. a missed alarm).
         lifecycleScope.launch { scheduler.tickAndReschedule() }
+        updater.onResume()
     }
 
     private fun askNotificationPermission() {

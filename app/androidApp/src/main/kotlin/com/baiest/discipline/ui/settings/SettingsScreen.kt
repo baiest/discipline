@@ -63,6 +63,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
+import com.baiest.discipline.update.UpdateState
+import com.baiest.discipline.update.Updater
 
 class SettingsViewModel(private val settings: SettingsService) : ViewModel() {
     val state: StateFlow<Settings?> = settings.settings.distinctUntilChanged()
@@ -83,7 +85,8 @@ private sealed interface Editing {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SettingsViewModel = koinViewModel(), scheduler: AlarmScheduler = koinInject()) {
+fun SettingsScreen(vm: SettingsViewModel = koinViewModel(), scheduler: AlarmScheduler = koinInject(), updater: Updater = koinInject()) {
+    val update by updater.state.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
     val settings = s ?: return
     val context = LocalContext.current
@@ -155,6 +158,16 @@ fun SettingsScreen(vm: SettingsViewModel = koinViewModel(), scheduler: AlarmSche
         }
         item {
             Group(stringResource(R.string.section_app)) {
+                ListRow("🚀", Quest.Xp, stringResource(R.string.check_updates), stringResource(R.string.check_updates_desc), onClick = { updater.check() }) {
+                    when (val s = update) {
+                        UpdateState.Checking -> Pill(stringResource(R.string.update_checking), Quest.TextMuted, Quest.SurfaceHigh)
+                        UpdateState.UpToDate -> Pill(stringResource(R.string.update_up_to_date), Quest.Success, Quest.SuccessBg)
+                        is UpdateState.Failed -> if (s.release == null) Pill(stringResource(R.string.update_failed_pill), Quest.Rescue, Quest.RescueBg)
+                        is UpdateState.Available -> Pill(stringResource(R.string.update_available_pill, s.release.version), Quest.XpLight, Quest.SurfaceHigh)
+                        else -> Unit
+                    }
+                }
+                HorizontalDivider(color = Quest.Outline)
                 ListRow("ℹ️", Quest.TextMuted, stringResource(R.string.version), stringResource(R.string.version_desc)) {
                     Pill(BuildConfig.VERSION_NAME, Quest.TextMuted, Quest.SurfaceHigh)
                 }
