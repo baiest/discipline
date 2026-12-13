@@ -15,6 +15,7 @@ import com.baiest.discipline.domain.ValidationError
 import com.baiest.discipline.domain.validate
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Instant
 import kotlin.time.Duration.Companion.minutes
 
@@ -58,6 +59,10 @@ class TaskService(
         dao.observeUpcoming(Rules.endOfDay(clock.now(), clock.zone()).toEpochMilliseconds())
 
     suspend fun get(id: Long): TaskEntity? = dao.get(id)
+
+    fun observeTags(): Flow<List<String>> = db.tags().observeAll().map { tags -> tags.map { it.name } }
+
+    suspend fun tagsFor(id: Long): List<String> = db.tags().namesFor(id)
 
     suspend fun create(
         title: String,

@@ -14,7 +14,13 @@ import kotlinx.coroutines.SupervisorJob
 import org.koin.android.ext.android.get
 import org.koin.android.ext.koin.androidContext
 import org.koin.core.context.startKoin
+import org.koin.core.module.dsl.viewModel
 import org.koin.dsl.module
+import com.baiest.discipline.ui.habits.HabitsViewModel
+import com.baiest.discipline.ui.pomodoro.PomodoroViewModel
+import com.baiest.discipline.ui.progress.ProgressViewModel
+import com.baiest.discipline.ui.settings.SettingsViewModel
+import com.baiest.discipline.ui.today.TodayViewModel
 
 class DisciplineApp : Application() {
     /** Lives as long as the process; used for background sync, never for UI work. */
@@ -31,6 +37,11 @@ class DisciplineApp : Application() {
                     single { Notifier(get(), get()) }
                     single { AlarmScheduler(get(), get(), get()) }
                     single { ReminderSync(get(), get()) }
+                    viewModel { TodayViewModel(get(), get(), get(), get()) }
+                    viewModel { HabitsViewModel(get(), get()) }
+                    viewModel { PomodoroViewModel(get(), get()) }
+                    viewModel { ProgressViewModel(get()) }
+                    viewModel { SettingsViewModel(get()) }
                 },
                 sharedModule,
             )
