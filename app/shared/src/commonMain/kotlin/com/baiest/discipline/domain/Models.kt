@@ -4,12 +4,8 @@ package com.baiest.discipline.domain
 enum class TaskStatus { PENDING, DONE, OVERDUE, FAILED }
 
 /** How often a task repeats after completion. */
-enum class Recurrence(val label: String) {
-    NONE("Una vez"),
-    DAILY("Diaria"),
-    WEEKLY("Semanal"),
-    BIWEEKLY("Quincenal"),
-    MONTHLY("Mensual");
+enum class Recurrence {
+    NONE, DAILY, WEEKLY, BIWEEKLY, MONTHLY;
 
     val isRecurring: Boolean get() = this != NONE
 
@@ -44,12 +40,12 @@ data class LevelInfo(val level: Int, val xpInLevel: Int, val xpForNext: Int) {
 /** A notification the platform layer should show. */
 data class Notice(
     val key: String,
-    val title: String,
-    val body: String,
-    val kind: NoticeKind,
+    val message: Message,
     val taskId: Long? = null,
     val sessionId: Long? = null,
-)
+) {
+    val kind: NoticeKind get() = message.kind
+}
 
 enum class NoticeKind {
     TASK_REMINDER, TASK_NAG, TASK_OVERDUE, MORNING_NAG,

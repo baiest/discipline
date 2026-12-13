@@ -13,11 +13,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.baiest.discipline.MainActivity
 import com.baiest.discipline.R
+import com.baiest.discipline.i18n.Strings
+import com.baiest.discipline.domain.Limits
 import com.baiest.discipline.domain.Notice
 import com.baiest.discipline.domain.NoticeKind
 
 /** Turns engine [Notice]s into Android notifications with inline actions. */
-class Notifier(private val context: Context) {
+class Notifier(private val context: Context, private val strings: Strings) {
     private val manager = NotificationManagerCompat.from(context)
 
     fun createChannels() {
@@ -25,25 +27,27 @@ class Notifier(private val context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannels(
             listOf(
-                NotificationChannel(CH_MISSIONS, "Misiones", NotificationManager.IMPORTANCE_HIGH)
-                    .apply { description = "Recordatorios y regaños de tus misiones" },
-                NotificationChannel(CH_HABITS, "Hábitos", NotificationManager.IMPORTANCE_DEFAULT)
-                    .apply { description = "Agua, ejercicio, lectura y pomodoro" },
-                NotificationChannel(CH_DIGEST, "Resúmenes", NotificationManager.IMPORTANCE_LOW)
-                    .apply { description = "Buenos días, buenas noches y reportes" },
-                NotificationChannel(CH_FEEDBACK, "Recompensas", NotificationManager.IMPORTANCE_LOW)
-                    .apply { description = "Confirmación de XP ganado" },
+                channel(CH_MISSIONS, R.string.channel_missions, R.string.channel_missions_desc, NotificationManager.IMPORTANCE_HIGH),
+                channel(CH_HABITS, R.string.channel_habits, R.string.channel_habits_desc, NotificationManager.IMPORTANCE_DEFAULT),
+                channel(CH_DIGEST, R.string.channel_digest, R.string.channel_digest_desc, NotificationManager.IMPORTANCE_LOW),
+                channel(CH_FEEDBACK, R.string.channel_feedback, R.string.channel_feedback_desc, NotificationManager.IMPORTANCE_LOW),
             )
         )
     }
 
+    /** Called on every app start too, so channel names follow a language change. */
+    private fun channel(id: String, name: Int, desc: Int, importance: Int) =
+        NotificationChannel(id, context.getString(name), importance).apply { description = context.getString(desc) }
+
     fun show(n: Notice) {
+        val title = strings.title(n.message)
+        val body = strings.body(n.message)
         val b = NotificationCompat.Builder(context, channelFor(n.kind))
             .setSmallIcon(R.drawable.ic_notification)
             .setColor(XP_PURPLE)
-            .setContentTitle(n.title)
-            .setContentText(n.body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(n.body))
+            .setContentTitle(title)
+            .setContentText(body)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setContentIntent(openApp())
             .setAutoCancel(true)
             .setCategory(if (n.taskId != null) NotificationCompat.CATEGORY_REMINDER else NotificationCompat.CATEGORY_STATUS)
@@ -75,17 +79,25 @@ class Notifier(private val context: Context) {
         manager.notify(id, b.build())
     }
 
+    private fun label(id: Int, vararg args: Any) = context.getString(id, *args)
+
     private fun actionsFor(n: Notice): List<Pair<String, String>> = when (n.kind) {
         NoticeKind.TASK_REMINDER, NoticeKind.TASK_NAG, NoticeKind.TASK_OVERDUE, NoticeKind.MORNING_NAG ->
             if (n.taskId == null) emptyList() else listOf(
-                "✅ Hecho" to ActionReceiver.DONE,
-                "⏰ 5 min" to ActionReceiver.SNOOZE,
-                "❌ Ahora no puedo" to ActionReceiver.FAIL,
+                label(R.string.action_done) to ActionReceiver.DONE,
+                label(R.string.action_snooze_minutes, Limits.SNOOZE_MINUTES) to ActionReceiver.SNOOZE,
+                label(R.string.action_fail) to ActionReceiver.FAIL,
             )
-        NoticeKind.HYDRATION -> listOf("💧 Tomé agua" to ActionReceiver.DRINK, "⏰ 10 min" to ActionReceiver.WATER_SNOOZE)
+        NoticeKind.HYDRATION -> listOf(
+            label(R.string.action_drink) to ActionReceiver.DRINK,
+            label(R.string.action_snooze_minutes, Limits.WATER_SNOOZE_MINUTES) to ActionReceiver.WATER_SNOOZE,
+        )
         NoticeKind.EXERCISE, NoticeKind.READING ->
-            if (n.sessionId == null) emptyList() else listOf("▶ Empezar" to ActionReceiver.SESSION_START, "Hoy no" to ActionReceiver.SESSION_SKIP)
-        NoticeKind.POMODORO_NEXT -> listOf("▶ Siguiente bloque" to ActionReceiver.POMODORO_START)
+            if (n.sessionId == null) emptyList() else listOf(
+                label(R.string.action_start) to ActionReceiver.SESSION_START,
+                label(R.string.action_skip_today) to ActionReceiver.SESSION_SKIP,
+            )
+        NoticeKind.POMODORO_NEXT -> listOf(label(R.string.action_next_block) to ActionReceiver.POMODORO_START)
         else -> emptyList()
     }
 
