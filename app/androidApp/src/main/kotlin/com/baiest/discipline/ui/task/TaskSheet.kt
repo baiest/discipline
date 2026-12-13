@@ -37,16 +37,15 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
-import androidx.compose.material3.TimePicker
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -67,6 +66,7 @@ import com.baiest.discipline.service.SettingsService
 import com.baiest.discipline.service.TaskService
 import com.baiest.discipline.ui.components.ChoiceChip
 import com.baiest.discipline.ui.components.SectionLabel
+import com.baiest.discipline.ui.components.TimeWheel
 import com.baiest.discipline.ui.formatHm
 import com.baiest.discipline.ui.theme.Quest
 import com.baiest.discipline.ui.validated
@@ -264,12 +264,13 @@ fun TaskSheet(
     }
 
     if (showTime) {
-        val state = rememberTimePickerState(hour, minute, is24Hour = true)
+        var h by remember { mutableIntStateOf(hour) }
+        var m by remember { mutableIntStateOf(minute) }
         AlertDialog(
             onDismissRequest = { showTime = false },
-            confirmButton = { TextButton({ hour = state.hour; minute = state.minute; hasTime = true; showTime = false }) { Text(stringResource(R.string.ok)) } },
+            confirmButton = { TextButton({ hour = h; minute = m; hasTime = true; showTime = false }) { Text(stringResource(R.string.ok)) } },
             dismissButton = { TextButton({ showTime = false }) { Text(stringResource(R.string.cancel)) } },
-            text = { TimePicker(state) },
+            text = { TimeWheel(h, m, { nh, nm -> h = nh; m = nm }) },
             containerColor = Quest.Surface,
         )
     }

@@ -24,8 +24,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,6 +53,7 @@ import com.baiest.discipline.ui.components.ListRow
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
 import com.baiest.discipline.ui.components.SectionLabel
+import com.baiest.discipline.ui.components.TimeWheel
 import com.baiest.discipline.ui.formatHm
 import com.baiest.discipline.ui.theme.Quest
 import kotlinx.coroutines.flow.SharingStarted
@@ -226,16 +225,17 @@ private fun NameDialog(current: String, onDismiss: () -> Unit, onSave: (String) 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun TimeDialog(hour: Int, minute: Int, hourOnly: Boolean, onDismiss: () -> Unit, onSave: (Int, Int) -> Unit) {
-    val state = rememberTimePickerState(hour, minute, is24Hour = true)
+    var h by remember { mutableIntStateOf(hour) }
+    var m by remember { mutableIntStateOf(minute) }
     AlertDialog(
         onDismissRequest = onDismiss, containerColor = Quest.Surface,
         text = {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                TimePicker(state)
+                TimeWheel(h, m, { nh, nm -> h = nh; m = nm }, showMinutes = !hourOnly)
                 if (hourOnly) Text(stringResource(R.string.hour_only_hint), color = Quest.TextMuted)
             }
         },
-        confirmButton = { TextButton({ onSave(state.hour, if (hourOnly) 0 else state.minute) }) { Text(stringResource(R.string.save)) } },
+        confirmButton = { TextButton({ onSave(h, if (hourOnly) 0 else m) }) { Text(stringResource(R.string.save)) } },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
     )
 }

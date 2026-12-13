@@ -35,8 +35,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -60,6 +58,7 @@ import com.baiest.discipline.domain.Limits
 import com.baiest.discipline.domain.PomodoroPhase
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.ui.components.ChoiceChip
+import com.baiest.discipline.ui.components.TimeWheel
 import com.baiest.discipline.ui.components.EmojiBadge
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
@@ -256,7 +255,8 @@ private fun SessionDialog(
     var name by rememberSaveable { mutableStateOf(existing?.name ?: "") }
     var minutes by rememberSaveable { mutableStateOf(existing?.durationMinutes ?: 30) }
     val initial = existing?.time?.split(":")?.mapNotNull { it.toIntOrNull() }
-    val time = rememberTimePickerState(initial?.getOrNull(0) ?: 7, initial?.getOrNull(1) ?: 0, is24Hour = true)
+    var hour by rememberSaveable { mutableStateOf(initial?.getOrNull(0) ?: 7) }
+    var minute by rememberSaveable { mutableStateOf(initial?.getOrNull(1) ?: 0) }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Quest.Surface,
@@ -272,9 +272,7 @@ private fun SessionDialog(
                     value = name, onValueChange = { name = it }, singleLine = true, enabled = existing == null,
                     placeholder = { Text(stringResource(R.string.session_name_hint)) }, modifier = Modifier.fillMaxWidth(),
                 )
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    TimePicker(time)
-                }
+                TimeWheel(hour, minute, { h, m -> hour = h; minute = m })
                 if (type == HabitType.EXERCISE) {
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf(15, 20, 30, 45, 60).forEach { m -> ChoiceChip(stringResource(R.string.minutes_short, m), minutes == m) { minutes = m } }
@@ -286,7 +284,7 @@ private fun SessionDialog(
         },
         confirmButton = {
             TextButton({
-                onSave(type, name, formatHm(time.hour, time.minute), if (type == HabitType.READING) Limits.READING_DURATION_MINUTES else minutes)
+                onSave(type, name, formatHm(hour, minute), if (type == HabitType.READING) Limits.READING_DURATION_MINUTES else minutes)
             }) { Text(stringResource(R.string.save)) }
         },
         dismissButton = { TextButton(onDismiss) { Text(stringResource(R.string.cancel)) } },
