@@ -1,0 +1,177 @@
+package com.baiest.discipline.service
+
+import com.baiest.discipline.data.AppDatabase
+import com.baiest.discipline.data.HabitSessionEntity
+import com.baiest.discipline.data.HydrationEntity
+import com.baiest.discipline.data.PomodoroEntity
+import com.baiest.discipline.data.tx
+import com.baiest.discipline.domain.HabitType
+import com.baiest.discipline.domain.Limits
+import com.baiest.discipline.domain.PomodoroPhase
+import com.baiest.discipline.domain.ProgressKind
+import com.baiest.discipline.domain.Rules
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+import kotlinx.datetime.Instant
+import kotlin.time.Duration.Companion.minutes
+
+data class DrinkResult(val count: Int, val goal: Int, val pointsEarned: Int, val goalReached: Boolean)
+
+class HabitService(
+    private val db: AppDatabase,
+    private val ledger: Ledger,
+    private val settings: SettingsService,
+    private val clock: AppClock,
+) {
+    private val dao get() = db.habits()
+
+    // ── Hydration ────────────────────────────────────────────────────────────
+
+    /** Emits today's view: the count shows 0 when the stored day is stale (lazy daily reset). */
+    fun observeHydration(): Flow<HydrationEntity> = dao.observeHydration().map { h ->
+        val today = Rules.localDate(clock.now(), clock.zone()).toString()
+        val row = h ?: HydrationEntity()
+        if (row.lastResetDate != today) row.copy(currentCount = 0) else row
+    }
+
+    suspend fun setWaterGoal(goal: Int) {
+        require(goal in 1..50) { "La meta debe estar entre 1 y 50 vasos" }
+        val now = clock.now()
+        db.tx {
+            val h = dao.hydration() ?: HydrationEntity()
+            val s = settings.get()
+            val next = Rules.pushOutOfSleep(
+                now + Rules.hydrationIntervalMinutes(goal).minutes, clock.zone(), s.sleepStartHour, s.sleepEndHour
+            )
+            dao.upsertHydration(h.copy(dailyGoal = goal, nextRemindAt = next.toEpochMilliseconds()))
+        }
+    }
+
+    suspend fun disableWater() {
+        db.tx { dao.hydration()?.let { dao.upsertHydration(it.copy(dailyGoal = 0, nextRemindAt = null)) } }
+    }
+
+    /** +2 XP per glass; +10 bonus once per day when the goal is reached. */
+    suspend fun drink(): DrinkResult {
+        val now = clock.now()
+        val tz = clock.zone()
+        val today = Rules.localDate(now, tz).toString()
+        return db.tx {
+            val h = dao.hydration() ?: HydrationEntity()
+            val s = settings.get()
+            val count = (if (h.lastResetDate == today) h.currentCount else 0) + 1
+            var earned = Limits.WATER_POINTS
+            ledger.award(ProgressKind.WATER, Limits.WATER_POINTS, "Vaso de agua", now)
+            val reached = h.dailyGoal > 0 && count >= h.dailyGoal && h.bonusPaidDate != today
+            if (reached) {
+                ledger.award(ProgressKind.WATER_BONUS, Limits.WATER_GOAL_BONUS, "Meta de hidratación", now)
+                earned += Limits.WATER_GOAL_BONUS
+            }
+            val next = if (h.dailyGoal > 0) Rules.pushOutOfSleep(
+                now + Rules.hydrationIntervalMinutes(h.dailyGoal).minutes, tz, s.sleepStartHour, s.sleepEndHour
+            ).toEpochMilliseconds() else null
+            dao.upsertHydration(
+                h.copy(
+                    currentCount = count, lastResetDate = today, nextRemindAt = next,
+                    bonusPaidDate = if (reached) today else h.bonusPaidDate,
+                )
+            )
+            DrinkResult(count, h.dailyGoal, earned, reached)
+        }
+    }
+
+    suspend fun snoozeWater() {
+        val now = clock.now()
+        db.tx {
+            dao.hydration()?.let { dao.upsertHydration(it.copy(nextRemindAt = (now + Limits.WATER_SNOOZE_MINUTES.minutes).toEpochMilliseconds())) }
+        }
+    }
+
+    // ── Exercise / reading sessions ─────────────────────────────────────────
+
+    fun observeSessions(): Flow<List<HabitSessionEntity>> = dao.observeSessions()
+
+    /** Adds a session, or updates and re-enables an existing one with the same name. */
+    suspend fun upsertSession(type: HabitType, name: String, time: String, durationMinutes: Int) {
+        val clean = name.trim().ifEmpty { "default" }
+        requireNotNull(Rules.parseHHMM(time)) { "Hora inválida, usa HH:MM" }
+        val duration = when (type) {
+            HabitType.READING -> durationMinutes.takeIf { it > 0 } ?: Limits.READING_DURATION_MINUTES
+            HabitType.EXERCISE -> durationMinutes
+        }
+        require(duration in 1..480) { "Duración entre 1 y 480 min" }
+        db.tx {
+            val existing = dao.sessionByName(type.name, clean)
+            if (existing != null) {
+                dao.updateSession(existing.copy(time = time, durationMinutes = duration, enabled = true))
+            } else {
+                dao.insertSession(HabitSessionEntity(type = type.name, name = clean, time = time, durationMinutes = duration))
+            }
+        }
+    }
+
+    suspend fun setSessionEnabled(id: Long, enabled: Boolean) {
+        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(enabled = enabled)) } }
+    }
+
+    suspend fun deleteSession(id: Long) {
+        db.tx { dao.deleteSession(id) }
+    }
+
+    suspend fun startSession(id: Long) {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(startedAt = now, nextRemindAt = null, lastRemindedAt = it.lastRemindedAt ?: now)) } }
+    }
+
+    /** "Hoy no": cancels the follow-up nag and marks the slot as handled for today. No penalty. */
+    suspend fun skipSession(id: Long) {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(nextRemindAt = null, lastRemindedAt = now, startedAt = null)) } }
+    }
+
+    /** Completes a running session immediately (manual finish). Returns points earned. */
+    suspend fun finishSession(id: Long): Int {
+        val now = clock.now()
+        return db.tx {
+            val s = dao.session(id) ?: return@tx 0
+            completeSessionInTx(s, now)
+        }
+    }
+
+    internal suspend fun completeSessionInTx(s: HabitSessionEntity, now: Instant): Int {
+        val type = HabitType.valueOf(s.type)
+        val points = if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS
+        val kind = if (type == HabitType.EXERCISE) ProgressKind.EXERCISE else ProgressKind.READING
+        dao.updateSession(s.copy(startedAt = null, lastCompletedAt = now.toEpochMilliseconds(), nextRemindAt = null))
+        ledger.award(kind, points, "${if (type == HabitType.EXERCISE) "Ejercicio" else "Lectura"}: ${s.name}", now)
+        return points
+    }
+
+    // ── Pomodoro ─────────────────────────────────────────────────────────────
+
+    fun observePomodoro(): Flow<PomodoroEntity?> = dao.observePomodoro()
+
+    /** Creates (or resets) a session; the first block waits for the user to press start. */
+    suspend fun startPomodoro(minutes: Int) {
+        require(minutes >= Limits.POMODORO_FOCUS_MINUTES) { "Mínimo ${Limits.POMODORO_FOCUS_MINUTES} minutos" }
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            dao.clearPomodoro()
+            dao.insertPomodoro(
+                PomodoroEntity(totalBlocks = Rules.pomodoroBlocks(minutes), phase = PomodoroPhase.WAITING.name, phaseStartedAt = now, createdAt = now)
+            )
+        }
+    }
+
+    suspend fun startPomodoroBlock() {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val p = dao.pomodoro() ?: return@tx
+            if (p.phase == PomodoroPhase.WAITING.name) dao.updatePomodoro(p.copy(phase = PomodoroPhase.FOCUS.name, phaseStartedAt = now))
+        }
+    }
+
+    suspend fun abandonPomodoro() {
+        db.tx { dao.clearPomodoro() }
+    }
+}

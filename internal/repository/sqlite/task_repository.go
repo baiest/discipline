@@ -184,9 +184,9 @@ func (r *taskRepository) FindPendingRecurringOverdue(ctx context.Context) ([]*do
 func (r *taskRepository) FindNaggable(ctx context.Context, remindedBefore time.Time, maxNags int, recurringRemindedBefore time.Time) ([]*domain.Task, error) {
 	return r.queryTasks(ctx,
 		`SELECT `+taskColumns+` FROM tasks WHERE status = 'pending' AND reminded_at IS NOT NULL AND (
-			(recurrence = '' AND reminded_at < ? AND nag_count < ?)
+			(recurrence IN ('', 'daily') AND reminded_at < ? AND nag_count < ?)
 			OR
-			(recurrence != '' AND reminded_at < ? AND nag_count < ?)
+			(recurrence IN ('weekly', 'biweekly', 'monthly') AND reminded_at < ? AND nag_count < ?)
 		)`,
 		fmtTime(remindedBefore), maxNags, fmtTime(recurringRemindedBefore), maxNags)
 }
