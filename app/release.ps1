@@ -12,6 +12,7 @@
   6. Asks for confirmation, then creates the release with the APK attached.
 
 .EXAMPLE
+  .elease.cmd -Version 0.1.0      (wrapper that bypasses the execution policy for this run only)
   ./release.ps1 -Version 0.1.0
   ./release.ps1 -Version 0.2.0 -NotesFile notes.md
 #>
@@ -22,6 +23,9 @@ param(
     [string]$Keystore = $(if ($env:DISCIPLINE_KEYSTORE) { $env:DISCIPLINE_KEYSTORE } else { Join-Path $HOME 'keys\discipline-release.jks' }),
     [string]$KeyAlias = $(if ($env:DISCIPLINE_KEY_ALIAS) { $env:DISCIPLINE_KEY_ALIAS } else { 'discipline' }),
     [switch]$SeparateKeyPassword,
+    # Encrypted with Windows DPAPI: only this Windows user on this PC can read it. Outside the repo.
+    [string]$PasswordFile = (Join-Path $HOME 'keys\discipline-release.pass.xml'),
+    [switch]$ForgetPassword,
     [switch]$AllowDirty
 )
 
@@ -71,7 +75,13 @@ if ($branch -ne 'master') { Write-Host "WARNING: building from branch '$branch',
 
 # --- Keystore --------------------------------------------------------------
 if (-not (Test-Path $Keystore)) { Fail "Keystore not found: $Keystore (pass -Keystore)" }
-$storePass = Plain (Read-Host "Keystore password" -AsSecureString)
+if ($ForgetPassword -and (Test-Path $PasswordFile)) { Remove-Item $PasswordFile; Write-Host 'Saved password removed' }
+$savedPass = $false
+if (Test-Path $PasswordFile) {
+    try { $storePass = Plain (Import-Clixml $PasswordFile); $savedPass = $true; Write-Host "Using saved password ($PasswordFile)" }
+    catch { Write-Host 'Saved password unreadable; asking again' -ForegroundColor Yellow }
+}
+if (-not $savedPass) { $storePass = Plain (Read-Host "Keystore password" -AsSecureString) }
 $keyPass = if ($SeparateKeyPassword) { Plain (Read-Host "Key password" -AsSecureString) } else { $storePass }
 
 $env:DISCIPLINE_KEYSTORE = (Resolve-Path $Keystore).Path
@@ -80,7 +90,16 @@ $env:DISCIPLINE_KEYSTORE_PASSWORD = $storePass
 $env:DISCIPLINE_KEY_PASSWORD = $keyPass
 try {
     $ksInfo = & $keytool '-J-Duser.language=en' -list -v -keystore $env:DISCIPLINE_KEYSTORE -alias $KeyAlias -storepass:env DISCIPLINE_KEYSTORE_PASSWORD 2>&1 | Out-String
-    if ($LASTEXITCODE -ne 0) { Fail "Could not open the keystore (wrong password or alias '$KeyAlias')" }
+    if ($LASTEXITCODE -ne 0) {
+        if ($savedPass) { Remove-Item $PasswordFile -ErrorAction SilentlyContinue }
+        Fail "Could not open the keystore (wrong password or alias '$KeyAlias')"
+    }
+    if (-not $savedPass -and -not $SeparateKeyPassword) {
+        if ((Read-Host "Save the password (encrypted for your Windows user) so you don't type it next time? (y/N)") -match '^[yYsS]') {
+            ConvertTo-SecureString $storePass -AsPlainText -Force | Export-Clixml $PasswordFile
+            Write-Host "Saved to $PasswordFile (remove with -ForgetPassword)"
+        }
+    }
     if ($ksInfo -notmatch 'SHA256:\s*([0-9A-Fa-f:]+)') { Fail 'Could not read the keystore certificate fingerprint' }
     $expectedCert = ($Matches[1] -replace ':', '').ToLower()
 
