@@ -6,6 +6,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import com.baiest.discipline.MainActivity
 import com.baiest.discipline.service.Engine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -44,7 +45,8 @@ class AlarmScheduler(
         // "Session done" is always announced (the user asked for it); the rest only with voice reminders on.
         if (speak) {
             val lines = notices.filter { speaker.enabled || it.message is Message.HabitDone }.map { strings.spoken(it.message) }
-            if (lines.isNotEmpty()) speaker.say(lines, force = true)
+            // Background apps are muted, so speak from a short foreground service; inline if refused.
+            if (lines.isNotEmpty() && !SpeechService.start(context, lines)) speaker.say(lines, force = true)
         }
     }
 
@@ -66,7 +68,14 @@ class AlarmScheduler(
         )
         val ms = at.toEpochMilliseconds()
         if (canScheduleExact()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
+            // An "alarm clock" alarm, not a plain exact one: battery savers (Oppo/ColorOS, Xiaomi, Samsung)
+            // defer or drop ordinary alarms while the phone sleeps, but they let user alarms ring.
+            // Side effect: the system shows the next reminder time as the "next alarm".
+            val show = PendingIntent.getActivity(
+                context, REQUEST_CODE, Intent(context, MainActivity::class.java),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+            )
+            alarms.setAlarmClock(AlarmManager.AlarmClockInfo(ms, show), pi)
         } else {
             // Without the exact-alarm grant reminders may arrive a few minutes late, but they still arrive.
             alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, ms, pi)
