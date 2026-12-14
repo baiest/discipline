@@ -24,7 +24,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -81,6 +80,7 @@ import org.koin.compose.koinInject
 fun HabitsScreen(
     snackbar: SnackbarHostState,
     onOpenPomodoro: () -> Unit,
+    onOpenSession: (Long) -> Unit,
     vm: HabitsViewModel = koinViewModel(),
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
@@ -114,7 +114,7 @@ fun HabitsScreen(
                 }
             }
         }
-        items(state.sessions, key = { it.id }) { s -> SessionCard(s, state.now.toEpochMilliseconds(), vm, onEdit = { editing = s }) }
+        items(state.sessions, key = { it.id }) { s -> SessionCard(s, state.now.toEpochMilliseconds(), vm, onEdit = { editing = s }, onOpen = { onOpenSession(s.id) }) }
     }
 
     if (adding) SessionDialog(null, onDismiss = { adding = false }, onSave = { t, n, time, m -> vm.saveSession(t, n, time, m); adding = false })
@@ -208,7 +208,14 @@ private fun PomodoroCard(state: HabitsState, onOpen: () -> Unit, vm: HabitsViewM
 }
 
 @Composable
-private fun SessionCard(s: HabitSessionEntity, nowMs: Long, vm: HabitsViewModel, onEdit: () -> Unit, strings: Strings = koinInject()) {
+private fun SessionCard(
+    s: HabitSessionEntity,
+    nowMs: Long,
+    vm: HabitsViewModel,
+    onEdit: () -> Unit,
+    onOpen: () -> Unit,
+    strings: Strings = koinInject(),
+) {
     val type = HabitType.valueOf(s.type)
     val tint = if (type == HabitType.EXERCISE) Quest.Exercise else Quest.Reading
     val todayStart = remember(nowMs / 60_000) {
@@ -217,7 +224,8 @@ private fun SessionCard(s: HabitSessionEntity, nowMs: Long, vm: HabitsViewModel,
     }
     val doneToday = (s.lastCompletedAt ?: 0) >= todayStart
     val running = s.startedAt != null
-    QuestCard(onClick = onEdit) {
+    // A running session opens its countdown; otherwise the card edits the session.
+    QuestCard(onClick = if (s.startedAt != null) onOpen else onEdit) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             EmojiBadge(if (type == HabitType.EXERCISE) "🏃" else "📖", tint)
             Spacer(Modifier.width(14.dp))
@@ -237,14 +245,16 @@ private fun SessionCard(s: HabitSessionEntity, nowMs: Long, vm: HabitsViewModel,
                     val left = ((s.startedAt!! + s.durationMinutes * 60_000L - nowMs) / 60_000L).coerceAtLeast(0)
                     Pill(stringResource(R.string.session_running, left), tint, tint.copy(alpha = 0.15f))
                     Spacer(Modifier.weight(1f))
-                    FilledTonalButton(onClick = { vm.finish(s) }) { Text(stringResource(R.string.session_finish)) }
+                    Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
+                        Text(stringResource(R.string.session_open_timer))
+                    }
                 }
                 doneToday -> {
                     Pill(stringResource(R.string.session_done_today), Quest.Success, Quest.SuccessBg)
                     Spacer(Modifier.weight(1f))
                 }
                 else -> {
-                    Button(onClick = { vm.start(s) }, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
+                    Button(onClick = { vm.start(s, onOpen) }, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
                         Text(stringResource(R.string.action_start))
                     }
                     TextButton(onClick = { vm.skip(s) }) { Text(stringResource(R.string.action_skip_today), color = Quest.TextMuted) }

@@ -40,6 +40,7 @@ import com.baiest.discipline.service.StatsService
 import com.baiest.discipline.ui.components.QuestTopBar
 import com.baiest.discipline.ui.habits.HabitsScreen
 import com.baiest.discipline.ui.pomodoro.PomodoroScreen
+import com.baiest.discipline.ui.habits.SessionTimerScreen
 import com.baiest.discipline.ui.progress.ProgressScreen
 import com.baiest.discipline.ui.settings.SettingsScreen
 import com.baiest.discipline.ui.theme.Quest
@@ -55,6 +56,7 @@ private enum class Tab(val route: String, val label: Int, val icon: ImageVector)
 }
 
 private const val ROUTE_POMODORO = "pomodoro"
+private const val ROUTE_SESSION = "session/{id}"
 
 @Composable
 fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsService = koinInject()) {
@@ -64,6 +66,8 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
     val route = backStack?.destination?.route
     val streak by remember { stats.observeSummary() }.collectAsState(initial = null)
     val profile by settings.settings.collectAsState(initial = Settings())
+    // Timers (session countdown) take the whole screen: no top bar or tabs.
+    val fullScreen = route == ROUTE_SESSION
 
     fun go(r: String) = nav.navigate(r) {
         popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -80,14 +84,14 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
             }
         },
         topBar = {
-            Column(Modifier.statusBarsPadding()) {
+            if (!fullScreen) Column(Modifier.statusBarsPadding()) {
                 QuestTopBar(streak?.streak ?: 0, initial = profile.name.take(1).uppercase())
             }
         },
         bottomBar = {
-            NavigationBar(containerColor = Quest.Surface) {
+            if (!fullScreen) NavigationBar(containerColor = Quest.Surface) {
                 Tab.entries.forEach { tab ->
-                    val selected = route == tab.route || (tab == Tab.HABITS && route == ROUTE_POMODORO)
+                    val selected = route == tab.route || (tab == Tab.HABITS && (route == ROUTE_POMODORO || route == ROUTE_SESSION))
                     NavigationBarItem(
                         selected = selected,
                         onClick = { go(tab.route) },
@@ -104,10 +108,20 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
     ) { padding ->
         NavHost(nav, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize().padding(padding)) {
             composable(Tab.TODAY.route) { TodayScreen(snackbar, onOpenHabits = { go(Tab.HABITS.route) }) }
-            composable(Tab.HABITS.route) { HabitsScreen(snackbar, onOpenPomodoro = { nav.navigate(ROUTE_POMODORO) { launchSingleTop = true } }) }
+            composable(Tab.HABITS.route) {
+                HabitsScreen(
+                    snackbar,
+                    onOpenPomodoro = { nav.navigate(ROUTE_POMODORO) { launchSingleTop = true } },
+                    onOpenSession = { id -> nav.navigate("session/$id") { launchSingleTop = true } },
+                )
+            }
             composable(Tab.PROGRESS.route) { ProgressScreen() }
             composable(Tab.SETTINGS.route) { SettingsScreen() }
             composable(ROUTE_POMODORO) { PomodoroScreen(onClose = { nav.popBackStack() }) }
+            composable(ROUTE_SESSION) { entry ->
+                val id = entry.arguments?.getString("id")?.toLongOrNull() ?: return@composable
+                SessionTimerScreen(id, onClose = { nav.popBackStack() })
+            }
         }
     }
     UpdateDialog()

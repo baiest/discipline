@@ -10,6 +10,7 @@ import com.baiest.discipline.service.Engine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.baiest.discipline.i18n.Strings
+import com.baiest.discipline.domain.Message
 import kotlinx.datetime.Instant
 
 /**
@@ -40,7 +41,11 @@ class AlarmScheduler(
             produced
         }
         // Outside the lock: speech takes seconds and must not hold up other ticks.
-        if (speak && notices.isNotEmpty()) speaker.say(notices.map { strings.spoken(it.message) })
+        // "Session done" is always announced (the user asked for it); the rest only with voice reminders on.
+        if (speak) {
+            val lines = notices.filter { speaker.enabled || it.message is Message.HabitDone }.map { strings.spoken(it.message) }
+            if (lines.isNotEmpty()) speaker.say(lines, force = true)
+        }
     }
 
     /** Re-arms the alarm without running jobs (used after plain data edits). */

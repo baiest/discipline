@@ -69,7 +69,6 @@
     <string name="feedback_snoozed_title">⏰ Pospuesta</string>
     <string name="feedback_snoozed_body">Te recuerdo en %1$d minutos</string>
     <string name="snack_session_deleted">Sesión eliminada</string>
-    <string name="snack_session_started">▶ Sesión en marcha</string>
     <string name="snack_session_finished">+%1$d XP · ¡Sesión completada!</string>
     <string name="snack_session_skipped">Hoy no: sesión saltada</string>
     <string name="feedback_water_title">💧 ¡Bien hidratado!</string>
@@ -280,7 +279,6 @@
     <string name="sessions_empty">Programa una sesión de ejercicio o lectura y te aviso a la hora.</string>
     <string name="session_meta">⏰ %1$s · %2$d min</string>
     <string name="session_running">En curso · faltan %1$d min</string>
-    <string name="session_finish">Terminar</string>
     <string name="session_done_today">✅ Hecho hoy</string>
     <string name="session_name_hint">Nombre (ej: mañana, gimnasio)</string>
     <string name="reading_fixed">La lectura dura %1$d minutos</string>
@@ -444,7 +442,7 @@
     <string name="speech_water">Es hora de tomar agua. Vas por el vaso %1$d de %2$d.</string>
     <string name="speech_exercise">Es hora de ejercitar: %1$s, %2$d minutos.</string>
     <string name="speech_reading">Es hora de leer: %1$s, %2$d minutos.</string>
-    <string name="speech_habit_done">¡Sesión completada! Ganaste %1$d puntos.</string>
+    <string name="speech_habit_done">¡Terminaste! %2$d minutos de %1$s completados. Ganaste %3$d puntos.</string>
     <string name="speech_pomodoro_break">Buen bloque. Tómate %1$d minutos de descanso.</string>
     <string name="speech_pomodoro_next">Se acabó el descanso. Vamos con el bloque %1$d.</string>
     <string name="speech_pomodoro_done">¡Pomodoro completado! Ganaste %1$d puntos.</string>
@@ -456,4 +454,18 @@
     <string name="voice_muted">El teléfono está en silencio o en No molestar</string>
     <string name="voice_missing">Falta la voz en español en el teléfono</string>
     <string name="voice_install">Instalar</string>
+
+    <!-- Full-screen session timer -->
+    <string name="session_open_timer">⏱️ Ver tiempo</string>
+    <string name="timer_running_badge">● En marcha</string>
+    <string name="timer_done_badge">✅ Terminada</string>
+    <string name="timer_left">restantes</string>
+    <string name="timer_elapsed">Llevas %1$d de %2$d min</string>
+    <string name="timer_hint">La pantalla queda encendida. Si sales, la sesión sigue y te aviso con voz al terminar.</string>
+    <string name="timer_finish_now">Terminar ya</string>
+    <string name="timer_minimize">Seguir en segundo plano</string>
+    <string name="timer_cancel">Cancelar sesión</string>
+    <string name="timer_done_title">¡Sesión completada!</string>
+    <string name="timer_reward">+%1$d XP</string>
+    <string name="timer_back">Volver</string>
 </resources>
