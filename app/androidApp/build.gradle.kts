@@ -41,7 +41,9 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
-            signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // No debug-key fallback: without the keystore the APK comes out unsigned (and uninstallable)
+            // instead of silently signed with a key phones can't update from. Use release.ps1.
+            signingConfig = signingConfigs.findByName("release")
         }
         debug {
             applicationIdSuffix = ".debug"
