@@ -468,6 +468,11 @@
     <string name="timer_done_title">¡Sesión completada!</string>
     <string name="timer_reward">+%1$d XP</string>
     <string name="timer_back">Volver</string>
+    <string name="timer_ready_badge">⏱️ Lista para empezar</string>
+    <string name="timer_minutes">minutos</string>
+    <string name="timer_reward_on_finish">+%1$d XP al terminar</string>
+    <string name="timer_ready_hint">Cuando estés listo, dale a empezar. Te aviso con voz al terminar.</string>
+    <string name="timer_start">▶ Empezar</string>
 
     <!-- Theme -->
     <string name="theme">Tema</string>

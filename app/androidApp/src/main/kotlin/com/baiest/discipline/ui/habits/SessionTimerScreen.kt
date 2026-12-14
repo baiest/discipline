@@ -74,6 +74,9 @@ class SessionTimerViewModel(private val habits: HabitService, private val schedu
 
     fun bind(sessionId: Long) { this.sessionId = sessionId; id.value = sessionId }
 
+    /** Starts the countdown (the screen opens ready, like the pomodoro's first block). */
+    fun start() = viewModelScope.launch { habits.startSession(sessionId); scheduler.reschedule() }
+
     /** Ends now with the reward (same as "Terminar" on the card). */
     fun finishNow() = viewModelScope.launch { habits.finishSession(sessionId); scheduler.reschedule() }
 
@@ -93,9 +96,10 @@ class SessionTimerViewModel(private val habits: HabitService, private val schedu
 }
 
 /**
- * Full-screen countdown for an exercise/reading session: a big ring with the time left, how long it has
- * been going, and buttons to finish early or cancel. Keeps the screen on while it is open. Leaving the
- * screen does not stop the session: the alarm still completes it and announces it.
+ * Full-screen countdown for an exercise/reading session. Like the pomodoro it opens *ready* (full
+ * duration, "Empezar" button) and only counts down once started; then it shows the time left, how long it
+ * has been going, and buttons to finish early or cancel. Keeps the screen on while it is open. Leaving
+ * the screen does not stop a running session: the alarm still completes it and announces it.
  */
 @Composable
 fun SessionTimerScreen(
@@ -118,7 +122,6 @@ fun SessionTimerScreen(
     var sawRunning by remember { mutableStateOf(false) }
     if (state.running) sawRunning = true
     LaunchedEffect(state.loaded, s == null) { if (state.loaded && s == null) onClose() }
-    LaunchedEffect(state.loaded, state.running, sawRunning) { if (state.loaded && s != null && !state.running && !sawRunning) onClose() }
     val reachedZero = state.running && state.remainingMs == 0L
     LaunchedEffect(reachedZero) { if (reachedZero) vm.elapsed() }
     if (s == null) return
@@ -127,6 +130,7 @@ fun SessionTimerScreen(
     val tint = if (type == HabitType.EXERCISE) Quest.Exercise else Quest.Reading
     val points = if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS
     val done = !state.running && sawRunning
+    val ready = !state.running && !sawRunning
 
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
@@ -134,7 +138,13 @@ fun SessionTimerScreen(
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
         Pill(
-            stringResource(if (done) R.string.timer_done_badge else R.string.timer_running_badge),
+            stringResource(
+                when {
+                    done -> R.string.timer_done_badge
+                    ready -> R.string.timer_ready_badge
+                    else -> R.string.timer_running_badge
+                },
+            ),
             if (done) Quest.Success else tint,
             (if (done) Quest.Success else tint).copy(alpha = 0.15f),
         )
@@ -150,12 +160,18 @@ fun SessionTimerScreen(
                 } else {
                     val sec = (state.remainingMs + 999) / 1000
                     Text("%02d:%02d".format(sec / 60, sec % 60), fontSize = 68.sp, fontWeight = FontWeight.Black)
-                    Text(stringResource(R.string.timer_left), color = Quest.TextMuted)
+                    Text(stringResource(if (ready) R.string.timer_minutes else R.string.timer_left), color = Quest.TextMuted)
                 }
             }
         }
 
-        if (done) {
+        if (ready) {
+            Pill(stringResource(R.string.timer_reward_on_finish, points), Quest.XpLight, Quest.Surface)
+            Text(stringResource(R.string.timer_ready_hint), color = Quest.TextMuted, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            BigButton(stringResource(R.string.timer_start), tint) { vm.start() }
+            TextButton(onClick = onClose) { Text(stringResource(R.string.timer_back), style = MaterialTheme.typography.titleMedium) }
+        } else if (done) {
             Text(stringResource(R.string.timer_done_title), style = MaterialTheme.typography.headlineSmall)
             Pill(stringResource(R.string.timer_reward, points), Quest.XpLight, Quest.Surface)
             Spacer(Modifier.height(8.dp))
