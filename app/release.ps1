@@ -12,7 +12,7 @@
   6. Asks for confirmation, then creates the release with the APK attached.
 
 .EXAMPLE
-  .elease.cmd -Version 0.1.0      (wrapper that bypasses the execution policy for this run only)
+  .\release.cmd -Version 0.1.0      (wrapper that bypasses the execution policy for this run only)
   ./release.ps1 -Version 0.1.0
   ./release.ps1 -Version 0.2.0 -NotesFile notes.md
 #>

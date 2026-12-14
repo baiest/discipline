@@ -58,7 +58,7 @@ The app updates itself from this repo's GitHub Releases (`update/Updater.kt`):
 - Before installing it verifies that the APK has the same package name and the version code the tag promises. Android itself rejects an APK signed with a different key.
 - The first time, Android asks to allow "install unknown apps" for Discipline. Play Protect may also suggest scanning the app.
 
-Publishing a release: run `.elease.cmd -Version 0.2.0` from `app/`. The first time it asks for the keystore password and offers to save it encrypted with Windows DPAPI (`~\keys\discipline-release.pass.xml`, readable only by your Windows user on that PC; `-ForgetPassword` deletes it). It checks the version is higher than the last release, builds from scratch with your keystore (asks for the password), verifies the APK is signed with that keystore and has the right version, and after you confirm creates the GitHub release with the APK. Optional: `-Notes "..."` or `-NotesFile notes.md` (the changelog shown in the app), `-Keystore path`, `-KeyAlias name`.
+Publishing a release: run `.\release.cmd -Version 0.2.0` from `app/`. The first time it asks for the keystore password and offers to save it encrypted with Windows DPAPI (`~\keys\discipline-release.pass.xml`, readable only by your Windows user on that PC; `-ForgetPassword` deletes it). It checks the version is higher than the last release, builds from scratch with your keystore (asks for the password), verifies the APK is signed with that keystore and has the right version, and after you confirm creates the GitHub release with the APK. Optional: `-Notes "..."` or `-NotesFile notes.md` (the changelog shown in the app), `-Keystore path`, `-KeyAlias name`.
 
 What the script does, by hand:
 
