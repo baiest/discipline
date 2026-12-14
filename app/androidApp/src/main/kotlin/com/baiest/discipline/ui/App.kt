@@ -41,6 +41,7 @@ import com.baiest.discipline.ui.components.QuestTopBar
 import com.baiest.discipline.ui.habits.HabitsScreen
 import com.baiest.discipline.ui.pomodoro.PomodoroScreen
 import com.baiest.discipline.ui.habits.SessionTimerScreen
+import com.baiest.discipline.ui.task.AllTasksScreen
 import com.baiest.discipline.ui.progress.ProgressScreen
 import com.baiest.discipline.ui.settings.SettingsScreen
 import com.baiest.discipline.ui.theme.Quest
@@ -57,6 +58,7 @@ private enum class Tab(val route: String, val label: Int, val icon: ImageVector)
 
 private const val ROUTE_POMODORO = "pomodoro"
 private const val ROUTE_SESSION = "session/{id}"
+private const val ROUTE_ALL_TASKS = "tasks"
 
 @Composable
 fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsService = koinInject()) {
@@ -91,7 +93,9 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
         bottomBar = {
             if (!fullScreen) NavigationBar(containerColor = Quest.Surface) {
                 Tab.entries.forEach { tab ->
-                    val selected = route == tab.route || (tab == Tab.HABITS && (route == ROUTE_POMODORO || route == ROUTE_SESSION))
+                    val selected = route == tab.route ||
+                        (tab == Tab.HABITS && (route == ROUTE_POMODORO || route == ROUTE_SESSION)) ||
+                        (tab == Tab.TODAY && route == ROUTE_ALL_TASKS)
                     NavigationBarItem(
                         selected = selected,
                         onClick = { go(tab.route) },
@@ -107,7 +111,14 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
         },
     ) { padding ->
         NavHost(nav, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize().padding(padding)) {
-            composable(Tab.TODAY.route) { TodayScreen(snackbar, onOpenHabits = { go(Tab.HABITS.route) }) }
+            composable(Tab.TODAY.route) {
+                TodayScreen(
+                    snackbar,
+                    onOpenHabits = { go(Tab.HABITS.route) },
+                    onOpenAllTasks = { nav.navigate(ROUTE_ALL_TASKS) { launchSingleTop = true } },
+                )
+            }
+            composable(ROUTE_ALL_TASKS) { AllTasksScreen(snackbar, onClose = { nav.popBackStack() }) }
             composable(Tab.HABITS.route) {
                 HabitsScreen(
                     snackbar,

@@ -468,4 +468,24 @@
     <string name="timer_done_title">¡Sesión completada!</string>
     <string name="timer_reward">+%1$d XP</string>
     <string name="timer_back">Volver</string>
+
+    <!-- Theme -->
+    <string name="theme">Tema</string>
+    <string name="theme_desc">Claro, oscuro o como el teléfono</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+
+    <!-- All missions -->
+    <string name="see_all_tasks">Ver todas →</string>
+    <string name="all_tasks_title">Todas las misiones</string>
+    <string name="all_tasks_subtitle">Lo que tienes programado. Toca una para editarla.</string>
+    <string name="all_tasks_empty">No tienes misiones pendientes.</string>
+    <string name="group_overdue">Atrasadas</string>
+    <string name="group_today">Hoy</string>
+    <string name="group_tomorrow">Mañana</string>
+    <string name="group_week">Próximos 7 días</string>
+    <string name="group_later">Más adelante</string>
+    <string name="group_no_date">Sin fecha</string>
+    <string name="back">Atrás</string>
 </resources>

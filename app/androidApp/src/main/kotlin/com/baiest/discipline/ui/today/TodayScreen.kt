@@ -35,6 +35,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -84,6 +85,7 @@ import org.koin.compose.koinInject
 fun TodayScreen(
     snackbar: SnackbarHostState,
     onOpenHabits: () -> Unit,
+    onOpenAllTasks: () -> Unit,
     vm: TodayViewModel = koinViewModel(),
     strings: Strings = koinInject(),
 ) {
@@ -134,7 +136,7 @@ fun TodayScreen(
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.today_tasks), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
-                    Pill(pluralStringResource(R.plurals.missions_count, state.tasks.size, state.tasks.size), Quest.TextMuted, Quest.SurfaceHigh)
+                    TextButton(onClick = onOpenAllTasks) { Text(stringResource(R.string.see_all_tasks), style = MaterialTheme.typography.titleMedium) }
                 }
             }
             if (state.loaded && state.tasks.isEmpty()) {

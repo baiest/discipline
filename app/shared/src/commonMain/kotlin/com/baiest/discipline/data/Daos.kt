@@ -34,6 +34,10 @@ interface TaskDao {
     )
     suspend fun openForDay(startOfDay: Long, endOfDay: Long): List<TaskEntity>
 
+    /** Every open task (any date, or none), soonest first; no-date tasks last. Backs the "all missions" list. */
+    @Query("SELECT * FROM tasks WHERE status IN ('PENDING','OVERDUE') ORDER BY dueAt IS NULL, dueAt ASC, id ASC")
+    fun observeAllOpen(): Flow<List<TaskEntity>>
+
     /** Tasks completed today (shown struck-through in the Today list). */
     @Query("SELECT * FROM tasks WHERE status = 'DONE' AND completedAt >= :startOfDay AND completedAt < :endOfDay ORDER BY completedAt DESC")
     fun observeDoneBetween(startOfDay: Long, endOfDay: Long): Flow<List<TaskEntity>>

@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +55,8 @@ import com.baiest.discipline.domain.Settings
 import com.baiest.discipline.reminders.AlarmScheduler
 import com.baiest.discipline.service.SettingsService
 import com.baiest.discipline.ui.components.ChoiceChip
+import com.baiest.discipline.ui.theme.ThemeMode
+import com.baiest.discipline.ui.theme.ThemePrefs
 import com.baiest.discipline.ui.components.ListRow
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
@@ -95,6 +98,7 @@ fun SettingsScreen(
     scheduler: AlarmScheduler = koinInject(),
     updater: Updater = koinInject(),
     speaker: Speaker = koinInject(),
+    themePrefs: ThemePrefs = koinInject(),
     strings: Strings = koinInject(),
 ) {
     val scope = rememberCoroutineScope()
@@ -199,6 +203,13 @@ fun SettingsScreen(
         }
         item {
             Group(stringResource(R.string.section_app)) {
+                val mode by themePrefs.mode.collectAsStateWithLifecycle()
+                ListRow("🎨", Quest.Xp, stringResource(R.string.theme), stringResource(R.string.theme_desc)) { }
+                Row(Modifier.padding(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(ThemeMode.SYSTEM to R.string.theme_system, ThemeMode.LIGHT to R.string.theme_light, ThemeMode.DARK to R.string.theme_dark)
+                        .forEach { (m, label) -> ChoiceChip(stringResource(label), mode == m, Modifier.weight(1f)) { themePrefs.set(m) } }
+                }
+                HorizontalDivider(color = Quest.Outline)
                 ListRow("🚀", Quest.Xp, stringResource(R.string.check_updates), stringResource(R.string.check_updates_desc), onClick = { updater.check() }) {
                     when (val s = update) {
                         UpdateState.Checking -> Pill(stringResource(R.string.update_checking), Quest.TextMuted, Quest.SurfaceHigh)
