@@ -488,4 +488,7 @@
     <string name="group_later">Más adelante</string>
     <string name="group_no_date">Sin fecha</string>
     <string name="back">Atrás</string>
+    <string name="speech_notification">🔊 Leyendo el aviso…</string>
+    <!-- Voice used for spoken reminders (the app text is Spanish). Not UI text. -->
+    <string name="speech_locale" translatable="false">es-US</string>
 </resources>

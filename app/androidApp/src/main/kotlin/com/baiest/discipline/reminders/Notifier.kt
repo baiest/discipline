@@ -56,6 +56,17 @@ class Notifier(private val context: Context, private val strings: Strings) {
         post(idFor(n.key), b)
     }
 
+    /** Silent notification shown while [SpeechService] reads a reminder aloud. */
+    fun speaking(): android.app.Notification =
+        NotificationCompat.Builder(context, CH_FEEDBACK)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(XP_PURPLE)
+            .setContentTitle(context.getString(R.string.speech_notification))
+            .setContentIntent(openApp())
+            .setSilent(true)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+
     /** Short-lived confirmation that replaces the reminder ("✅ +10 XP"). */
     fun feedback(key: String, title: String, body: String) {
         val b = NotificationCompat.Builder(context, CH_FEEDBACK)
@@ -138,6 +149,7 @@ class Notifier(private val context: Context, private val strings: Strings) {
         const val CH_HABITS = "habits"
         const val CH_DIGEST = "digest"
         const val CH_FEEDBACK = "feedback"
+        const val SPEAKING_ID = 0x5E7C4
         private const val XP_PURPLE = 0xFF7C4DFF.toInt()
         private const val SUCCESS_GREEN = 0xFF22C55E.toInt()
         private const val FEEDBACK_TIMEOUT_MS = 4_000L

@@ -44,7 +44,8 @@ class AlarmScheduler(
         // "Session done" is always announced (the user asked for it); the rest only with voice reminders on.
         if (speak) {
             val lines = notices.filter { speaker.enabled || it.message is Message.HabitDone }.map { strings.spoken(it.message) }
-            if (lines.isNotEmpty()) speaker.say(lines, force = true)
+            // Background apps are muted, so speak from a short foreground service; inline if refused.
+            if (lines.isNotEmpty() && !SpeechService.start(context, lines)) speaker.say(lines, force = true)
         }
     }
 
