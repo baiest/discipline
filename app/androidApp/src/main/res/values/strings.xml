@@ -488,6 +488,9 @@
     <string name="group_later">Más adelante</string>
     <string name="group_no_date">Sin fecha</string>
     <string name="back">Atrás</string>
+    <string name="perm_oem">Actividad en segundo plano</string>
+    <string name="perm_oem_desc">En tu teléfono: Uso de batería → permite actividad en segundo plano e inicio automático, para que los avisos suenen con la pantalla apagada</string>
+    <string name="open">Abrir</string>
     <string name="speech_notification">🔊 Leyendo el aviso…</string>
     <!-- Voice used for spoken reminders (the app text is Spanish). Not UI text. -->
     <string name="speech_locale" translatable="false">es-US</string>

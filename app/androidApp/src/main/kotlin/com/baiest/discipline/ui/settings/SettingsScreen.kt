@@ -197,7 +197,17 @@ fun SettingsScreen(
                 }
                 HorizontalDivider(color = Quest.Outline)
                 PermissionRow("🔋", stringResource(R.string.perm_battery), stringResource(R.string.perm_battery_desc), permissions.batteryUnrestricted) {
-                    context.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+                    // Direct "allow?" dialog for this app; the generic list as a fallback.
+                    runCatching {
+                        context.startActivity(Intent(AndroidSettings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}")))
+                    }.onFailure { context.startActivity(Intent(AndroidSettings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+                }
+                if (Build.MANUFACTURER.lowercase() in AGGRESSIVE_OEMS) {
+                    // These phones also need "background activity" / "auto launch" on, which no API can check or set.
+                    HorizontalDivider(color = Quest.Outline)
+                    ListRow("📱", Quest.Streak, stringResource(R.string.perm_oem), stringResource(R.string.perm_oem_desc), onClick = {
+                        context.startActivity(Intent(AndroidSettings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}")))
+                    }) { Pill(stringResource(R.string.open), Quest.Night, Quest.Streak) }
                 }
             }
         }
@@ -266,6 +276,9 @@ private fun Group(title: String, content: @Composable () -> Unit) {
         QuestCard { content() }
     }
 }
+
+/** Brands whose battery savers stop reminders unless background activity is allowed by hand. */
+private val AGGRESSIVE_OEMS = setOf("oppo", "realme", "oneplus", "xiaomi", "redmi", "poco", "vivo", "huawei", "honor")
 
 @Composable
 private fun PermissionRow(emoji: String, title: String, subtitle: String, granted: Boolean, onFix: () -> Unit) {
