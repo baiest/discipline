@@ -128,8 +128,7 @@ fun TodayScreen(
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 120.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item { GreetingCard(state) }
-            item { StreakCard(state.summary?.streak ?: 0) }
+            item { Greeting(state) }
             item { DailyMissionCard(state) }
             if (state.hasQuickHabits) item { QuickHabits(state, onDrink = vm::drink, onOpenHabits = onOpenHabits) }
             item {
@@ -162,45 +161,16 @@ fun TodayScreen(
 }
 
 @Composable
-private fun GreetingCard(state: TodayState) {
+private fun Greeting(state: TodayState) {
     val hour = remember { Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour }
     val greeting = stringResource(
         when (hour) { in 5..11 -> R.string.greeting_morning; in 12..18 -> R.string.greeting_afternoon; else -> R.string.greeting_evening },
         state.settings.name.ifBlank { stringResource(R.string.default_player_name) },
     )
-    val level = state.summary?.level
-    QuestCard(background = Quest.Surface) {
-        Row(verticalAlignment = Alignment.Top) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.greeting_kicker), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
-                Text(greeting, style = MaterialTheme.typography.headlineMedium)
-            }
-            Pill(stringResource(R.string.level_chip, level?.level ?: 1), Quest.Night, Quest.XpLight)
-        }
-        Spacer(Modifier.height(16.dp))
-        Row {
-            Text(stringResource(R.string.level_progress), color = Quest.XpLight, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.xp_of, level?.xpInLevel ?: 0, level?.xpForNext ?: 100), style = MaterialTheme.typography.labelLarge)
-        }
-        Spacer(Modifier.height(10.dp))
-        XpBar(level?.progress ?: 0f)
-    }
-}
-
-@Composable
-private fun StreakCard(streak: Int) {
-    QuestCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(56.dp).clip(MaterialTheme.shapes.small).background(Quest.StreakBg), contentAlignment = Alignment.Center) {
-                Text("🔥", fontSize = 28.sp)
-            }
-            Spacer(Modifier.width(16.dp))
-            Column(Modifier.weight(1f)) {
-                Text(pluralStringResource(R.plurals.days_count, streak, streak), style = MaterialTheme.typography.headlineMedium)
-                Text(stringResource(if (streak > 0) R.string.streak_subtitle else R.string.streak_subtitle_zero), color = Quest.TextMuted)
-            }
-            if (streak > 0) Pill(stringResource(R.string.streak_cheer), Quest.Night, Quest.Streak)
-        }
+    // Plain header: level lives in Progreso and the streak in the top bar.
+    Column(Modifier.padding(horizontal = 4.dp)) {
+        Text(greeting, style = MaterialTheme.typography.headlineMedium)
+        Text(stringResource(R.string.greeting_kicker), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -224,14 +194,6 @@ private fun DailyMissionCard(state: TodayState) {
                     else -> pluralStringResource(R.plurals.daily_progress, state.remaining, state.remaining)
                 }
                 Text(headline, style = MaterialTheme.typography.titleLarge)
-                if (state.total > 0) {
-                    val chestOpen = state.remaining == 0
-                    Pill(
-                        stringResource(if (chestOpen) R.string.chest_opened else R.string.chest_bonus),
-                        if (chestOpen) Quest.Success else Quest.Streak,
-                        if (chestOpen) Quest.SuccessBg else Quest.StreakBg,
-                    )
-                }
             }
             Spacer(Modifier.width(12.dp))
             ProgressRing(state.progress, Quest.Success) {
@@ -348,7 +310,7 @@ private fun XpBurst(event: TodayEvent.Completed?, onDone: () -> Unit, modifier: 
             Modifier.padding(bottom = (rise.value * 120).dp).alpha(1f - rise.value * 0.6f),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            if (e.chest) Text("🎁", fontSize = 64.sp)
+            if (e.chest) Text("🏆", fontSize = 64.sp)
             Text(
                 stringResource(R.string.xp_reward, e.points),
                 fontSize = 44.sp, fontWeight = FontWeight.Black,

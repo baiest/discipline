@@ -4,7 +4,8 @@ import android.text.format.DateFormat
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.foundation.layout.offset
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import java.text.DateFormatSymbols
@@ -77,14 +78,16 @@ fun TimeWheel(
     LaunchedEffect(Unit) { if (snappedMinute != minute || !showMinutes) emit(hour, if (showMinutes) snappedMinute else 0) }
 
     Box(modifier.fillMaxWidth().height(RowHeight * VISIBLE), contentAlignment = Alignment.Center) {
-        val band = RoundedCornerShape(16.dp)
-        Box(
-            Modifier.fillMaxWidth().height(RowHeight).padding(horizontal = 24.dp)
-                .background(Quest.SurfaceHigh, band)
-                .border(1.5.dp, Quest.Xp.copy(alpha = 0.7f), band),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Wheel(hours, shownHour) { v ->
+        // The band hugs the wheels (hours, minutes and a. m./p. m.) so every selected value sits inside it.
+        Box {
+            val band = RoundedCornerShape(16.dp)
+            Box(
+                Modifier.matchParentSize().padding(vertical = RowHeight * HALF)
+                    .background(Quest.SurfaceHigh, band)
+                    .border(1.5.dp, Quest.Xp.copy(alpha = 0.7f), band),
+            )
+        Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Wheel(hours, shownHour, pad = use24h) { v ->
                 val h = if (use24h) v else (v % 12) + if (current.first >= 12) 12 else 0
                 emit(h, if (showMinutes) current.second else 0)
             }
@@ -93,12 +96,12 @@ fun TimeWheel(
                 Wheel(minutes, snappedMinute) { emit(current.first, it) }
             }
             if (!use24h) {
-                Spacer(Modifier.width(8.dp))
                 AmPm(pm) { wantPm ->
                     val h = current.first
                     if (wantPm != (h >= 12)) emit(if (wantPm) h + 12 else h - 12, if (showMinutes) current.second else 0)
                 }
             }
+        }
         }
         // Fade the rows above and below the band into the dialog background.
         Box(
@@ -112,29 +115,37 @@ fun TimeWheel(
     }
 }
 
-/** a. m. / p. m. switch, labels from the device locale. */
+/**
+ * a. m. / p. m. as a two-row mini wheel: the chosen one slides into the centre row (inside the band),
+ * the other sits just above or below it. Tap either to switch. Labels come from the device locale.
+ */
 @Composable
 private fun AmPm(pm: Boolean, onChange: (Boolean) -> Unit) {
     val labels = remember { DateFormatSymbols.getInstance().amPmStrings }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        listOf(false, true).forEach { isPm ->
-            val selected = isPm == pm
-            Text(
-                labels[if (isPm) 1 else 0],
-                fontSize = 18.sp,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) Quest.Text else Quest.TextMuted,
-                modifier = Modifier.clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) Quest.Xp.copy(alpha = 0.35f) else Color.Transparent)
-                    .clickable { onChange(isPm) }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
-            )
+    val shift by animateDpAsState(if (pm) -RowHeight / 2 else RowHeight / 2, label = "ampm")
+    Box(Modifier.width(76.dp).height(RowHeight * VISIBLE), contentAlignment = Alignment.Center) {
+        Column(Modifier.offset(y = shift)) {
+            listOf(false, true).forEach { isPm ->
+                val selected = isPm == pm
+                Box(
+                    Modifier.height(RowHeight).fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { onChange(isPm) },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        labels[if (isPm) 1 else 0],
+                        fontSize = if (selected) 20.sp else 16.sp,
+                        fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                        color = if (selected) Quest.Text else Quest.TextMuted,
+                        maxLines = 1,
+                    )
+                }
+            }
         }
     }
 }
 
 @Composable
-private fun Wheel(values: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
+private fun Wheel(values: List<Int>, selected: Int, pad: Boolean = true, onSelect: (Int) -> Unit) {
     val size = values.size
     // A long list centred on the middle loop so the wheel feels endless both ways.
     val loops = 400
@@ -158,14 +169,14 @@ private fun Wheel(values: List<Int>, selected: Int, onSelect: (Int) -> Unit) {
     LazyColumn(
         state = state,
         flingBehavior = rememberSnapFlingBehavior(state),
-        modifier = Modifier.width(84.dp).height(RowHeight * VISIBLE),
+        modifier = Modifier.width(76.dp).height(RowHeight * VISIBLE),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         items(size * loops) { index ->
             val distance = abs(index - center)
             Box(Modifier.height(RowHeight).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 Text(
-                    "%02d".format(values[index % size]),
+                    if (pad) "%02d".format(values[index % size]) else "${values[index % size]}",
                     fontSize = if (distance == 0) 32.sp else 24.sp,
                     fontWeight = if (distance == 0) FontWeight.Bold else FontWeight.Medium,
                     color = if (distance == 0) Quest.Text else Quest.TextMuted,
