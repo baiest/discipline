@@ -9,7 +9,7 @@
   4. Builds from scratch: gradlew clean :androidApp:assembleRelease -PappVersionName=X.Y.Z
   5. Verifies the APK: version name/code and that it is signed with YOUR keystore
      (certificate SHA-256 must match), so a debug- or wrongly-signed APK can never be published.
-  6. Asks for confirmation, then creates the release with the APK attached.
+  6. Creates the release with the APK attached (pass -Ask to confirm first).
 
 .EXAMPLE
   .\release.cmd -Version 0.1.0      (wrapper that bypasses the execution policy for this run only)
@@ -26,7 +26,9 @@ param(
     # Encrypted with Windows DPAPI: only this Windows user on this PC can read it. Outside the repo.
     [string]$PasswordFile = (Join-Path $HOME 'keys\discipline-release.pass.xml'),
     [switch]$ForgetPassword,
-    [switch]$AllowDirty
+    [switch]$AllowDirty,
+    # Ask "Publish ...? (y/N)" before creating the release. Off by default: every check above already passed.
+    [switch]$Ask
 )
 
 $ErrorActionPreference = 'Stop'
@@ -130,8 +132,11 @@ $sizeMb = [math]::Round((Get-Item $apk).Length / 1MB, 1)
 Write-Host "OK: com.baiest.discipline $Version ($code), signed with your key, $sizeMb MB" -ForegroundColor Green
 
 # --- Publish ---------------------------------------------------------------
-$answer = Read-Host "Publish $tag at $($head.Substring(0,7)) to GitHub now? (y/N)"
-if ($answer -notmatch '^[yYsS]') { Write-Host "Not published. APK: $apk"; exit 0 }
+if ($Ask) {
+    $answer = Read-Host "Publish $tag at $($head.Substring(0,7)) to GitHub now? (y/N)"
+    if ($answer -notmatch '^[yYsS]') { Write-Host "Not published. APK: $apk"; exit 0 }
+}
+Step "Publishing $tag at $($head.Substring(0,7))"
 
 $asset = Join-Path $env:TEMP "discipline-$Version.apk"
 Copy-Item $apk $asset -Force
