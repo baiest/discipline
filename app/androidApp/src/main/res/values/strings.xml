@@ -68,6 +68,10 @@
     <string name="feedback_xp_chest">+%1$d XP · 🎁 ¡Cofre del día abierto!</string>
     <string name="feedback_snoozed_title">⏰ Pospuesta</string>
     <string name="feedback_snoozed_body">Te recuerdo en %1$d minutos</string>
+    <string name="snack_session_deleted">Sesión eliminada</string>
+    <string name="snack_session_started">▶ Sesión en marcha</string>
+    <string name="snack_session_finished">+%1$d XP · ¡Sesión completada!</string>
+    <string name="snack_session_skipped">Hoy no: sesión saltada</string>
     <string name="feedback_water_title">💧 ¡Bien hidratado!</string>
     <string name="feedback_water_progress">%1$d/%2$d vasos · +%3$d XP</string>
     <string name="feedback_water_count">%1$d vasos · +%2$d XP</string>
@@ -240,7 +244,7 @@
         <item quantity="one">¡Vas bien! 1 más para completar el día</item>
         <item quantity="other">¡Vas bien! %d más para completar el día</item>
     </plurals>
-    <string name="chest_bonus">🎁 Cofre bonus: +50 XP</string>
+    <string name="chest_bonus">🎁 Cofre +50 XP</string>
     <string name="chest_opened">🎁 ¡Cofre abierto!</string>
     <string name="tasks_ratio">%1$d/%2$d tareas</string>
     <string name="quick_habits">Hábitos rápidos</string>
@@ -259,14 +263,9 @@
     <string name="edit_mission">Editar misión</string>
     <string name="mission_placeholder">¿Qué vas a conquistar?</string>
     <string name="label_xp_reward">Recompensa XP</string>
-    <string name="label_time_date">Hora y fecha</string>
-    <string name="label_frequency">Frecuencia</string>
     <string name="label_tags">Etiquetas (opcional)</string>
-    <string name="no_time">⏰ Sin hora</string>
-    <string name="clear_time">Quitar hora</string>
     <string name="day_today">Hoy</string>
     <string name="day_tomorrow">Mañana</string>
-    <string name="day_pick">Elegir</string>
     <string name="tag_placeholder">etiqueta</string>
     <string name="add_tag">+ Añadir</string>
     <string name="create_mission">Crear misión 🚀</string>
@@ -278,6 +277,8 @@
     <string name="water_no_goal">%1$d vasos hoy</string>
     <string name="drink_glass">💧 +1 vaso</string>
     <string name="water_goal_hint">Meta diaria: te recuerdo tomar agua durante el día</string>
+    <string name="water_goal_label">Meta diaria</string>
+    <string name="water_goal_none">Sin meta</string>
     <string name="water_goal_off">Sin meta: toca + para activar recordatorios</string>
     <string name="sessions">Sesiones</string>
     <string name="add_session">Nueva sesión</string>
@@ -391,4 +392,74 @@
 
     <string name="version">Versión</string>
     <string name="version_desc">Compilación actual</string>
+    <plurals name="glasses_count">
+        <item quantity="one">%d vaso</item>
+        <item quantity="other">%d vasos</item>
+    </plurals>
+
+    <!-- Mission sheet: when / repeat -->
+    <string name="label_when">¿Cuándo?</string>
+    <string name="label_repeat">¿Se repite?</string>
+    <string name="when_no_time">Sin hora</string>
+    <string name="add_time">⏰ Poner hora</string>
+    <string name="day_pick_date">📆 Otra fecha</string>
+    <string name="moved_tomorrow">Esa hora ya pasó hoy, así que empieza en la próxima.</string>
+    <string name="repeat_once">Una sola vez</string>
+    <string name="repeat_daily">Todos los días</string>
+    <string name="repeat_weekly">Cada %1$s</string>
+    <string name="repeat_biweekly">Cada 2 semanas, el %1$s</string>
+    <string name="repeat_monthly">El día %1$d de cada mes</string>
+    <string name="repeat_tap_day">Toca un día para moverla ahí</string>
+    <!-- "vie 18 dic": weekday, day of month, month -->
+    <string name="short_date">%1$s %2$d %3$s</string>
+    <string-array name="weekday_names">
+        <item>lunes</item>
+        <item>martes</item>
+        <item>miércoles</item>
+        <item>jueves</item>
+        <item>viernes</item>
+        <item>sábado</item>
+        <item>domingo</item>
+    </string-array>
+    <string-array name="weekday_short">
+        <item>lun</item>
+        <item>mar</item>
+        <item>mié</item>
+        <item>jue</item>
+        <item>vie</item>
+        <item>sáb</item>
+        <item>dom</item>
+    </string-array>
+    <string-array name="month_short">
+        <item>ene</item>
+        <item>feb</item>
+        <item>mar</item>
+        <item>abr</item>
+        <item>may</item>
+        <item>jun</item>
+        <item>jul</item>
+        <item>ago</item>
+        <item>sep</item>
+        <item>oct</item>
+        <item>nov</item>
+        <item>dic</item>
+    </string-array>
+
+    <!-- Spoken reminders (text-to-speech): plain sentences, no emojis -->
+    <string name="speech_task_due">Es hora de: %1$s</string>
+    <string name="speech_water">Es hora de tomar agua. Vas por el vaso %1$d de %2$d.</string>
+    <string name="speech_exercise">Es hora de ejercitar: %1$s, %2$d minutos.</string>
+    <string name="speech_reading">Es hora de leer: %1$s, %2$d minutos.</string>
+    <string name="speech_habit_done">¡Sesión completada! Ganaste %1$d puntos.</string>
+    <string name="speech_pomodoro_break">Buen bloque. Tómate %1$d minutos de descanso.</string>
+    <string name="speech_pomodoro_next">Se acabó el descanso. Vamos con el bloque %1$d.</string>
+    <string name="speech_pomodoro_done">¡Pomodoro completado! Ganaste %1$d puntos.</string>
+    <string name="speech_points">%1$d puntos</string>
+    <string name="speech_sample">Es hora de tomar agua.</string>
+    <string name="voice">Avisos por voz</string>
+    <string name="voice_desc">Lee los recordatorios en voz alta. No suena en silencio ni en No molestar.</string>
+    <string name="voice_test">Probar voz</string>
+    <string name="voice_muted">El teléfono está en silencio o en No molestar</string>
+    <string name="voice_missing">Falta la voz en español en el teléfono</string>
+    <string name="voice_install">Instalar</string>
 </resources>

@@ -9,6 +9,7 @@ import com.baiest.discipline.domain.HabitType
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.service.HabitService
 import com.baiest.discipline.ui.currentDate
+import com.baiest.discipline.ui.UiMessage
 import com.baiest.discipline.ui.ticker
 import com.baiest.discipline.ui.validated
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -38,23 +39,41 @@ class HabitsViewModel(private val habits: HabitService, private val strings: Str
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HabitsState())
 
-    private val _messages = MutableSharedFlow<String>(extraBufferCapacity = 4)
-    val messages: SharedFlow<String> = _messages
+    private val _messages = MutableSharedFlow<UiMessage>(extraBufferCapacity = 4)
+    val messages: SharedFlow<UiMessage> = _messages
 
     private fun run(block: suspend () -> Unit) = viewModelScope.launch {
-        strings.validated(onError = { _messages.tryEmit(it) }, block = block)
+        strings.validated(onError = { _messages.tryEmit(UiMessage(it)) }, block = block)
     }
 
-    fun drink() = run { habits.drink() }
+    /** Every tap that changes the day gets an undo, so a misclick costs nothing. */
+    private fun undoable(text: String, undo: suspend () -> Unit) = _messages.tryEmit(UiMessage(text) { viewModelScope.launch { undo() } })
+
+    fun drink() = run {
+        val r = habits.drink()
+        undoable(strings.waterLogged(r.count, r.goal, r.pointsEarned, r.goalReached)) { habits.undoDrink() }
+    }
     fun setWaterGoal(goal: Int) = run { habits.setWaterGoal(goal) }
     fun disableWater() = run { habits.disableWater() }
 
     fun saveSession(type: HabitType, name: String, time: String, minutes: Int) = run { habits.upsertSession(type, name, time, minutes) }
     fun setEnabled(id: Long, enabled: Boolean) = run { habits.setSessionEnabled(id, enabled) }
-    fun delete(id: Long) = run { habits.deleteSession(id) }
-    fun start(id: Long) = run { habits.startSession(id) }
-    fun finish(id: Long) = run { habits.finishSession(id) }
-    fun skip(id: Long) = run { habits.skipSession(id) }
+    fun delete(s: HabitSessionEntity) = run {
+        habits.deleteSession(s.id)
+        undoable(strings.sessionDeleted()) { habits.restoreSession(s, revokeReward = false) }
+    }
+    fun start(s: HabitSessionEntity) = run {
+        habits.startSession(s.id)
+        undoable(strings.sessionStarted()) { habits.restoreSession(s, revokeReward = false) }
+    }
+    fun finish(s: HabitSessionEntity) = run {
+        val pts = habits.finishSession(s.id)
+        undoable(strings.sessionFinished(pts)) { habits.restoreSession(s, revokeReward = true) }
+    }
+    fun skip(s: HabitSessionEntity) = run {
+        habits.skipSession(s.id)
+        undoable(strings.sessionSkipped()) { habits.restoreSession(s, revokeReward = false) }
+    }
 
     fun startPomodoro(minutes: Int, then: () -> Unit) = run { habits.startPomodoro(minutes); then() }
 }

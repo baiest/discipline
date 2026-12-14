@@ -1,6 +1,13 @@
 package com.baiest.discipline.ui.components
 
+import android.text.format.DateFormat
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import java.text.DateFormatSymbols
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.snapping.rememberSnapFlingBehavior
 import androidx.compose.foundation.layout.Arrangement
@@ -46,6 +53,7 @@ private const val HALF = VISIBLE / 2
  * 24-hour time picker as two scroll wheels (hours, minutes) over a highlighted band.
  * Minutes move in [minuteStep]; an initial minute off the step snaps to the nearest one.
  * With [showMinutes] false only the hour wheel is shown and minute is reported as 0.
+ * Follows the phone's 12/24-hour setting: on 12-hour phones the hour wheel runs 1–12 next to an a. m./p. m. switch.
  */
 @Composable
 fun TimeWheel(
@@ -56,8 +64,11 @@ fun TimeWheel(
     minuteStep: Int = 5,
     showMinutes: Boolean = true,
     background: Color = Quest.Surface,
+    use24h: Boolean = DateFormat.is24HourFormat(LocalContext.current),
 ) {
-    val hours = remember { (0..23).toList() }
+    val hours = remember(use24h) { if (use24h) (0..23).toList() else (1..12).toList() }
+    val pm = hour >= 12
+    val shownHour = if (use24h) hour else (hour % 12).let { if (it == 0) 12 else it }
     val minutes = remember(minuteStep) { (0 until 60 step minuteStep).toList() }
     val snappedMinute = minutes.minBy { abs(it - minute) }
     val current by rememberUpdatedState(hour to snappedMinute)
@@ -73,10 +84,20 @@ fun TimeWheel(
                 .border(1.5.dp, Quest.Xp.copy(alpha = 0.7f), band),
         )
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-            Wheel(hours, hour) { emit(it, if (showMinutes) current.second else 0) }
+            Wheel(hours, shownHour) { v ->
+                val h = if (use24h) v else (v % 12) + if (current.first >= 12) 12 else 0
+                emit(h, if (showMinutes) current.second else 0)
+            }
             if (showMinutes) {
                 Text(":", fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Quest.XpLight, modifier = Modifier.padding(horizontal = 6.dp))
                 Wheel(minutes, snappedMinute) { emit(current.first, it) }
+            }
+            if (!use24h) {
+                Spacer(Modifier.width(8.dp))
+                AmPm(pm) { wantPm ->
+                    val h = current.first
+                    if (wantPm != (h >= 12)) emit(if (wantPm) h + 12 else h - 12, if (showMinutes) current.second else 0)
+                }
             }
         }
         // Fade the rows above and below the band into the dialog background.
@@ -88,6 +109,27 @@ fun TimeWheel(
                 ),
             ),
         )
+    }
+}
+
+/** a. m. / p. m. switch, labels from the device locale. */
+@Composable
+private fun AmPm(pm: Boolean, onChange: (Boolean) -> Unit) {
+    val labels = remember { DateFormatSymbols.getInstance().amPmStrings }
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        listOf(false, true).forEach { isPm ->
+            val selected = isPm == pm
+            Text(
+                labels[if (isPm) 1 else 0],
+                fontSize = 18.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) Quest.Text else Quest.TextMuted,
+                modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) Quest.Xp.copy(alpha = 0.35f) else Color.Transparent)
+                    .clickable { onChange(isPm) }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+            )
+        }
     }
 }
 

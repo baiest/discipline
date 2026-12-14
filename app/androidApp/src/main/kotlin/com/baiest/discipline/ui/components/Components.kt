@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -32,7 +33,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.baiest.discipline.R
@@ -67,8 +71,48 @@ fun Pill(
     if (onClick != null) m = m.clickable(onClick = onClick)
     Text(
         text, color = color, style = MaterialTheme.typography.labelLarge,
-        modifier = m.padding(horizontal = 14.dp, vertical = 7.dp), maxLines = 1,
+        modifier = m.padding(horizontal = 14.dp, vertical = 7.dp), maxLines = 2, overflow = TextOverflow.Ellipsis,
     )
+}
+
+/**
+ * Number stepper: − value + inside one rounded box, so it reads as a single control.
+ * [value] is the text in the middle (e.g. "8 vasos" or "Sin meta").
+ */
+@Composable
+fun Stepper(
+    value: String,
+    onMinus: () -> Unit,
+    onPlus: () -> Unit,
+    modifier: Modifier = Modifier,
+    minusEnabled: Boolean = true,
+    plusEnabled: Boolean = true,
+    tint: Color = Quest.XpLight,
+) {
+    Row(
+        modifier.clip(RoundedCornerShape(16.dp)).background(Quest.SurfaceHigh).padding(4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StepButton("−", minusEnabled, tint, onMinus)
+        Text(
+            value, style = MaterialTheme.typography.titleMedium, maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp).widthIn(min = 72.dp),
+            textAlign = TextAlign.Center,
+        )
+        StepButton("+", plusEnabled, tint, onPlus)
+    }
+}
+
+@Composable
+private fun StepButton(label: String, enabled: Boolean, tint: Color, onClick: () -> Unit) {
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp))
+            .background(if (enabled) tint.copy(alpha = 0.18f) else Color.Transparent)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(label, fontSize = 24.sp, fontWeight = FontWeight.Bold, color = if (enabled) tint else Quest.Outline)
+    }
 }
 
 /** Selectable chip matching the "Nueva misión" design: outlined in purple when selected. */

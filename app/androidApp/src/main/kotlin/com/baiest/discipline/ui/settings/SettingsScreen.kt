@@ -24,6 +24,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.runtime.rememberCoroutineScope
+import com.baiest.discipline.reminders.Speaker
+import com.baiest.discipline.i18n.Strings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -54,7 +59,7 @@ import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
 import com.baiest.discipline.ui.components.SectionLabel
 import com.baiest.discipline.ui.components.TimeWheel
-import com.baiest.discipline.ui.formatHm
+import com.baiest.discipline.ui.clockLabel
 import com.baiest.discipline.ui.theme.Quest
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -85,7 +90,17 @@ private sealed interface Editing {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(vm: SettingsViewModel = koinViewModel(), scheduler: AlarmScheduler = koinInject(), updater: Updater = koinInject()) {
+fun SettingsScreen(
+    vm: SettingsViewModel = koinViewModel(),
+    scheduler: AlarmScheduler = koinInject(),
+    updater: Updater = koinInject(),
+    speaker: Speaker = koinInject(),
+    strings: Strings = koinInject(),
+) {
+    val scope = rememberCoroutineScope()
+    var voiceOn by remember { mutableStateOf(speaker.enabled) }
+    var voiceResult by remember { mutableStateOf<Speaker.Result?>(null) }
+    fun testVoice() = scope.launch { voiceResult = speaker.say(listOf(strings.speechSample()), force = true) }
     val update by updater.state.collectAsStateWithLifecycle()
     val s by vm.state.collectAsStateWithLifecycle()
     val settings = s ?: return
@@ -112,15 +127,15 @@ fun SettingsScreen(vm: SettingsViewModel = koinViewModel(), scheduler: AlarmSche
         item {
             Group(stringResource(R.string.section_schedule)) {
                 ListRow("🌙", Quest.Xp, stringResource(R.string.sleep_time), stringResource(R.string.sleep_time_desc), onClick = { editing = Editing.Sleep }) {
-                    Pill(formatHm(settings.sleepStartHour, 0), Quest.XpLight, Quest.Xp.copy(alpha = 0.2f))
+                    Pill(clockLabel(settings.sleepStartHour, 0), Quest.XpLight, Quest.Xp.copy(alpha = 0.2f))
                 }
                 HorizontalDivider(color = Quest.Outline)
                 ListRow("☀️", Quest.Streak, stringResource(R.string.wake_time), stringResource(R.string.wake_time_desc), onClick = { editing = Editing.Wake }) {
-                    Pill(formatHm(settings.sleepEndHour, 0), Quest.Streak, Quest.StreakBg)
+                    Pill(clockLabel(settings.sleepEndHour, 0), Quest.Streak, Quest.StreakBg)
                 }
                 HorizontalDivider(color = Quest.Outline)
                 ListRow("📋", Quest.Success, stringResource(R.string.summary_time), stringResource(R.string.summary_time_desc), onClick = { editing = Editing.Summary }) {
-                    Pill(formatHm(settings.reminderHour, settings.reminderMinute), Quest.Success, Quest.SuccessBg)
+                    Pill(clockLabel(settings.reminderHour, settings.reminderMinute), Quest.Success, Quest.SuccessBg)
                 }
             }
         }
@@ -136,6 +151,32 @@ fun SettingsScreen(vm: SettingsViewModel = koinViewModel(), scheduler: AlarmSche
                 HorizontalDivider(color = Quest.Outline)
                 ListRow("📣", Quest.Rescue, stringResource(R.string.max_nags), stringResource(R.string.max_nags_desc), onClick = { editing = Editing.MaxNags }) {
                     Pill("${settings.maxNags}", Quest.Text, Quest.SurfaceHigh)
+                }
+                HorizontalDivider(color = Quest.Outline)
+                ListRow("🗣️", Quest.Water, stringResource(R.string.voice), stringResource(R.string.voice_desc)) {
+                    Switch(
+                        checked = voiceOn,
+                        onCheckedChange = { on ->
+                            voiceOn = on
+                            speaker.enabled = on
+                            if (on) testVoice() else voiceResult = null
+                        },
+                        colors = SwitchDefaults.colors(checkedTrackColor = Quest.Water, checkedThumbColor = Quest.Night),
+                    )
+                }
+                if (voiceOn) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { testVoice() }) { Text(stringResource(R.string.voice_test)) }
+                        when (voiceResult) {
+                            Speaker.Result.MUTED -> Pill(stringResource(R.string.voice_muted), Quest.Streak, Quest.StreakBg)
+                            Speaker.Result.NO_VOICE -> Pill(
+                                "${stringResource(R.string.voice_missing)} · ${stringResource(R.string.voice_install)}",
+                                Quest.Rescue, Quest.RescueBg,
+                                onClick = { context.startActivity(speaker.installVoiceIntent()) },
+                            )
+                            else -> Unit
+                        }
+                    }
                 }
             }
         }

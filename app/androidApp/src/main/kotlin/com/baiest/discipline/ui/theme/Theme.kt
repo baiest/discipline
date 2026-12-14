@@ -6,6 +6,9 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -73,7 +76,17 @@ private val shapes = Shapes(
     large = RoundedCornerShape(28.dp),
 )
 
+/**
+ * Large system font sizes are honoured up to [MAX_FONT_SCALE]; beyond that the dense, game-like cards
+ * (chips, rings, steppers) start to wrap and clip, so text stops growing there.
+ */
+private const val MAX_FONT_SCALE = 1.15f
+
 @Composable
 fun QuestTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = colors, typography = type, shapes = shapes, content = content)
+    val density = LocalDensity.current
+    val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))
+    CompositionLocalProvider(LocalDensity provides capped) {
+        MaterialTheme(colorScheme = colors, typography = type, shapes = shapes, content = content)
+    }
 }

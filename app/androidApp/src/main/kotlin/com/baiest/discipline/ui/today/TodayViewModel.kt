@@ -2,7 +2,9 @@ package com.baiest.discipline.ui.today
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.baiest.discipline.data.HabitSessionEntity
 import com.baiest.discipline.data.HydrationEntity
+import com.baiest.discipline.domain.PomodoroPhase
 import com.baiest.discipline.data.TaskWithTags
 import com.baiest.discipline.domain.Settings
 import com.baiest.discipline.domain.TaskStatus
@@ -28,11 +30,14 @@ data class TodayState(
     val total: Int = 0,
     val summary: ProgressSummary? = null,
     val hydration: HydrationEntity = HydrationEntity(),
+    val sessions: List<HabitSessionEntity> = emptyList(),
+    val pomodoroActive: Boolean = false,
     val settings: Settings = Settings(),
     val loaded: Boolean = false,
 ) {
     val progress: Float get() = if (total == 0) 0f else done.toFloat() / total
     val remaining: Int get() = total - done
+    val hasQuickHabits: Boolean get() = hydration.dailyGoal > 0 || sessions.isNotEmpty() || pomodoroActive
 }
 
 /** One-shot UI events. */
@@ -50,12 +55,18 @@ class TodayViewModel(
 ) : ViewModel() {
 
     val state: StateFlow<TodayState> = currentDate().flatMapLatest {
-        combine(tasks.observeToday(), stats.observeSummary(), habits.observeHydration(), settings.settings) { today, summary, water, s ->
+        val habitsNow = combine(habits.observeHydration(), habits.observeSessions(), habits.observePomodoro()) { w, s, p -> Triple(w, s, p) }
+        combine(tasks.observeToday(), stats.observeSummary(), habitsNow, settings.settings) { today, summary, (water, sessions, pomodoro), s ->
             // One list ordered by time, as in the design: done, rescue and pending missions interleave.
             val all = (today.open + today.doneToday).sortedWith(
                 compareBy<TaskWithTags> { it.task.dueAt == null }.thenBy { it.task.dueAt }.thenBy { it.task.id },
             )
-            TodayState(all, today.doneToday.size, today.total, summary, water, s, loaded = true)
+            TodayState(
+                all, today.doneToday.size, today.total, summary, water,
+                sessions = sessions.filter { it.enabled },
+                pomodoroActive = pomodoro != null && pomodoro.phase != PomodoroPhase.DONE.name,
+                settings = s, loaded = true,
+            )
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TodayState())
 
@@ -71,6 +82,8 @@ class TodayViewModel(
     }
 
     fun undo(taskId: Long) = viewModelScope.launch { tasks.undo(taskId) }
+
+    fun undoDrink() = viewModelScope.launch { habits.undoDrink() }
 
     fun drink() = viewModelScope.launch {
         val r = habits.drink()

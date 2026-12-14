@@ -70,4 +70,6 @@ object Limits {
     const val POMODORO_POINTS_PER_BLOCK = 5
     const val WATER_SNOOZE_MINUTES = 10
     const val DAILY_CHEST_BONUS = 50
+    /** A session reminder more than this late (phone off, or created after its time) is skipped for the day. */
+    const val SESSION_LATE_GRACE_MINUTES = 60
 }

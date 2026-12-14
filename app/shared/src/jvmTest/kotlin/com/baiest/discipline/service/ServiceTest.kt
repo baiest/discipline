@@ -215,6 +215,28 @@ class ServiceTest {
         assertTrue(engine.tick().none { it.sessionId != null }, "done for today")
     }
 
+    @Test fun undoDrinkTakesBackGlassAndBonus() = runBlocking {
+        habits.setWaterGoal(2)
+        habits.drink()
+        habits.drink()
+        assertEquals(2 * Limits.WATER_POINTS + Limits.WATER_GOAL_BONUS, points())
+        assertEquals(1, habits.undoDrink())
+        assertEquals(Limits.WATER_POINTS, points(), "glass and bonus revoked")
+        assertEquals(Limits.WATER_POINTS + Limits.WATER_GOAL_BONUS, habits.drink().pointsEarned, "bonus can be earned again")
+        assertEquals(1, habits.undoDrink())
+        assertEquals(0, habits.undoDrink())
+        assertEquals(0, habits.undoDrink(), "nothing left to undo")
+        assertEquals(0, points())
+    }
+
+    @Test fun sessionCreatedAfterItsTimeWaitsForTomorrow() = runBlocking {
+        clock.current = at(10, 18, 47)
+        habits.upsertSession(com.baiest.discipline.domain.HabitType.EXERCISE, "Gym", "07:00", 15)
+        assertTrue(engine.tick().none { it.sessionId != null }, "07:00 already passed today")
+        clock.current = at(11, 7, 0)
+        assertEquals(NoticeKind.EXERCISE, engine.tick().single { it.sessionId != null }.kind)
+    }
+
     @Test fun pomodoroFullCycle() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
         engine.tick() // flush the morning greetings

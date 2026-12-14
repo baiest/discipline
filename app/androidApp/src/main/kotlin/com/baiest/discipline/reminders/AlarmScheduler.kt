@@ -9,6 +9,7 @@ import android.util.Log
 import com.baiest.discipline.service.Engine
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import com.baiest.discipline.i18n.Strings
 import kotlinx.datetime.Instant
 
 /**
@@ -19,16 +20,27 @@ class AlarmScheduler(
     private val context: Context,
     private val engine: Engine,
     private val notifier: Notifier,
+    private val speaker: Speaker,
+    private val strings: Strings,
 ) {
     private val alarms = context.getSystemService(AlarmManager::class.java)
     private val mutex = Mutex()
 
-    /** Runs the engine, shows what it produced and arms the next alarm. Safe to call anytime. */
-    suspend fun tickAndReschedule() = mutex.withLock {
-        runCatching { engine.tick() }
-            .onSuccess { notices -> notices.forEach(notifier::show) }
-            .onFailure { Log.e(TAG, "tick failed", it) }
-        rescheduleLocked()
+    /**
+     * Runs the engine, shows what it produced and arms the next alarm. Safe to call anytime.
+     * With [speak] (alarm-driven ticks only) the new reminders are also read aloud if voice is on.
+     */
+    suspend fun tickAndReschedule(speak: Boolean = false) {
+        val notices = mutex.withLock {
+            val produced = runCatching { engine.tick() }
+                .onSuccess { notices -> notices.forEach(notifier::show) }
+                .onFailure { Log.e(TAG, "tick failed", it) }
+                .getOrDefault(emptyList())
+            rescheduleLocked()
+            produced
+        }
+        // Outside the lock: speech takes seconds and must not hold up other ticks.
+        if (speak && notices.isNotEmpty()) speaker.say(notices.map { strings.spoken(it.message) })
     }
 
     /** Re-arms the alarm without running jobs (used after plain data edits). */

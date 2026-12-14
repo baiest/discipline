@@ -61,6 +61,30 @@ class Strings(private val context: Context) {
         is Message.PomodoroDone -> res.getString(R.string.pomodoro_done, m.blocks, m.points)
     }
 
+    /** What the voice says: a natural sentence, no emojis or "XP" jargon ("Es hora de tomar agua…"). */
+    fun spoken(m: Message): String {
+        val text = when (m) {
+            is Message.TaskDue -> res.getString(R.string.speech_task_due, m.title)
+            is Message.Hydration -> res.getString(R.string.speech_water, m.glass, m.goal)
+            is Message.HabitReminder -> res.getString(
+                if (m.type == HabitType.EXERCISE) R.string.speech_exercise else R.string.speech_reading, m.sessionName, m.minutes,
+            )
+            is Message.HabitDone -> res.getString(R.string.speech_habit_done, m.points)
+            is Message.PomodoroBreak -> res.getString(R.string.speech_pomodoro_break, m.breakMinutes)
+            is Message.PomodoroNext -> res.getString(R.string.speech_pomodoro_next, m.block)
+            is Message.PomodoroDone -> res.getString(R.string.speech_pomodoro_done, m.points)
+            else -> body(m)
+        }
+        return speakable(text)
+    }
+
+    private fun speakable(text: String): String = text
+        .replace(Regex("""\+(\d+) XP""")) { res.getString(R.string.speech_points, it.groupValues[1].toInt()) }
+        .replace(Regex("""[\p{So}\p{Sk}\uFE0F\u200D]"""), "")
+        .replace("·", ",")
+        .replace(Regex("""\s+"""), " ")
+        .trim()
+
     fun recurrence(r: Recurrence): String = res.getString(
         when (r) {
             Recurrence.NONE -> R.string.recurrence_none
@@ -96,6 +120,19 @@ class Strings(private val context: Context) {
     }
 
     fun celebration(variant: Int = Message.randomVariant()): String = variant(R.array.celebrations, variant)
+
+    fun waterLogged(count: Int, goal: Int, points: Int, goalReached: Boolean): String = when {
+        goalReached -> res.getString(R.string.feedback_water_goal, count, goal, points)
+        goal > 0 -> res.getString(R.string.feedback_water_progress, count, goal, points)
+        else -> res.getString(R.string.feedback_water_count, count, points)
+    }
+
+    fun speechSample(): String = res.getString(R.string.speech_sample)
+
+    fun sessionDeleted(): String = res.getString(R.string.snack_session_deleted)
+    fun sessionStarted(): String = res.getString(R.string.snack_session_started)
+    fun sessionFinished(points: Int): String = res.getString(R.string.snack_session_finished, points)
+    fun sessionSkipped(): String = res.getString(R.string.snack_session_skipped)
 
     private fun missions(n: Int) = res.getQuantityString(R.plurals.missions_count, n, n)
 
