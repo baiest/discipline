@@ -31,7 +31,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -42,7 +46,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.baiest.discipline.ui.theme.Quest
 import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.abs
+import kotlin.math.acos
+import kotlin.math.atan2
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.max
 import kotlin.math.min
 
@@ -55,15 +64,16 @@ private val IconCenterY = 26.dp
 
 /**
  * Bottom navigation whose selection is a liquid drop: when the selection changes the drop's
- * front races to the new tab while its back lags behind on a softer spring, so it stretches
- * into a blob with a thin neck, then pulls itself together and wobbles back into a round drop
- * behind the new icon.
+ * front races to the new tab while its back lags behind on a softer spring. The two are joined
+ * like metaballs (smooth tangent curves, a neck that pinches and can snap so a droplet trails
+ * behind), the drop thins with speed, then pulls itself together and wobbles back round.
  */
 @Composable
 fun DropNavBar(items: List<DropNavItem>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     val haptics = LocalHapticFeedback.current
     val density = LocalDensity.current
     val dropColor = Quest.XpLight
+    val dropHighlight = lerp(dropColor, Color.White, 0.22f)
     Box(modifier.fillMaxWidth().background(Quest.Surface).navigationBarsPadding()) {
         BoxWithConstraints(Modifier.fillMaxWidth().height(BarHeight)) {
             val slot = with(density) { maxWidth.toPx() } / items.size
@@ -87,24 +97,17 @@ fun DropNavBar(items: List<DropNavItem>, selected: Int, onSelect: (Int) -> Unit,
                 val cy = IconCenterY.toPx()
                 val h = head.value
                 val t = tail.value
-                val gap = abs(h - t)
-                // The farther apart, the more the back thins out and the neck pinches.
-                val stretch = (gap / (slot * 1.6f)).coerceIn(0f, 1f)
-                val tailR = r * (1f - 0.55f * stretch)
-                val headR = r * (1f - 0.08f * stretch)
-                drawCircle(dropColor, headR, Offset(h, cy))
-                drawCircle(dropColor, tailR, Offset(t, cy))
-                if (gap > 1f) {
-                    val neck = tailR * (1f - 0.7f * stretch)
-                    val mid = (h + t) / 2f
-                    val bridge = Path().apply {
-                        moveTo(t, cy - tailR)
-                        quadraticTo(mid, cy - neck, h, cy - headR)
-                        lineTo(h, cy + headR)
-                        quadraticTo(mid, cy + neck, t, cy + tailR)
-                        close()
-                    }
-                    drawPath(bridge, dropColor)
+                // The farther the back lags, the smaller it gets: a droplet trailing the drop.
+                val stretch = (abs(h - t) / (slot * 1.4f)).coerceIn(0f, 1f)
+                val tailR = r * (1f - 0.5f * stretch)
+                // Squash and stretch: the faster the drop moves, the thinner it gets; when it
+                // brakes it springs back round, so the overshoot reads as a jelly wobble.
+                val squeeze = (abs(head.velocity) / 9000f).coerceIn(0f, 0.24f)
+                val brush = Brush.verticalGradient(listOf(dropHighlight, dropColor), startY = cy - r, endY = cy + r)
+                withTransform({ scale(1f + squeeze * 0.5f, 1f - squeeze, pivot = Offset(h, cy)) }) {
+                    drawCircle(brush, r, Offset(h, cy))
+                    drawCircle(brush, tailR, Offset(t, cy))
+                    metaball(Offset(h, cy), r, Offset(t, cy), tailR)?.let { drawPath(it, brush) }
                 }
             }
             Row(Modifier.fillMaxSize()) {
@@ -157,5 +160,45 @@ fun DropNavBar(items: List<DropNavItem>, selected: Int, onSelect: (Int) -> Unit,
                 }
             }
         }
+    }
+}
+
+private fun polar(c: Offset, angle: Float, radius: Float) = Offset(c.x + cos(angle) * radius, c.y + sin(angle) * radius)
+
+/**
+ * The gooey bridge between two circles (metaball technique): curves leave each circle along
+ * its tangent and pinch in the middle. Null when the circles overlap fully or are too far
+ * apart, in which case the small one is a loose droplet.
+ */
+private fun metaball(c1: Offset, r1: Float, c2: Offset, r2: Float, v: Float = 0.5f, handle: Float = 2.4f): Path? {
+    val d = (c1 - c2).getDistance()
+    val maxDist = r1 + r2 * 3f
+    if (r1 <= 0f || r2 <= 0f || d > maxDist || d <= abs(r1 - r2)) return null
+    val u1 = if (d < r1 + r2) acos((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d)) else 0f
+    val u2 = if (d < r1 + r2) acos((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d)) else 0f
+    val between = atan2(c2.y - c1.y, c2.x - c1.x)
+    val spread = acos((r1 - r2) / d)
+    val pi = PI.toFloat()
+    val a1 = between + u1 + (spread - u1) * v
+    val a2 = between - u1 - (spread - u1) * v
+    val a3 = between + pi - u2 - (pi - u2 - spread) * v
+    val a4 = between - pi + u2 + (pi - u2 - spread) * v
+    val p1 = polar(c1, a1, r1)
+    val p2 = polar(c1, a2, r1)
+    val p3 = polar(c2, a3, r2)
+    val p4 = polar(c2, a4, r2)
+    // Handles shrink as the circles near each other so the join stays smooth when merging.
+    val base = minOf(v * handle, (p1 - p3).getDistance() / (r1 + r2))
+    val k = base * minOf(1f, d * 2 / (r1 + r2))
+    val h1 = polar(p1, a1 - pi / 2, r1 * k)
+    val h2 = polar(p2, a2 + pi / 2, r1 * k)
+    val h3 = polar(p3, a3 + pi / 2, r2 * k)
+    val h4 = polar(p4, a4 - pi / 2, r2 * k)
+    return Path().apply {
+        moveTo(p1.x, p1.y)
+        cubicTo(h1.x, h1.y, h3.x, h3.y, p3.x, p3.y)
+        lineTo(p4.x, p4.y)
+        cubicTo(h4.x, h4.y, h2.x, h2.y, p2.x, p2.y)
+        close()
     }
 }
