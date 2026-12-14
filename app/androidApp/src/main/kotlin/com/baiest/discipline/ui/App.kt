@@ -116,6 +116,8 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
                     snackbar,
                     onOpenHabits = { go(Tab.HABITS.route) },
                     onOpenAllTasks = { nav.navigate(ROUTE_ALL_TASKS) { launchSingleTop = true } },
+                    onOpenSession = { id -> nav.navigate("session/$id") { launchSingleTop = true } },
+                    onOpenPomodoro = { nav.navigate(ROUTE_POMODORO) { launchSingleTop = true } },
                 )
             }
             composable(ROUTE_ALL_TASKS) { AllTasksScreen(snackbar, onClose = { nav.popBackStack() }) }
