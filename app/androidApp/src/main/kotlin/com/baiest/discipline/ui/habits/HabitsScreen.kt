@@ -59,6 +59,11 @@ import com.baiest.discipline.domain.PomodoroPhase
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.ui.components.ChoiceChip
 import com.baiest.discipline.ui.components.TimeWheel
+import com.baiest.discipline.ui.components.Stepper
+import com.baiest.discipline.ui.clockLabel
+import com.baiest.discipline.ui.show
+import androidx.compose.ui.res.pluralStringResource
+import kotlinx.coroutines.launch
 import com.baiest.discipline.ui.components.EmojiBadge
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
@@ -81,7 +86,8 @@ fun HabitsScreen(
     val state by vm.state.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf<HabitSessionEntity?>(null) }
     var adding by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(Unit) { vm.messages.collect { m -> launch { snackbar.show(m, undoLabel) } } }
 
     LazyColumn(
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp),
@@ -137,15 +143,22 @@ private fun WaterCard(state: HabitsState, vm: HabitsViewModel) {
             XpBar(h.currentCount.toFloat() / h.dailyGoal, color = Quest.Water)
         }
         Spacer(Modifier.height(14.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Button(
-                onClick = vm::drink, colors = ButtonDefaults.buttonColors(containerColor = Quest.Water, contentColor = Quest.Night),
-                modifier = Modifier.weight(1f).height(52.dp), shape = RoundedCornerShape(16.dp),
-            ) { Text(stringResource(R.string.drink_glass), style = MaterialTheme.typography.titleMedium) }
-            // Goal stepper: reminders are enabled when the goal is > 0.
-            OutlinedButton(onClick = { if (h.dailyGoal > 1) vm.setWaterGoal(h.dailyGoal - 1) else vm.disableWater() }, shape = CircleShape) { Text("−") }
-            Text(if (h.dailyGoal > 0) "${h.dailyGoal}" else "—", style = MaterialTheme.typography.titleMedium)
-            OutlinedButton(onClick = { vm.setWaterGoal(if (h.dailyGoal == 0) 8 else (h.dailyGoal + 1).coerceAtMost(50)) }, shape = CircleShape) { Text("+") }
+        Button(
+            onClick = vm::drink, colors = ButtonDefaults.buttonColors(containerColor = Quest.Water, contentColor = Quest.Night),
+            modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
+        ) { Text(stringResource(R.string.drink_glass), style = MaterialTheme.typography.titleMedium, maxLines = 1) }
+        Spacer(Modifier.height(14.dp))
+        // Goal stepper: a goal > 0 turns hydration reminders on; going below 1 turns them off.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.water_goal_label), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Stepper(
+                value = if (h.dailyGoal > 0) pluralStringResource(R.plurals.glasses_count, h.dailyGoal, h.dailyGoal) else stringResource(R.string.water_goal_none),
+                onMinus = { if (h.dailyGoal > 1) vm.setWaterGoal(h.dailyGoal - 1) else vm.disableWater() },
+                onPlus = { vm.setWaterGoal(if (h.dailyGoal == 0) 8 else (h.dailyGoal + 1).coerceAtMost(50)) },
+                minusEnabled = h.dailyGoal > 0,
+                plusEnabled = h.dailyGoal < 50,
+                tint = Quest.Water,
+            )
         }
         Text(
             stringResource(if (h.dailyGoal > 0) R.string.water_goal_hint else R.string.water_goal_off),
@@ -210,7 +223,7 @@ private fun SessionCard(s: HabitSessionEntity, nowMs: Long, vm: HabitsViewModel,
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text("${strings.habit(type)} · ${s.name}", style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.session_meta, s.time, s.durationMinutes), color = Quest.TextMuted)
+                Text(stringResource(R.string.session_meta, clockLabel(s.time), s.durationMinutes), color = Quest.TextMuted)
             }
             Switch(
                 checked = s.enabled, onCheckedChange = { vm.setEnabled(s.id, it) },
@@ -224,21 +237,21 @@ private fun SessionCard(s: HabitSessionEntity, nowMs: Long, vm: HabitsViewModel,
                     val left = ((s.startedAt!! + s.durationMinutes * 60_000L - nowMs) / 60_000L).coerceAtLeast(0)
                     Pill(stringResource(R.string.session_running, left), tint, tint.copy(alpha = 0.15f))
                     Spacer(Modifier.weight(1f))
-                    FilledTonalButton(onClick = { vm.finish(s.id) }) { Text(stringResource(R.string.session_finish)) }
+                    FilledTonalButton(onClick = { vm.finish(s) }) { Text(stringResource(R.string.session_finish)) }
                 }
                 doneToday -> {
                     Pill(stringResource(R.string.session_done_today), Quest.Success, Quest.SuccessBg)
                     Spacer(Modifier.weight(1f))
                 }
                 else -> {
-                    Button(onClick = { vm.start(s.id) }, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
+                    Button(onClick = { vm.start(s) }, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
                         Text(stringResource(R.string.action_start))
                     }
-                    TextButton(onClick = { vm.skip(s.id) }) { Text(stringResource(R.string.action_skip_today), color = Quest.TextMuted) }
+                    TextButton(onClick = { vm.skip(s) }) { Text(stringResource(R.string.action_skip_today), color = Quest.TextMuted) }
                     Spacer(Modifier.weight(1f))
                 }
             }
-            IconButton(onClick = { vm.delete(s.id) }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = Quest.TextMuted) }
+            IconButton(onClick = { vm.delete(s) }) { Icon(Icons.Filled.Delete, stringResource(R.string.delete), tint = Quest.TextMuted) }
         }
     }
 }

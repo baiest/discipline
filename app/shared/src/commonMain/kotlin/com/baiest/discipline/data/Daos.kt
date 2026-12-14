@@ -104,6 +104,10 @@ interface ProgressDao {
     /** Net chest XP in the window: > 0 means today's chest is currently held (undo can revoke it). */
     @Query("SELECT COALESCE(SUM(points), 0) FROM progress WHERE kind = 'CHEST' AND createdAt >= :from AND createdAt < :to")
     suspend fun chestPointsBetween(from: Long, to: Long): Int
+    @Query("SELECT * FROM progress WHERE kind = :kind AND createdAt >= :from ORDER BY createdAt DESC, id DESC LIMIT 1")
+    suspend fun latestOfKind(kind: String, from: Long): ProgressEntity?
+    @Query("DELETE FROM progress WHERE id = :id")
+    suspend fun delete(id: Long)
 }
 
 @Dao

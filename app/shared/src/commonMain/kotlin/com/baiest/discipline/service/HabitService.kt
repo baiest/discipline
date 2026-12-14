@@ -82,6 +82,25 @@ class HabitService(
         }
     }
 
+    /** Takes back the last glass logged today (and the goal bonus if it no longer holds). */
+    suspend fun undoDrink(): Int {
+        val now = clock.now()
+        val tz = clock.zone()
+        val today = Rules.localDate(now, tz).toString()
+        val todayStart = Rules.startOfDay(now, tz)
+        return db.tx {
+            val h = dao.hydration() ?: return@tx 0
+            val count = if (h.lastResetDate == today) h.currentCount else 0
+            if (count == 0) return@tx 0
+            ledger.revokeLatest(ProgressKind.WATER, todayStart)
+            val newCount = count - 1
+            val dropBonus = h.bonusPaidDate == today && newCount < h.dailyGoal
+            if (dropBonus) ledger.revokeLatest(ProgressKind.WATER_BONUS, todayStart)
+            dao.upsertHydration(h.copy(currentCount = newCount, bonusPaidDate = if (dropBonus) "" else h.bonusPaidDate))
+            newCount
+        }
+    }
+
     suspend fun snoozeWater() {
         val now = clock.now()
         db.tx {
@@ -137,6 +156,22 @@ class HabitService(
         return db.tx {
             val s = dao.session(id) ?: return@tx 0
             completeSessionInTx(s, now)
+        }
+    }
+
+    /**
+     * Undo for a tap on a session card: puts the session back as it was before ([previous]) and,
+     * when that tap completed it, takes the reward back.
+     */
+    suspend fun restoreSession(previous: HabitSessionEntity, revokeReward: Boolean) {
+        val now = clock.now()
+        db.tx {
+            if (revokeReward) {
+                val kind = if (HabitType.valueOf(previous.type) == HabitType.EXERCISE) ProgressKind.EXERCISE else ProgressKind.READING
+                ledger.revokeLatest(kind, Rules.startOfDay(now, clock.zone()))
+            }
+            // A deleted session comes back with its original id.
+            if (dao.session(previous.id) != null) dao.updateSession(previous) else dao.insertSession(previous)
         }
     }
 

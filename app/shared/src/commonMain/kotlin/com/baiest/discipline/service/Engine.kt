@@ -212,7 +212,10 @@ class Engine(
             val time = Rules.parseHHMM(sess.time) ?: continue
             val scheduled = Rules.todayAt(now, tz, time.hour, time.minute).toEpochMilliseconds()
             val remindedToday = (sess.lastRemindedAt ?: 0) >= todayStart
-            if (!remindedToday && nowMs >= scheduled) {
+            if (!remindedToday && nowMs >= scheduled && nowMs - scheduled > Limits.SESSION_LATE_GRACE_MINUTES.minutes.inWholeMilliseconds) {
+                // Too late to be useful (e.g. created at 18:47 for 07:00): wait for tomorrow.
+                db.habits().updateSession(sess.copy(lastRemindedAt = nowMs, nextRemindAt = null))
+            } else if (!remindedToday && nowMs >= scheduled) {
                 val follow = if (type == HabitType.EXERCISE) Limits.EXERCISE_FOLLOWUP_MINUTES else Limits.READING_FOLLOWUP_MINUTES
                 db.habits().updateSession(sess.copy(lastRemindedAt = nowMs, nextRemindAt = nowMs + follow.minutes.inWholeMilliseconds))
                 out += sessionNotice(sess, type)

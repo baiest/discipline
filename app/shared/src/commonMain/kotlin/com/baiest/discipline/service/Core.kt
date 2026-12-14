@@ -103,5 +103,23 @@ class Ledger(private val db: AppDatabase) {
         )
     }
 
+    /**
+     * Takes back the latest reward of [kind] given since [from], as if it never happened:
+     * the row is deleted (so counts and achievements forget it) and its XP is removed.
+     * Returns the points taken back, 0 when there was nothing to undo.
+     */
+    suspend fun revokeLatest(kind: ProgressKind, from: Instant): Int {
+        val row = db.progress().latestOfKind(kind.name, from.toEpochMilliseconds()) ?: return 0
+        db.progress().delete(row.id)
+        val s = db.stats().get() ?: StatsEntity()
+        db.stats().upsert(
+            s.copy(
+                points = (s.points - row.points).coerceAtLeast(0),
+                lifetimeXp = (s.lifetimeXp - row.points.coerceAtLeast(0)).coerceAtLeast(0),
+            )
+        )
+        return row.points
+    }
+
     fun observeStats(): Flow<StatsEntity> = db.stats().observe().map { it ?: StatsEntity() }
 }

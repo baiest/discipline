@@ -37,7 +37,7 @@ class AlarmReceiver : BroadcastReceiver(), KoinComponent {
 
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != AlarmScheduler.ACTION_TICK) return
-        runAsync("AlarmReceiver") { scheduler.tickAndReschedule() }
+        runAsync("AlarmReceiver") { scheduler.tickAndReschedule(speak = true) }
     }
 }
 

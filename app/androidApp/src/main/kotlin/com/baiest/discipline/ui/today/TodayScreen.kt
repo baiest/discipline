@@ -61,13 +61,15 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.baiest.discipline.R
 import com.baiest.discipline.data.TaskWithTags
+import com.baiest.discipline.domain.HabitType
 import com.baiest.discipline.domain.TaskStatus
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.ProgressRing
 import com.baiest.discipline.ui.components.QuestCard
 import com.baiest.discipline.ui.components.XpBar
-import com.baiest.discipline.ui.localTime
+import com.baiest.discipline.ui.clockLabel
+import com.baiest.discipline.ui.localHourMinute
 import com.baiest.discipline.ui.task.TaskSheet
 import com.baiest.discipline.ui.theme.Quest
 import kotlinx.coroutines.launch
@@ -112,7 +114,10 @@ fun TodayScreen(
                         e.goal > 0 -> context.getString(R.string.feedback_water_progress, e.count, e.goal, e.points)
                         else -> context.getString(R.string.feedback_water_count, e.count, e.points)
                     }
-                    launch { snackbar.showSnackbar(msg, duration = SnackbarDuration.Short) }
+                    launch {
+                        val r = snackbar.showSnackbar(msg, context.getString(R.string.action_undo), duration = SnackbarDuration.Short)
+                        if (r == SnackbarResult.ActionPerformed) vm.undoDrink()
+                    }
                 }
             }
         }
@@ -126,7 +131,7 @@ fun TodayScreen(
             item { GreetingCard(state) }
             item { StreakCard(state.summary?.streak ?: 0) }
             item { DailyMissionCard(state) }
-            item { QuickHabits(state, onDrink = vm::drink, onOpenHabits = onOpenHabits) }
+            if (state.hasQuickHabits) item { QuickHabits(state, onDrink = vm::drink, onOpenHabits = onOpenHabits) }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.today_tasks), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
@@ -250,11 +255,16 @@ private fun QuickHabits(state: TodayState, onDrink: () -> Unit, onOpenHabits: ()
         val water = state.hydration
         val waterLabel = if (water.dailyGoal > 0) stringResource(R.string.quick_water_goal, water.currentCount, water.dailyGoal)
         else stringResource(R.string.quick_water, water.currentCount)
+        // Only habits the user has set up; tapping water logs a glass (with undo), the rest open Hábitos.
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            item { HabitChip("💧", waterLabel, Quest.Water, onDrink) }
-            item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise, onOpenHabits) }
-            item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading, onOpenHabits) }
-            item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onOpenHabits) }
+            if (state.hydration.dailyGoal > 0) item { HabitChip("💧", waterLabel, Quest.Water, onDrink) }
+            if (state.sessions.any { it.type == HabitType.EXERCISE.name }) {
+                item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise, onOpenHabits) }
+            }
+            if (state.sessions.any { it.type == HabitType.READING.name }) {
+                item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading, onOpenHabits) }
+            }
+            if (state.pomodoroActive) item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onOpenHabits) }
         }
     }
 }
@@ -279,7 +289,7 @@ private fun TaskRow(item: TaskWithTags, onToggle: () -> Unit, onOpen: () -> Unit
     val rescue = t.status == TaskStatus.OVERDUE.name
     val bg = when { done -> Quest.SuccessBg; rescue -> Quest.RescueBg; else -> Quest.Surface }
     val accent = when { done -> Quest.Success; rescue -> Quest.Rescue; else -> Quest.XpLight }
-    val time = t.dueAt?.let { Instant.fromEpochMilliseconds(it) }.localTime()
+    val time = t.dueAt?.let { Instant.fromEpochMilliseconds(it).localHourMinute() }?.let { (h, m) -> clockLabel(h, m) }
 
     Row(
         Modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(bg).clickable(onClick = onOpen).padding(18.dp),

@@ -67,7 +67,6 @@ import com.baiest.discipline.service.TaskService
 import com.baiest.discipline.ui.components.ChoiceChip
 import com.baiest.discipline.ui.components.SectionLabel
 import com.baiest.discipline.ui.components.TimeWheel
-import com.baiest.discipline.ui.formatHm
 import com.baiest.discipline.ui.theme.Quest
 import com.baiest.discipline.ui.validated
 import kotlinx.coroutines.launch
@@ -84,8 +83,6 @@ import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 
 private val XP_OPTIONS = listOf(5, 10, 20, 50)
-
-private enum class Day { TODAY, TOMORROW, PICKED }
 
 /** Create ([taskId] null) or edit a mission. Matches the "Nueva misión" Stitch screen. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
@@ -108,7 +105,6 @@ fun TaskSheet(
     var hasTime by rememberSaveable { mutableStateOf(false) }
     var hour by rememberSaveable { mutableStateOf(9) }
     var minute by rememberSaveable { mutableStateOf(0) }
-    var day by rememberSaveable { mutableStateOf(Day.TODAY) }
     var pickedDate by rememberSaveable { mutableStateOf(today.toString()) }
     var recurrence by rememberSaveable { mutableStateOf(Recurrence.NONE) }
     val selectedTags = remember { mutableStateListOf<String>() }
@@ -132,22 +128,34 @@ fun TaskSheet(
         recurrence = Recurrence.valueOf(t.recurrence)
         t.dueAt?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(tz) }?.let { due ->
             hasTime = true; hour = due.hour; minute = due.minute
-            day = when (due.date) { today -> Day.TODAY; today.plus(1, DateTimeUnit.DAY) -> Day.TOMORROW; else -> Day.PICKED }
             pickedDate = due.date.toString()
         }
         selectedTags.clear(); selectedTags.addAll(tasks.tagsFor(taskId))
         loaded = true
     }
 
-    fun targetDate(): LocalDate = when (day) {
-        Day.TODAY -> today
-        Day.TOMORROW -> today.plus(1, DateTimeUnit.DAY)
-        Day.PICKED -> LocalDate.parse(pickedDate)
+    val reminder by settings.settings.collectAsState(initial = com.baiest.discipline.domain.Settings())
+    val chosenDate = LocalDate.parse(pickedDate)
+    // The time the mission will fire at: its own, or the morning reminder time for recurring/future ones.
+    val firesAt: Pair<Int, Int>? = when {
+        hasTime -> hour to minute
+        recurrence.isRecurring || chosenDate != today -> reminder.reminderHour to reminder.reminderMinute
+        else -> null
+    }
+    // Today at a time that already passed (e.g. "Hoy 07:00" picked at 18:50) means tomorrow.
+    val nowLocal = remember(showTime, pickedDate, hasTime) { Clock.System.now().toLocalDateTime(tz) }
+    val movedToTomorrow = chosenDate == today && firesAt != null &&
+        (firesAt.first * 60 + firesAt.second) <= (nowLocal.hour * 60 + nowLocal.minute)
+    // Past today: the next occurrence, keeping the weekday / day of month for repeating missions.
+    val effectiveDate = if (!movedToTomorrow) chosenDate else when (recurrence) {
+        Recurrence.WEEKLY, Recurrence.BIWEEKLY -> today.plus(7, DateTimeUnit.DAY)
+        Recurrence.MONTHLY -> nextMonthDay(today.plus(1, DateTimeUnit.DAY), today.dayOfMonth)
+        else -> today.plus(1, DateTimeUnit.DAY)
     }
 
     fun save() = scope.launch {
         val s = settings.get()
-        val date = targetDate()
+        val date = effectiveDate
         // Without a time: one-off tasks today have no due time; recurring or future tasks use the morning reminder time.
         val due: Instant? = when {
             hasTime -> LocalDateTime(date.year, date.month, date.dayOfMonth, hour, minute).toInstant(tz)
@@ -203,22 +211,23 @@ fun TaskSheet(
                 }
             }
 
-            SectionLabel(stringResource(R.string.label_time_date))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ChoiceChip(if (hasTime) "⏰ ${formatHm(hour, minute)}" else stringResource(R.string.no_time), hasTime) { showTime = true }
-                if (hasTime) ChoiceChip(stringResource(R.string.clear_time), false) { hasTime = false }
-                ChoiceChip(stringResource(R.string.day_today), day == Day.TODAY) { day = Day.TODAY }
-                ChoiceChip(stringResource(R.string.day_tomorrow), day == Day.TOMORROW) { day = Day.TOMORROW }
-                ChoiceChip(
-                    if (day == Day.PICKED) LocalDate.parse(pickedDate).let { "${it.dayOfMonth}/${it.monthNumber}" } else stringResource(R.string.day_pick),
-                    day == Day.PICKED,
-                ) { showDate = true }
-            }
-
-            SectionLabel(stringResource(R.string.label_frequency))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Recurrence.entries.forEach { r -> ChoiceChip(strings.recurrence(r), recurrence == r) { recurrence = r } }
-            }
+            WhenPicker(
+                today = today,
+                date = chosenDate,
+                effectiveDate = effectiveDate,
+                movedToTomorrow = movedToTomorrow,
+                firesAt = firesAt,
+                hasTime = hasTime,
+                hour = hour,
+                minute = minute,
+                recurrence = recurrence,
+                strings = strings,
+                onDate = { pickedDate = it.toString() },
+                onPickDate = { showDate = true },
+                onPickTime = { showTime = true },
+                onClearTime = { hasTime = false },
+                onRecurrence = { recurrence = it },
+            )
 
             SectionLabel(stringResource(R.string.label_tags))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -278,14 +287,20 @@ fun TaskSheet(
     if (showDate) {
         // DatePicker works in UTC millis; convert the local date both ways at UTC midnight.
         val initial = LocalDate.parse(pickedDate).atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
-        val state = rememberDatePickerState(initialSelectedDateMillis = initial)
+        val todayUtc = today.atStartOfDayIn(TimeZone.UTC).toEpochMilliseconds()
+        val state = rememberDatePickerState(
+            initialSelectedDateMillis = initial,
+            // Missions can't start in the past.
+            selectableDates = object : androidx.compose.material3.SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long) = utcTimeMillis >= todayUtc
+            },
+        )
         DatePickerDialog(
             onDismissRequest = { showDate = false },
             confirmButton = {
                 TextButton({
                     state.selectedDateMillis?.let {
                         pickedDate = Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.UTC).date.toString()
-                        day = Day.PICKED
                     }
                     showDate = false
                 }) { Text(stringResource(R.string.ok)) }
