@@ -1,5 +1,10 @@
 package com.baiest.discipline.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -10,16 +15,11 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +27,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.sp
+import androidx.compose.ui.unit.IntOffset
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -37,6 +38,8 @@ import com.baiest.discipline.R
 import com.baiest.discipline.domain.Settings
 import com.baiest.discipline.service.SettingsService
 import com.baiest.discipline.service.StatsService
+import com.baiest.discipline.ui.components.DropNavBar
+import com.baiest.discipline.ui.components.DropNavItem
 import com.baiest.discipline.ui.components.QuestTopBar
 import com.baiest.discipline.ui.habits.HabitsScreen
 import com.baiest.discipline.ui.pomodoro.PomodoroScreen
@@ -59,6 +62,30 @@ private enum class Tab(val route: String, val label: Int, val icon: ImageVector)
 private const val ROUTE_POMODORO = "pomodoro"
 private const val ROUTE_SESSION = "session/{id}"
 private const val ROUTE_ALL_TASKS = "tasks"
+
+/** Left-to-right place of a screen: tabs in bar order, a detail screen just right of its tab. */
+private fun order(route: String?): Float = when (route) {
+    Tab.TODAY.route -> 0f
+    ROUTE_ALL_TASKS -> 0.5f
+    Tab.HABITS.route -> 1f
+    ROUTE_POMODORO, ROUTE_SESSION -> 1.5f
+    Tab.PROGRESS.route -> 2f
+    Tab.SETTINGS.route -> 3f
+    else -> 0f
+}
+
+private val slideSpec = spring(dampingRatio = 1f, stiffness = 420f, visibilityThreshold = IntOffset(1, 1))
+
+/** Screens slide like pages: moving right in the order comes in from the right, back from the left. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.direction(): SlideDirection =
+    if (order(targetState.destination.route) >= order(initialState.destination.route)) SlideDirection.Start
+    else SlideDirection.End
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideIn(): EnterTransition =
+    slideIntoContainer(direction(), slideSpec)
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.slideOut(): ExitTransition =
+    slideOutOfContainer(direction(), slideSpec)
 
 @Composable
 fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsService = koinInject()) {
@@ -91,26 +118,25 @@ fun DisciplineAppUi(stats: StatsService = koinInject(), settings: SettingsServic
             }
         },
         bottomBar = {
-            if (!fullScreen) NavigationBar(containerColor = Quest.Surface) {
-                Tab.entries.forEach { tab ->
-                    val selected = route == tab.route ||
-                        (tab == Tab.HABITS && (route == ROUTE_POMODORO || route == ROUTE_SESSION)) ||
-                        (tab == Tab.TODAY && route == ROUTE_ALL_TASKS)
-                    NavigationBarItem(
-                        selected = selected,
-                        onClick = { go(tab.route) },
-                        icon = { Icon(tab.icon, contentDescription = null) },
-                        label = { Text(stringResource(tab.label), style = MaterialTheme.typography.labelLarge.copy(fontSize = 13.sp)) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Quest.Night, selectedTextColor = Quest.XpLight,
-                            indicatorColor = Quest.XpLight, unselectedIconColor = Quest.TextMuted, unselectedTextColor = Quest.TextMuted,
-                        ),
-                    )
-                }
+            if (!fullScreen) {
+                val items = Tab.entries.map { DropNavItem(stringResource(it.label), it.icon) }
+                DropNavBar(
+                    items = items,
+                    selected = order(route).toInt().coerceIn(0, Tab.entries.lastIndex),
+                    onSelect = { go(Tab.entries[it].route) },
+                )
             }
         },
     ) { padding ->
-        NavHost(nav, startDestination = Tab.TODAY.route, modifier = Modifier.fillMaxSize().padding(padding)) {
+        NavHost(
+            nav,
+            startDestination = Tab.TODAY.route,
+            modifier = Modifier.fillMaxSize().padding(padding),
+            enterTransition = { slideIn() },
+            exitTransition = { slideOut() },
+            popEnterTransition = { slideIn() },
+            popExitTransition = { slideOut() },
+        ) {
             composable(Tab.TODAY.route) {
                 TodayScreen(
                     snackbar,
