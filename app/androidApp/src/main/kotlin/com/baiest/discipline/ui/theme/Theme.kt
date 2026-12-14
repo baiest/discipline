@@ -5,6 +5,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -15,48 +21,89 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** "Discipline Quest" palette from the Stitch design system. */
+/** One set of "Discipline Quest" colours (Stitch design system); [DarkPalette] is the original. */
+data class QuestPalette(
+    val night: Color, val surface: Color, val surfaceHigh: Color, val outline: Color,
+    val text: Color, val textMuted: Color,
+    val xp: Color, val xpLight: Color,
+    val success: Color, val successBg: Color, val streak: Color, val streakBg: Color, val rescue: Color, val rescueBg: Color,
+    val water: Color, val exercise: Color, val reading: Color, val pomodoro: Color,
+    val isDark: Boolean,
+)
+
+val DarkPalette = QuestPalette(
+    night = Color(0xFF12101A), surface = Color(0xFF1C1A26), surfaceHigh = Color(0xFF262333), outline = Color(0xFF3A3650),
+    text = Color(0xFFF5F3FF), textMuted = Color(0xFFA8A3BD),
+    xp = Color(0xFF7C4DFF), xpLight = Color(0xFFB6A0FF),
+    success = Color(0xFF22C55E), successBg = Color(0xFF0E2A1C), streak = Color(0xFFFF8A00), streakBg = Color(0xFF3A2614),
+    rescue = Color(0xFFFF5A7A), rescueBg = Color(0xFF3A0F24),
+    water = Color(0xFF22D3EE), exercise = Color(0xFFA3E635), reading = Color(0xFFF472B6), pomodoro = Color(0xFFFF5A5F),
+    isDark = true,
+)
+
+/**
+ * Light version: soft lavender background, white cards, and the same accents darkened enough to read on
+ * white. "night" stays the page background, so text placed on accent buttons (which uses night) is light.
+ */
+val LightPalette = QuestPalette(
+    night = Color(0xFFF5F3FB), surface = Color(0xFFFFFFFF), surfaceHigh = Color(0xFFEDEAF6), outline = Color(0xFFDCD7EA),
+    text = Color(0xFF1B1830), textMuted = Color(0xFF6B6585),
+    xp = Color(0xFF6D3CF5), xpLight = Color(0xFF5A32D6),
+    success = Color(0xFF15803D), successBg = Color(0xFFDCFCE7), streak = Color(0xFFC2410C), streakBg = Color(0xFFFFEDD5),
+    rescue = Color(0xFFE11D48), rescueBg = Color(0xFFFFE4EA),
+    water = Color(0xFF0E7490), exercise = Color(0xFF4D7C0F), reading = Color(0xFFBE185D), pomodoro = Color(0xFFDC2626),
+    isDark = false,
+)
+
+/**
+ * The active palette. Colours are read through getters backed by snapshot state, so every screen
+ * recomposes when the theme switches, and non-Compose code can still read them.
+ */
 object Quest {
-    val Night = Color(0xFF12101A)
-    val Surface = Color(0xFF1C1A26)
-    val SurfaceHigh = Color(0xFF262333)
-    val Outline = Color(0xFF3A3650)
-    val Text = Color(0xFFF5F3FF)
-    val TextMuted = Color(0xFFA8A3BD)
+    var palette by mutableStateOf(DarkPalette)
+        internal set
 
-    val Xp = Color(0xFF7C4DFF)
-    val XpLight = Color(0xFFB6A0FF)
-    val Success = Color(0xFF22C55E)
-    val SuccessBg = Color(0xFF0E2A1C)
-    val Streak = Color(0xFFFF8A00)
-    val StreakBg = Color(0xFF3A2614)
-    val Rescue = Color(0xFFFF5A7A)
-    val RescueBg = Color(0xFF3A0F24)
+    val Night get() = palette.night
+    val Surface get() = palette.surface
+    val SurfaceHigh get() = palette.surfaceHigh
+    val Outline get() = palette.outline
+    val Text get() = palette.text
+    val TextMuted get() = palette.textMuted
 
-    val Water = Color(0xFF22D3EE)
-    val Exercise = Color(0xFFA3E635)
-    val Reading = Color(0xFFF472B6)
-    val Pomodoro = Color(0xFFFF5A5F)
+    val Xp get() = palette.xp
+    val XpLight get() = palette.xpLight
+    val Success get() = palette.success
+    val SuccessBg get() = palette.successBg
+    val Streak get() = palette.streak
+    val StreakBg get() = palette.streakBg
+    val Rescue get() = palette.rescue
+    val RescueBg get() = palette.rescueBg
+
+    val Water get() = palette.water
+    val Exercise get() = palette.exercise
+    val Reading get() = palette.reading
+    val Pomodoro get() = palette.pomodoro
 }
 
-private val colors = darkColorScheme(
-    primary = Quest.Xp,
+private fun scheme(p: QuestPalette) = (if (p.isDark) darkColorScheme() else lightColorScheme()).copy(
+    primary = p.xp,
     onPrimary = Color.White,
-    primaryContainer = Quest.XpLight,
-    onPrimaryContainer = Quest.Night,
-    secondary = Quest.Success,
-    tertiary = Quest.Streak,
-    error = Quest.Rescue,
-    background = Quest.Night,
-    onBackground = Quest.Text,
-    surface = Quest.Night,
-    onSurface = Quest.Text,
-    surfaceVariant = Quest.Surface,
-    onSurfaceVariant = Quest.TextMuted,
-    surfaceContainer = Quest.Surface,
-    surfaceContainerHigh = Quest.SurfaceHigh,
-    surfaceContainerLow = Quest.Surface,
-    outline = Quest.Outline,
+    primaryContainer = p.xpLight,
+    onPrimaryContainer = p.night,
+    secondary = p.success,
+    tertiary = p.streak,
+    error = p.rescue,
+    background = p.night,
+    onBackground = p.text,
+    surface = p.night,
+    onSurface = p.text,
+    surfaceVariant = p.surface,
+    onSurfaceVariant = p.textMuted,
+    surfaceContainer = p.surface,
+    surfaceContainerHigh = p.surfaceHigh,
+    surfaceContainerHighest = p.surfaceHigh,
+    surfaceContainerLow = p.surface,
+    outline = p.outline,
 )
 
 private val type = Typography(
@@ -83,10 +130,18 @@ private val shapes = Shapes(
 private const val MAX_FONT_SCALE = 1.15f
 
 @Composable
-fun QuestTheme(content: @Composable () -> Unit) {
+fun QuestTheme(mode: ThemeMode = ThemeMode.SYSTEM, content: @Composable () -> Unit) {
+    val dark = when (mode) {
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+        ThemeMode.DARK -> true
+        ThemeMode.LIGHT -> false
+    }
+    val palette = if (dark) DarkPalette else LightPalette
+    // Set synchronously so this very composition already reads the right colours.
+    if (Quest.palette != palette) Quest.palette = palette
     val density = LocalDensity.current
     val capped = Density(density.density, density.fontScale.coerceAtMost(MAX_FONT_SCALE))
     CompositionLocalProvider(LocalDensity provides capped) {
-        MaterialTheme(colorScheme = colors, typography = type, shapes = shapes, content = content)
+        MaterialTheme(colorScheme = remember(palette) { scheme(palette) }, typography = type, shapes = shapes, content = content)
     }
 }

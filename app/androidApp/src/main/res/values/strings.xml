@@ -65,11 +65,10 @@
     <!-- Action feedback -->
     <string name="feedback_done_title">✅ ¡Misión cumplida!</string>
     <string name="feedback_xp">+%1$d XP</string>
-    <string name="feedback_xp_chest">+%1$d XP · 🎁 ¡Cofre del día abierto!</string>
+    <string name="feedback_xp_chest">+%1$d XP · 🏆 ¡Día perfecto! Todo hecho: +50 XP extra</string>
     <string name="feedback_snoozed_title">⏰ Pospuesta</string>
     <string name="feedback_snoozed_body">Te recuerdo en %1$d minutos</string>
     <string name="snack_session_deleted">Sesión eliminada</string>
-    <string name="snack_session_started">▶ Sesión en marcha</string>
     <string name="snack_session_finished">+%1$d XP · ¡Sesión completada!</string>
     <string name="snack_session_skipped">Hoy no: sesión saltada</string>
     <string name="feedback_water_title">💧 ¡Bien hidratado!</string>
@@ -222,16 +221,12 @@
     <string name="xp_reward">+%1$d XP</string>
     <string name="xp_earned">+%1$d XP ganado</string>
     <string name="xp_of">%1$d / %2$d XP</string>
-    <string name="level_chip">⚡ Nivel %1$d</string>
 
     <!-- Today -->
     <string name="greeting_kicker">¡A por todas hoy!</string>
     <string name="greeting_morning">¡Buenos días, %1$s!</string>
     <string name="greeting_afternoon">¡Buenas tardes, %1$s!</string>
     <string name="greeting_evening">¡Buenas noches, %1$s!</string>
-    <string name="level_progress">Progreso de nivel</string>
-    <string name="streak_subtitle">Racha imparable</string>
-    <string name="streak_subtitle_zero">Completa misiones para encenderla</string>
     <string name="streak_cheer">¡Sigue así!</string>
     <string name="daily_mission">Misión de hoy</string>
     <string name="daily_empty">Sin misiones hoy. ¡Agrega una y gana XP!</string>
@@ -244,8 +239,6 @@
         <item quantity="one">¡Vas bien! 1 más para completar el día</item>
         <item quantity="other">¡Vas bien! %d más para completar el día</item>
     </plurals>
-    <string name="chest_bonus">🎁 Cofre +50 XP</string>
-    <string name="chest_opened">🎁 ¡Cofre abierto!</string>
     <string name="tasks_ratio">%1$d/%2$d tareas</string>
     <string name="quick_habits">Hábitos rápidos</string>
     <string name="quick_habits_hint">Toca para sumar</string>
@@ -256,7 +249,7 @@
     <string name="empty_title">Tu mapa está vacío</string>
     <string name="empty_subtitle">Toca aquí o el + para crear tu primera misión</string>
     <string name="snack_completed">+%1$d XP · %2$s</string>
-    <string name="snack_completed_chest">+%1$d XP · 🎁 ¡Cofre del día! %2$s</string>
+    <string name="snack_completed_chest">+%1$d XP · 🏆 ¡Día perfecto! %2$s</string>
 
     <!-- Mission sheet -->
     <string name="new_mission">Nueva misión</string>
@@ -286,7 +279,6 @@
     <string name="sessions_empty">Programa una sesión de ejercicio o lectura y te aviso a la hora.</string>
     <string name="session_meta">⏰ %1$s · %2$d min</string>
     <string name="session_running">En curso · faltan %1$d min</string>
-    <string name="session_finish">Terminar</string>
     <string name="session_done_today">✅ Hecho hoy</string>
     <string name="session_name_hint">Nombre (ej: mañana, gimnasio)</string>
     <string name="reading_fixed">La lectura dura %1$d minutos</string>
@@ -450,7 +442,7 @@
     <string name="speech_water">Es hora de tomar agua. Vas por el vaso %1$d de %2$d.</string>
     <string name="speech_exercise">Es hora de ejercitar: %1$s, %2$d minutos.</string>
     <string name="speech_reading">Es hora de leer: %1$s, %2$d minutos.</string>
-    <string name="speech_habit_done">¡Sesión completada! Ganaste %1$d puntos.</string>
+    <string name="speech_habit_done">¡Terminaste! %2$d minutos de %1$s completados. Ganaste %3$d puntos.</string>
     <string name="speech_pomodoro_break">Buen bloque. Tómate %1$d minutos de descanso.</string>
     <string name="speech_pomodoro_next">Se acabó el descanso. Vamos con el bloque %1$d.</string>
     <string name="speech_pomodoro_done">¡Pomodoro completado! Ganaste %1$d puntos.</string>
@@ -462,4 +454,38 @@
     <string name="voice_muted">El teléfono está en silencio o en No molestar</string>
     <string name="voice_missing">Falta la voz en español en el teléfono</string>
     <string name="voice_install">Instalar</string>
+
+    <!-- Full-screen session timer -->
+    <string name="session_open_timer">⏱️ Ver tiempo</string>
+    <string name="timer_running_badge">● En marcha</string>
+    <string name="timer_done_badge">✅ Terminada</string>
+    <string name="timer_left">restantes</string>
+    <string name="timer_elapsed">Llevas %1$d de %2$d min</string>
+    <string name="timer_hint">La pantalla queda encendida. Si sales, la sesión sigue y te aviso con voz al terminar.</string>
+    <string name="timer_finish_now">Terminar ya</string>
+    <string name="timer_minimize">Seguir en segundo plano</string>
+    <string name="timer_cancel">Cancelar sesión</string>
+    <string name="timer_done_title">¡Sesión completada!</string>
+    <string name="timer_reward">+%1$d XP</string>
+    <string name="timer_back">Volver</string>
+
+    <!-- Theme -->
+    <string name="theme">Tema</string>
+    <string name="theme_desc">Claro, oscuro o como el teléfono</string>
+    <string name="theme_system">Sistema</string>
+    <string name="theme_light">Claro</string>
+    <string name="theme_dark">Oscuro</string>
+
+    <!-- All missions -->
+    <string name="see_all_tasks">Ver todas →</string>
+    <string name="all_tasks_title">Todas las misiones</string>
+    <string name="all_tasks_subtitle">Lo que tienes programado. Toca una para editarla.</string>
+    <string name="all_tasks_empty">No tienes misiones pendientes.</string>
+    <string name="group_overdue">Atrasadas</string>
+    <string name="group_today">Hoy</string>
+    <string name="group_tomorrow">Mañana</string>
+    <string name="group_week">Próximos 7 días</string>
+    <string name="group_later">Más adelante</string>
+    <string name="group_no_date">Sin fecha</string>
+    <string name="back">Atrás</string>
 </resources>

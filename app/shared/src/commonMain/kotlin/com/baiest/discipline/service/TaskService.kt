@@ -58,6 +58,13 @@ class TaskService(
     fun observeUpcoming(): Flow<List<TaskEntity>> =
         dao.observeUpcoming(Rules.endOfDay(clock.now(), clock.zone()).toEpochMilliseconds())
 
+    /** All open tasks with their tags, for the "all missions" screen. */
+    fun observeAllOpen(): Flow<List<TaskWithTags>> =
+        combine(dao.observeAllOpen(), db.tags().observeTaskTagNames()) { tasks, links ->
+            val byTask = links.groupBy({ it.taskId }, { it.name })
+            tasks.map { TaskWithTags(it, byTask[it.id].orEmpty()) }
+        }
+
     suspend fun get(id: Long): TaskEntity? = dao.get(id)
 
     fun observeTags(): Flow<List<String>> = db.tags().observeAll().map { tags -> tags.map { it.name } }

@@ -7,6 +7,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.SystemBarStyle
+import android.graphics.Color
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import com.baiest.discipline.ui.theme.Quest
+import com.baiest.discipline.ui.theme.ThemePrefs
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -20,6 +27,7 @@ import org.koin.android.ext.android.inject
 class MainActivity : ComponentActivity() {
     private val scheduler: AlarmScheduler by inject()
     private val updater: Updater by inject()
+    private val themePrefs: ThemePrefs by inject()
     private val notificationPermission =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { /* reminders degrade silently if denied */ }
 
@@ -27,7 +35,19 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         askNotificationPermission()
-        setContent { QuestTheme { DisciplineAppUi() } }
+        setContent {
+            val mode by themePrefs.mode.collectAsState()
+            QuestTheme(mode) {
+                // Status/navigation bar icons follow the app theme, not the system one.
+                val dark = Quest.palette.isDark
+                DisposableEffect(dark) {
+                    val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                    enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+                    onDispose { }
+                }
+                DisciplineAppUi()
+            }
+        }
     }
 
     override fun onResume() {

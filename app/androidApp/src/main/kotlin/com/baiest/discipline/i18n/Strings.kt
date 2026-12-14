@@ -69,7 +69,7 @@ class Strings(private val context: Context) {
             is Message.HabitReminder -> res.getString(
                 if (m.type == HabitType.EXERCISE) R.string.speech_exercise else R.string.speech_reading, m.sessionName, m.minutes,
             )
-            is Message.HabitDone -> res.getString(R.string.speech_habit_done, m.points)
+            is Message.HabitDone -> res.getString(R.string.speech_habit_done, habit(m.type).lowercase(), m.minutes, m.points)
             is Message.PomodoroBreak -> res.getString(R.string.speech_pomodoro_break, m.breakMinutes)
             is Message.PomodoroNext -> res.getString(R.string.speech_pomodoro_next, m.block)
             is Message.PomodoroDone -> res.getString(R.string.speech_pomodoro_done, m.points)
@@ -130,7 +130,6 @@ class Strings(private val context: Context) {
     fun speechSample(): String = res.getString(R.string.speech_sample)
 
     fun sessionDeleted(): String = res.getString(R.string.snack_session_deleted)
-    fun sessionStarted(): String = res.getString(R.string.snack_session_started)
     fun sessionFinished(points: Int): String = res.getString(R.string.snack_session_finished, points)
     fun sessionSkipped(): String = res.getString(R.string.snack_session_skipped)
 
