@@ -62,8 +62,6 @@ class HabitsViewModel(private val habits: HabitService, private val strings: Str
         habits.deleteSession(s.id)
         undoable(strings.sessionDeleted()) { habits.restoreSession(s, revokeReward = false) }
     }
-    /** Starts the timer and opens the full-screen countdown (which has its own cancel, so no undo snackbar). */
-    fun start(s: HabitSessionEntity, then: () -> Unit) = run { habits.startSession(s.id); then() }
     fun finish(s: HabitSessionEntity) = run {
         val pts = habits.finishSession(s.id)
         undoable(strings.sessionFinished(pts)) { habits.restoreSession(s, revokeReward = true) }

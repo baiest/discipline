@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.baiest.discipline.R
+import com.baiest.discipline.data.HabitSessionEntity
 import com.baiest.discipline.data.TaskWithTags
 import com.baiest.discipline.domain.HabitType
 import com.baiest.discipline.domain.TaskStatus
@@ -77,6 +78,7 @@ import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.toLocalDateTime
 import org.koin.androidx.compose.koinViewModel
 import org.koin.compose.koinInject
@@ -86,6 +88,8 @@ fun TodayScreen(
     snackbar: SnackbarHostState,
     onOpenHabits: () -> Unit,
     onOpenAllTasks: () -> Unit,
+    onOpenSession: (Long) -> Unit,
+    onOpenPomodoro: () -> Unit,
     vm: TodayViewModel = koinViewModel(),
     strings: Strings = koinInject(),
 ) {
@@ -132,7 +136,7 @@ fun TodayScreen(
         ) {
             item { Greeting(state) }
             item { DailyMissionCard(state) }
-            if (state.hasQuickHabits) item { QuickHabits(state, onDrink = vm::drink, onOpenHabits = onOpenHabits) }
+            if (state.hasQuickHabits) item { QuickHabits(state, onDrink = vm::drink, onOpenHabits = onOpenHabits, onOpenSession = onOpenSession, onOpenPomodoro = onOpenPomodoro) }
             item {
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(stringResource(R.string.today_tasks), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
@@ -209,7 +213,15 @@ private fun DailyMissionCard(state: TodayState) {
 }
 
 @Composable
-private fun QuickHabits(state: TodayState, onDrink: () -> Unit, onOpenHabits: () -> Unit) {
+private fun QuickHabits(
+    state: TodayState,
+    onDrink: () -> Unit,
+    onOpenHabits: () -> Unit,
+    onOpenSession: (Long) -> Unit,
+    onOpenPomodoro: () -> Unit,
+) {
+    // Exercise/reading open the timer of the session to do now; with nothing left today, the Habits tab.
+    val openType = { type: HabitType -> sessionToOpen(state.sessions, type)?.let { onOpenSession(it.id) } ?: onOpenHabits() }
     Column {
         Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
             Text(stringResource(R.string.quick_habits), style = MaterialTheme.typography.titleMedium, color = Quest.TextMuted, modifier = Modifier.weight(1f))
@@ -223,14 +235,23 @@ private fun QuickHabits(state: TodayState, onDrink: () -> Unit, onOpenHabits: ()
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             if (state.hydration.dailyGoal > 0) item { HabitChip("💧", waterLabel, Quest.Water, onDrink) }
             if (state.sessions.any { it.type == HabitType.EXERCISE.name }) {
-                item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise, onOpenHabits) }
+                item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise) { openType(HabitType.EXERCISE) } }
             }
             if (state.sessions.any { it.type == HabitType.READING.name }) {
-                item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading, onOpenHabits) }
+                item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading) { openType(HabitType.READING) } }
             }
-            if (state.pomodoroActive) item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onOpenHabits) }
+            if (state.pomodoroActive) item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onOpenPomodoro) }
         }
     }
+}
+
+/** The running session of [type], else the earliest one not done today, else null. */
+private fun sessionToOpen(sessions: List<HabitSessionEntity>, type: HabitType): HabitSessionEntity? {
+    val ofType = sessions.filter { it.type == type.name }
+    ofType.firstOrNull { it.startedAt != null }?.let { return it }
+    val tz = TimeZone.currentSystemDefault()
+    val todayStart = Clock.System.now().toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
+    return ofType.filter { (it.lastCompletedAt ?: 0) < todayStart }.minByOrNull { it.time }
 }
 
 @Composable

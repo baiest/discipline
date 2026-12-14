@@ -254,7 +254,7 @@ private fun SessionCard(
                     Spacer(Modifier.weight(1f))
                 }
                 else -> {
-                    Button(onClick = { vm.start(s, onOpen) }, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
+                    Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
                         Text(stringResource(R.string.action_start))
                     }
                     TextButton(onClick = { vm.skip(s) }) { Text(stringResource(R.string.action_skip_today), color = Quest.TextMuted) }
