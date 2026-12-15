@@ -1,5 +1,10 @@
 package com.baiest.discipline.ui.today
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
@@ -233,14 +238,16 @@ private fun QuickHabits(
         else stringResource(R.string.quick_water, water.currentCount)
         // Only habits the user has set up; tapping water logs a glass (with undo), the rest open Hábitos.
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (state.hydration.dailyGoal > 0) item { HabitChip("💧", waterLabel, Quest.Water, onDrink) }
+            if (state.hydration.dailyGoal > 0) item {
+                HabitChip("💧", waterLabel, Quest.Water, onClick = onDrink, progress = state.hydration.currentCount.toFloat() / state.hydration.dailyGoal)
+            }
             if (state.sessions.any { it.type == HabitType.EXERCISE.name }) {
                 item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise) { openType(HabitType.EXERCISE) } }
             }
             if (state.sessions.any { it.type == HabitType.READING.name }) {
                 item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading) { openType(HabitType.READING) } }
             }
-            if (state.pomodoroActive) item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onOpenPomodoro) }
+            if (state.pomodoroActive) item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onClick = onOpenPomodoro) }
         }
     }
 }
@@ -255,13 +262,34 @@ private fun sessionToOpen(sessions: List<HabitSessionEntity>, type: HabitType): 
 }
 
 @Composable
-private fun HabitChip(emoji: String, label: String, tint: Color, onClick: () -> Unit) {
+private fun HabitChip(emoji: String, label: String, tint: Color, progress: Float? = null, onClick: () -> Unit) {
+    // Water: the chip fills with water from the left as glasses add up, and the drop hops on each one.
+    val fill by animateFloatAsState((progress ?: 0f).coerceIn(0f, 1f), spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow), label = "chipFill")
+    val hop = remember { Animatable(0f) }
+    var lastProgress by remember { mutableStateOf(progress) }
+    LaunchedEffect(progress) {
+        if (progress != null && (lastProgress ?: 0f) < progress) {
+            hop.snapTo(0f)
+            hop.animateTo(1f, tween(520))
+        }
+        lastProgress = progress
+    }
     Row(
-        Modifier.clip(CircleShape).background(Quest.Surface).border(1.dp, tint.copy(alpha = 0.25f), CircleShape)
+        Modifier.clip(CircleShape).background(Quest.Surface)
+            .drawBehind { if (fill > 0f) drawRect(tint.copy(alpha = 0.22f), size = size.copy(width = size.width * fill)) }
+            .border(1.dp, tint.copy(alpha = 0.25f), CircleShape)
             .clickable(onClick = onClick).padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(emoji, fontSize = 20.sp)
+        Text(
+            emoji, fontSize = 20.sp,
+            modifier = Modifier.graphicsLayer {
+                val k = hop.value
+                translationY = -10.dp.toPx() * kotlin.math.sin(k * kotlin.math.PI.toFloat()) * (1f - k * 0.3f)
+                val s = 1f + 0.25f * kotlin.math.sin(k * kotlin.math.PI.toFloat())
+                scaleX = s; scaleY = s
+            },
+        )
         Spacer(Modifier.width(8.dp))
         Text(label, style = MaterialTheme.typography.titleMedium)
     }

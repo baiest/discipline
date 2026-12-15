@@ -67,6 +67,7 @@ import com.baiest.discipline.ui.components.EmojiBadge
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
 import com.baiest.discipline.ui.components.SectionLabel
+import com.baiest.discipline.ui.components.WaterGlasses
 import com.baiest.discipline.ui.components.XpBar
 import com.baiest.discipline.ui.formatHm
 import com.baiest.discipline.ui.theme.Quest
@@ -139,8 +140,8 @@ private fun WaterCard(state: HabitsState, vm: HabitsViewModel) {
             Pill(stringResource(R.string.xp_reward, Limits.WATER_POINTS), Quest.Water, Quest.Water.copy(alpha = 0.15f))
         }
         if (h.dailyGoal > 0) {
-            Spacer(Modifier.height(14.dp))
-            XpBar(h.currentCount.toFloat() / h.dailyGoal, color = Quest.Water)
+            Spacer(Modifier.height(16.dp))
+            WaterGlasses(h.currentCount, h.dailyGoal, Quest.Water, stringResource(R.string.xp_reward, Limits.WATER_POINTS))
         }
         Spacer(Modifier.height(14.dp))
         Button(
