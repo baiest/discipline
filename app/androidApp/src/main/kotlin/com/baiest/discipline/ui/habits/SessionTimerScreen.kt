@@ -1,6 +1,9 @@
 package com.baiest.discipline.ui.habits
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -43,7 +46,12 @@ import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.reminders.AlarmScheduler
 import com.baiest.discipline.service.HabitService
 import com.baiest.discipline.ui.components.Pill
+import com.baiest.discipline.ui.components.ConfettiBurst
+import com.baiest.discipline.ui.components.HeartRate
 import com.baiest.discipline.ui.components.ProgressRing
+import com.baiest.discipline.ui.components.TurningBook
+import com.baiest.discipline.ui.components.heartbeat
+import com.baiest.discipline.ui.components.rememberHeartbeat
 import com.baiest.discipline.ui.theme.Quest
 import com.baiest.discipline.ui.ticker
 import kotlinx.coroutines.flow.SharingStarted
@@ -153,16 +161,29 @@ fun SessionTimerScreen(
             style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center,
         )
 
-        ProgressRing(if (done) 1f else state.progress, if (done) Quest.Success else tint, size = 290.dp, stroke = 20.dp) {
+        // Finished: confetti bursts out of the ring; exercise gets a beating heart and heart-rate line
+        // (the whole ring pulses with it), reading an open book turning its pages.
+        val beat by rememberHeartbeat()
+        Box(contentAlignment = Alignment.Center) {
+            ProgressRing(
+                if (done) 1f else state.progress, if (done) Quest.Success else tint, size = 290.dp, stroke = 20.dp,
+                modifier = Modifier.graphicsLayer {
+                    val s = if (done && type == HabitType.EXERCISE) 1f + 0.035f * heartbeat(beat) else 1f
+                    scaleX = s; scaleY = s
+                },
+            ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (done) {
-                    Text("🎉", fontSize = 72.sp)
+                    if (type == HabitType.EXERCISE) HeartRate(tint, Modifier.size(width = 190.dp, height = 150.dp))
+                    else TurningBook(tint, Quest.Surface, Modifier.size(width = 190.dp, height = 150.dp))
                 } else {
                     val sec = (state.remainingMs + 999) / 1000
                     Text("%02d:%02d".format(sec / 60, sec % 60), fontSize = 68.sp, fontWeight = FontWeight.Black)
                     Text(stringResource(if (ready) R.string.timer_minutes else R.string.timer_left), color = Quest.TextMuted)
                 }
             }
+            }
+            if (done) ConfettiBurst(listOf(tint, Quest.Success, Quest.Xp, Quest.Streak), Modifier.size(360.dp))
         }
 
         if (ready) {
