@@ -77,15 +77,11 @@ object Rules {
     fun overduePenalty(points: Int): Int = max(1, points / 2)
 
     /**
-     * Streak after the midnight reset.
-     * - overdue > 0: reset to 0, then +1 if at least half the day's tasks were completed.
-     * - no overdue: +1 when anything was completed, unchanged when there was no activity.
+     * Streak after the midnight reset: the day counts only when something was completed
+     * and nothing was left overdue; any other day breaks the streak back to 0.
      */
-    fun streakAfterReset(streak: Int, completed: Int, overdue: Int): Int = when {
-        overdue > 0 -> if (completed > 0 && completed * 2 >= completed + overdue) 1 else 0
-        completed > 0 -> streak + 1
-        else -> streak
-    }
+    fun streakAfterReset(streak: Int, completed: Int, overdue: Int): Int =
+        if (completed > 0 && overdue == 0) streak + 1 else 0
 
     /** Hydration reminder interval: 16 waking hours spread over the goal, clamped to 30–120 min. */
     fun hydrationIntervalMinutes(goal: Int): Int = (960 / goal.coerceAtLeast(1)).coerceIn(30, 120)

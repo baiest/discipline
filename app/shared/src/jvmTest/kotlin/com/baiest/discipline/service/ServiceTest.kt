@@ -167,8 +167,8 @@ class ServiceTest {
         val missed = tasks.create("Olvidada", 10, at(10, 20), Recurrence.NONE)
         clock.current = at(11, 0, 1)
         engine.tick()
-        // 1 completed, 1 overdue → completed*2 >= total → streak 1; penalty 5.
-        assertEquals(1, db.stats().get()?.streak)
+        // Any overdue task breaks the streak, even with completions; penalty 5.
+        assertEquals(0, db.stats().get()?.streak)
         assertEquals(60 - 5, points())
         assertEquals(TaskStatus.PENDING.name, task(missed).status)
         assertNull(task(missed).remindedAt)
@@ -185,6 +185,30 @@ class ServiceTest {
         }
         assertEquals(3, db.stats().get()?.streak)
         assertEquals(3, db.stats().get()?.bestStreak)
+    }
+
+    @Test fun streakBreaksOnIdleOrSkippedDay() = runBlocking {
+        settings.setMarker(Engine.M_RESET, "2026-12-10")
+        tasks.complete(tasks.create("Día 1", 10, null, Recurrence.NONE))
+        clock.current = at(11, 0, 5)
+        engine.tick()
+        assertEquals(1, db.stats().get()?.streak)
+        // Day 11: nothing completed → back to 0.
+        clock.current = at(12, 0, 5)
+        engine.tick()
+        assertEquals(0, db.stats().get()?.streak)
+
+        tasks.complete(tasks.create("Día 12", 10, null, Recurrence.NONE))
+        clock.current = at(13, 0, 5)
+        engine.tick()
+        assertEquals(1, db.stats().get()?.streak)
+        // Day 13 completed, but the app never ticked on day 14: that empty day breaks the streak.
+        clock.current = at(13, 9)
+        tasks.complete(tasks.create("Día 13", 10, null, Recurrence.NONE))
+        clock.current = at(15, 9)
+        engine.tick()
+        assertEquals(0, db.stats().get()?.streak)
+        assertEquals(1, db.stats().get()?.bestStreak)
     }
 
     @Test fun hydrationBonusPaidOnce() = runBlocking {
