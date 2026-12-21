@@ -242,10 +242,10 @@ private fun QuickHabits(
                 HabitChip("💧", waterLabel, Quest.Water, onClick = onDrink, progress = state.hydration.currentCount.toFloat() / state.hydration.dailyGoal)
             }
             if (state.sessions.any { it.type == HabitType.EXERCISE.name }) {
-                item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise) { openType(HabitType.EXERCISE) } }
+                item { HabitChip("🏃", stringResource(R.string.habit_exercise), Quest.Exercise, progress = doneTodayFraction(state.sessions, HabitType.EXERCISE)) { openType(HabitType.EXERCISE) } }
             }
             if (state.sessions.any { it.type == HabitType.READING.name }) {
-                item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading) { openType(HabitType.READING) } }
+                item { HabitChip("📖", stringResource(R.string.habit_reading), Quest.Reading, progress = doneTodayFraction(state.sessions, HabitType.READING)) { openType(HabitType.READING) } }
             }
             if (state.pomodoroActive) item { HabitChip("🍅", stringResource(R.string.habit_pomodoro), Quest.Pomodoro, onClick = onOpenPomodoro) }
         }
@@ -256,14 +256,28 @@ private fun QuickHabits(
 private fun sessionToOpen(sessions: List<HabitSessionEntity>, type: HabitType): HabitSessionEntity? {
     val ofType = sessions.filter { it.type == type.name }
     ofType.firstOrNull { it.startedAt != null }?.let { return it }
-    val tz = TimeZone.currentSystemDefault()
-    val todayStart = Clock.System.now().toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
+    val todayStart = todayStartMs()
     return ofType.filter { (it.lastCompletedAt ?: 0) < todayStart }.minByOrNull { it.time }
+}
+
+/** Share of today's [type] sessions already finished (enabled ones; all of them if none is enabled). */
+private fun doneTodayFraction(sessions: List<HabitSessionEntity>, type: HabitType): Float {
+    val ofType = sessions.filter { it.type == type.name }
+    val todayStart = todayStartMs()
+    val done = ofType.count { (it.lastCompletedAt ?: 0) >= todayStart }
+    val total = ofType.count { it.enabled }.takeIf { it > 0 } ?: ofType.size
+    return if (total == 0) 0f else (done.toFloat() / total).coerceAtMost(1f)
+}
+
+private fun todayStartMs(): Long {
+    val tz = TimeZone.currentSystemDefault()
+    return Clock.System.now().toLocalDateTime(tz).date.atStartOfDayIn(tz).toEpochMilliseconds()
 }
 
 @Composable
 private fun HabitChip(emoji: String, label: String, tint: Color, progress: Float? = null, onClick: () -> Unit) {
-    // Water: the chip fills with water from the left as glasses add up, and the drop hops on each one.
+    // The chip fills with its tint from the left as progress adds up (glasses of water, sessions
+    // done today), and the emoji hops on each step.
     val fill by animateFloatAsState((progress ?: 0f).coerceIn(0f, 1f), spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow), label = "chipFill")
     val hop = remember { Animatable(0f) }
     var lastProgress by remember { mutableStateOf(progress) }

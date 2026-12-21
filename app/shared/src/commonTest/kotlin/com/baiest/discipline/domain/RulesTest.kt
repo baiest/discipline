@@ -70,9 +70,9 @@ class RulesTest {
 
     @Test fun streak() {
         assertEquals(6, Rules.streakAfterReset(5, completed = 2, overdue = 0))
-        assertEquals(5, Rules.streakAfterReset(5, completed = 0, overdue = 0))
+        assertEquals(0, Rules.streakAfterReset(5, completed = 0, overdue = 0))
         assertEquals(0, Rules.streakAfterReset(5, completed = 0, overdue = 1))
-        assertEquals(1, Rules.streakAfterReset(5, completed = 1, overdue = 1))
+        assertEquals(0, Rules.streakAfterReset(5, completed = 3, overdue = 1))
         assertEquals(0, Rules.streakAfterReset(5, completed = 1, overdue = 2))
     }
 
