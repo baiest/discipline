@@ -16,15 +16,10 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -37,43 +32,32 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
 /**
  * Today's water as a row of glasses. Logging a glass drops a drop into the next empty one, the
- * water rises with a wave that settles, the glass bounces and "+N XP" floats up from it; undoing
- * drains the last glass.
+ * water rises with a wave that settles and the glass bounces; undoing drains the last glass.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WaterGlasses(count: Int, goal: Int, color: Color, xpLabel: String, modifier: Modifier = Modifier) {
-    // Which glass was just filled, so only that one plays the XP float.
-    var celebrate by remember { mutableIntStateOf(-1) }
-    var last by remember { mutableIntStateOf(count) }
-    LaunchedEffect(count) {
-        if (count > last) celebrate = count - 1
-        last = count
-    }
+fun WaterGlasses(count: Int, goal: Int, color: Color, modifier: Modifier = Modifier) {
     val glasses = maxOf(goal, count)
     FlowRow(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         repeat(glasses) { i ->
-            Glass(filled = i < count, color = color, celebrate = celebrate == i, xpLabel = xpLabel, onCelebrated = { if (celebrate == i) celebrate = -1 })
+            Glass(filled = i < count, color = color)
         }
     }
 }
 
 @Composable
-private fun Glass(filled: Boolean, color: Color, celebrate: Boolean, xpLabel: String, onCelebrated: () -> Unit) {
+private fun Glass(filled: Boolean, color: Color) {
     val level = remember { Animatable(if (filled) 1f else 0f) }
     val drop = remember { Animatable(-1f) } // -1: no drop; 0..1: falling
     val slosh = remember { Animatable(0f) }
     val bounce = remember { Animatable(1f) }
-    val xp = remember { Animatable(-1f) }
     LaunchedEffect(filled) {
         if (filled && level.value < 1f) {
             drop.snapTo(0f)
@@ -85,16 +69,6 @@ private fun Glass(filled: Boolean, color: Color, celebrate: Boolean, xpLabel: St
         } else if (!filled && level.value > 0f) {
             drop.snapTo(-1f)
             level.animateTo(0f, tween(380, easing = FastOutSlowInEasing))
-        }
-    }
-    LaunchedEffect(celebrate) {
-        if (celebrate) {
-            // Wait for the drop to land before the reward floats up.
-            delay(380)
-            xp.snapTo(0f)
-            xp.animateTo(1f, tween(1100))
-            xp.snapTo(-1f)
-            onCelebrated()
         }
     }
     val waves = rememberInfiniteTransition(label = "glassWave")
@@ -151,23 +125,6 @@ private fun Glass(filled: Boolean, color: Color, celebrate: Boolean, xpLabel: St
                 drawPath(tear, color)
                 drawCircle(Color.White.copy(alpha = 0.7f), r * 0.28f, Offset(cx - r * 0.35f, dy + r * 0.1f))
             }
-        }
-        if (xp.value >= 0f) {
-            Text(
-                xpLabel,
-                color = color,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Black,
-                maxLines = 1,
-                softWrap = false,
-                // Unbounded: the label floats wider than the glass without pushing its neighbours.
-                modifier = Modifier.wrapContentSize(unbounded = true).graphicsLayer {
-                    translationY = -(20.dp.toPx() + 30.dp.toPx() * xp.value)
-                    alpha = if (xp.value < 0.7f) 1f else 1f - (xp.value - 0.7f) / 0.3f
-                    val s = 0.7f + 0.3f * minOf(1f, xp.value * 4f)
-                    scaleX = s; scaleY = s
-                },
-            )
         }
     }
 }

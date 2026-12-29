@@ -6,10 +6,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -38,7 +36,6 @@ import com.baiest.discipline.domain.TaskStatus
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.service.TaskService
 import com.baiest.discipline.ui.clockLabel
-import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
 import com.baiest.discipline.ui.components.SectionLabel
 import com.baiest.discipline.ui.theme.Quest
@@ -150,8 +147,5 @@ private fun TaskLine(item: TaskWithTags, group: Group, today: LocalDate, tz: Tim
             Text(t.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (meta.isNotEmpty()) Text(meta, color = if (overdue) Quest.Rescue else Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(Modifier.width(8.dp))
-        val accent = if (overdue) Quest.Rescue else Quest.XpLight
-        Pill(stringResource(R.string.xp_reward, t.points), accent, accent.copy(alpha = 0.15f))
     }
 }

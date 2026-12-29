@@ -12,8 +12,9 @@ phone (SQLite via Room); reminders and nags run locally. No server or Telegram n
 | `design/stitch/` | Screens generated in Stitch (source of truth for the UI). |
 
 Key shared types:
-- `domain/Rules.kt`: pure business rules ported from the Go bot (recurrence, nag levels, quiet hours, streak, penalties, levels).
+- `domain/Rules.kt`: pure business rules ported from the Go bot (recurrence, nag levels, quiet hours) plus how days, streak and constancy are measured.
 - `service/TaskService`, `HabitService`, `StatsService`, `SettingsService`: what the UI calls.
+- `service/DayService`: scores each day; `days` holds the frozen result of every finished one.
 - `service/Engine`: replaces the Go scheduler jobs. The platform calls `tick()` when an alarm fires, shows the returned `Notice`s, then schedules one exact alarm at `nextWakeAt()`.
 
 Reminders (`androidApp/reminders/`):
@@ -33,10 +34,17 @@ Translations (no hardcoded user-facing text):
 - To add a language, copy `res/values/strings.xml` to `res/values-<lang>/strings.xml` and translate it. Keep the names and the `%N$` placeholders. No code changes are needed.
 - New text goes in `strings.xml`. Never put user-facing string literals in Kotlin.
 
-Behavior changes vs. the Go bot (intentional bug fixes):
-- Undo deletes the next occurrence a recurring task created, and revokes today's chest.
-- Undo rows never count as completions for the streak or stats.
-- Hydration goal bonus is paid once per day (Go paid it on every glass after the goal).
+Measuring progress (there are no points, XP or levels):
+- **Day score** = done / planned. Each dated task due by today, each enabled session and the water goal weigh 1; water counts partially. Undated tasks count only once done. Giving up a task or skipping a session counts as not done. Pomodoro is tracked but not scored.
+- **Fulfilled day**: 80% or more. **Streak**: +1 per fulfilled day, back to 0 otherwise; a day with nothing planned is neutral.
+- **Constancy** (0–100%): moves 7% of the way towards each day's result, with full credit from 80% on. It grows on every fulfilled day and dips a little on a bad one (`Rules.constancy`, always recomputed from `days`).
+- At midnight `Engine.dailyReset` freezes every day since the last reset, then revives past-due tasks. The current day is shown live, but only joins constancy and the weekly average when it raises them.
+- DB v2 is additive: the XP-era columns remain, unused. Past days are rebuilt once from the old log (tasks only, approximate).
+
+Behavior changes vs. the Go bot:
+- No points, penalties or daily chest; see above.
+- Undo deletes the next occurrence a recurring task created.
+- Undo rows never count as completions.
 - Stats count pomodoro and reading by `ProgressKind`, not by parsing descriptions.
 
 ## Build & test

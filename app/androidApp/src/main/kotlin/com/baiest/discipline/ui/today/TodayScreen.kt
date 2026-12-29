@@ -1,19 +1,18 @@
 package com.baiest.discipline.ui.today
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,14 +51,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -71,14 +76,15 @@ import com.baiest.discipline.data.TaskWithTags
 import com.baiest.discipline.domain.HabitType
 import com.baiest.discipline.domain.TaskStatus
 import com.baiest.discipline.i18n.Strings
+import com.baiest.discipline.ui.clockLabel
+import com.baiest.discipline.ui.components.ConfettiBurst
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.ProgressRing
 import com.baiest.discipline.ui.components.QuestCard
-import com.baiest.discipline.ui.components.XpBar
-import com.baiest.discipline.ui.clockLabel
 import com.baiest.discipline.ui.localHourMinute
 import com.baiest.discipline.ui.task.TaskSheet
 import com.baiest.discipline.ui.theme.Quest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.datetime.Clock
 import kotlinx.datetime.Instant
@@ -104,6 +110,15 @@ fun TodayScreen(
     var editing by rememberSaveable { mutableStateOf<Long?>(null) }
     var creating by rememberSaveable { mutableStateOf(false) }
     var burst by remember { mutableStateOf<TodayEvent.Completed?>(null) }
+    var dayDone by remember { mutableStateOf(false) }
+
+    // Whatever finished the day (a task, a glass, a session on another screen), it is celebrated here.
+    LaunchedEffect(state.day.isComplete) {
+        if (state.day.isComplete && vm.claimDayCelebration()) {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            dayDone = true
+        }
+    }
 
     LaunchedEffect(Unit) {
         vm.events.collect { e ->
@@ -112,19 +127,13 @@ fun TodayScreen(
                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                     burst = e
                     launch {
-                        val msg = if (e.chest) context.getString(R.string.snack_completed_chest, e.points, strings.celebration())
-                        else context.getString(R.string.snack_completed, e.points, strings.celebration())
-                        val r = snackbar.showSnackbar(msg, context.getString(R.string.action_undo), duration = SnackbarDuration.Short)
+                        val r = snackbar.showSnackbar(strings.celebration(), context.getString(R.string.action_undo), duration = SnackbarDuration.Short)
                         if (r == SnackbarResult.ActionPerformed) vm.undo(e.taskId)
                     }
                 }
                 is TodayEvent.Drank -> {
                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                    val msg = when {
-                        e.goalReached -> context.getString(R.string.feedback_water_goal, e.count, e.goal, e.points)
-                        e.goal > 0 -> context.getString(R.string.feedback_water_progress, e.count, e.goal, e.points)
-                        else -> context.getString(R.string.feedback_water_count, e.count, e.points)
-                    }
+                    val msg = strings.waterLogged(e.count, e.goal, e.goalReached)
                     launch {
                         val r = snackbar.showSnackbar(msg, context.getString(R.string.action_undo), duration = SnackbarDuration.Short)
                         if (r == SnackbarResult.ActionPerformed) vm.undoDrink()
@@ -164,7 +173,8 @@ fun TodayScreen(
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp).size(64.dp),
         ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.new_mission), modifier = Modifier.size(32.dp)) }
 
-        XpBurst(burst, onDone = { burst = null }, modifier = Modifier.align(Alignment.Center))
+        if (!dayDone) CheckBurst(burst, onDone = { burst = null }, modifier = Modifier.align(Alignment.Center))
+        AnimatedVisibility(dayDone, enter = fadeIn(), exit = fadeOut()) { DayCompleteOverlay(onDone = { dayDone = false }) }
     }
 
     if (creating) TaskSheet(taskId = null, snackbar = snackbar, onDismiss = { creating = false })
@@ -178,7 +188,7 @@ private fun Greeting(state: TodayState) {
         when (hour) { in 5..11 -> R.string.greeting_morning; in 12..18 -> R.string.greeting_afternoon; else -> R.string.greeting_evening },
         state.settings.name.ifBlank { stringResource(R.string.default_player_name) },
     )
-    // Plain header: level lives in Progreso and the streak in the top bar.
+    // Plain header: constancy lives in Progreso and the streak in the top bar.
     Column(Modifier.padding(horizontal = 4.dp)) {
         Text(greeting, style = MaterialTheme.typography.headlineMedium)
         Text(stringResource(R.string.greeting_kicker), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
@@ -199,18 +209,19 @@ private fun DailyMissionCard(state: TodayState) {
                     Text(stringResource(R.string.daily_mission), style = MaterialTheme.typography.labelLarge)
                 }
                 val headline = when {
-                    state.total == 0 -> stringResource(R.string.daily_empty)
-                    state.remaining == 0 -> stringResource(R.string.daily_complete)
-                    state.done == 0 -> pluralStringResource(R.plurals.daily_start, state.total, state.total)
+                    !state.loaded -> ""
+                    state.day.total == 0 -> stringResource(R.string.daily_empty)
+                    state.day.isComplete -> stringResource(R.string.daily_complete)
+                    state.day.completed == 0 -> pluralStringResource(R.plurals.daily_start, state.day.total, state.day.total)
                     else -> pluralStringResource(R.plurals.daily_progress, state.remaining, state.remaining)
                 }
                 Text(headline, style = MaterialTheme.typography.titleLarge)
             }
             Spacer(Modifier.width(12.dp))
-            ProgressRing(state.progress, Quest.Success) {
+            ProgressRing(state.day.fraction.toFloat(), Quest.Success) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("${(state.progress * 100).toInt()}%", style = MaterialTheme.typography.headlineMedium)
-                    Text(stringResource(R.string.tasks_ratio, state.done, state.total), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
+                    Text("${state.day.percent}%", style = MaterialTheme.typography.headlineMedium)
+                    Text(stringResource(R.string.day_ratio, state.day.completed, state.day.total), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -341,11 +352,6 @@ private fun TaskRow(item: TaskWithTags, onToggle: () -> Unit, onOpen: () -> Unit
             val meta = listOfNotNull(time, item.tags.takeIf { it.isNotEmpty() }?.joinToString(" ") { "#$it" }).joinToString(" · ")
             if (meta.isNotEmpty()) Text(meta, color = if (rescue) Quest.Rescue else Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
         }
-        Spacer(Modifier.width(8.dp))
-        Pill(
-            stringResource(if (done) R.string.xp_earned else R.string.xp_reward, t.points),
-            accent, accent.copy(alpha = 0.15f),
-        )
     }
 }
 
@@ -359,30 +365,50 @@ private fun EmptyTasks(onCreate: () -> Unit) {
     }
 }
 
-/** Floating "+15 XP" that pops and rises when a mission is completed. */
+/** A check that pops, draws itself and fades when a mission is completed. */
 @Composable
-private fun XpBurst(event: TodayEvent.Completed?, onDone: () -> Unit, modifier: Modifier = Modifier) {
-    val rise = remember { Animatable(0f) }
+private fun CheckBurst(event: TodayEvent.Completed?, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    if (event == null) return
+    val pop = remember(event) { Animatable(0f) }
+    val draw = remember(event) { Animatable(0f) }
+    val fade = remember(event) { Animatable(1f) }
     LaunchedEffect(event) {
-        if (event == null) return@LaunchedEffect
-        rise.snapTo(0f)
-        rise.animateTo(1f, tween(1100))
+        launch { pop.animateTo(1f, spring(dampingRatio = 0.5f, stiffness = Spring.StiffnessMedium)) }
+        draw.animateTo(1f, tween(320, delayMillis = 100))
+        fade.animateTo(0f, tween(260, delayMillis = 220))
         onDone()
     }
-    AnimatedVisibility(event != null, modifier, enter = scaleIn() + fadeIn(), exit = fadeOut()) {
-        val e = event ?: return@AnimatedVisibility
-        Column(
-            Modifier.padding(bottom = (rise.value * 120).dp).alpha(1f - rise.value * 0.6f),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            if (e.chest) Text("🏆", fontSize = 64.sp)
-            Text(
-                stringResource(R.string.xp_reward, e.points),
-                fontSize = 44.sp, fontWeight = FontWeight.Black,
-                style = MaterialTheme.typography.headlineLarge.copy(
-                    brush = Brush.verticalGradient(listOf(Quest.XpLight, Quest.Success)),
-                ),
-            )
+    val color = Quest.Success
+    Canvas(modifier.size(112.dp).graphicsLayer { alpha = fade.value; scaleX = pop.value; scaleY = pop.value }) {
+        drawCircle(color)
+        val check = Path().apply {
+            moveTo(size.width * 0.29f, size.height * 0.52f)
+            lineTo(size.width * 0.44f, size.height * 0.67f)
+            lineTo(size.width * 0.72f, size.height * 0.36f)
+        }
+        val measure = PathMeasure().apply { setPath(check, false) }
+        val drawn = Path().also { measure.getSegment(0f, measure.length * draw.value, it, true) }
+        drawPath(drawn, Color.White, style = Stroke(9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    }
+}
+
+/** Everything planned for today is done. Goes away on its own or with a tap. */
+@Composable
+private fun DayCompleteOverlay(onDone: () -> Unit) {
+    LaunchedEffect(Unit) {
+        delay(3200)
+        onDone()
+    }
+    Box(
+        Modifier.fillMaxSize().background(Quest.Night.copy(alpha = 0.96f))
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onDone),
+        contentAlignment = Alignment.Center,
+    ) {
+        ConfettiBurst(listOf(Quest.Success, Quest.Xp, Quest.Streak, Quest.Water), Modifier.fillMaxSize())
+        Column(Modifier.padding(32.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("🌟", fontSize = 72.sp)
+            Text(stringResource(R.string.day_complete_title), style = MaterialTheme.typography.headlineLarge, textAlign = TextAlign.Center)
+            Text(stringResource(R.string.day_complete_body), color = Quest.TextMuted, textAlign = TextAlign.Center)
         }
     }
 }

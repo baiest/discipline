@@ -41,7 +41,6 @@ import androidx.lifecycle.viewModelScope
 import com.baiest.discipline.R
 import com.baiest.discipline.data.HabitSessionEntity
 import com.baiest.discipline.domain.HabitType
-import com.baiest.discipline.domain.Limits
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.reminders.AlarmScheduler
 import com.baiest.discipline.service.HabitService
@@ -88,9 +87,9 @@ class SessionTimerViewModel(private val habits: HabitService, private val schedu
     /** Ends now with the reward (same as "Terminar" on the card). */
     fun finishNow() = viewModelScope.launch { habits.finishSession(sessionId); scheduler.reschedule() }
 
-    /** Stops the timer without reward: the session goes back to "not started" for today. */
+    /** Stops the timer without completing it: the session goes back to "not started" for today. */
     fun cancel(session: HabitSessionEntity, then: () -> Unit) = viewModelScope.launch {
-        habits.restoreSession(session.copy(startedAt = null), revokeReward = false)
+        habits.restoreSession(session.copy(startedAt = null), wasCompleted = false)
         scheduler.reschedule()
         then()
     }
@@ -136,7 +135,6 @@ fun SessionTimerScreen(
 
     val type = HabitType.valueOf(s.type)
     val tint = if (type == HabitType.EXERCISE) Quest.Exercise else Quest.Reading
-    val points = if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS
     val done = !state.running && sawRunning
     val ready = !state.running && !sawRunning
 
@@ -187,14 +185,12 @@ fun SessionTimerScreen(
         }
 
         if (ready) {
-            Pill(stringResource(R.string.timer_reward_on_finish, points), Quest.XpLight, Quest.Surface)
             Text(stringResource(R.string.timer_ready_hint), color = Quest.TextMuted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             BigButton(stringResource(R.string.timer_start), tint) { vm.start() }
             TextButton(onClick = onClose) { Text(stringResource(R.string.timer_back), style = MaterialTheme.typography.titleMedium) }
         } else if (done) {
             Text(stringResource(R.string.timer_done_title), style = MaterialTheme.typography.headlineSmall)
-            Pill(stringResource(R.string.timer_reward, points), Quest.XpLight, Quest.Surface)
             Spacer(Modifier.height(8.dp))
             BigButton(stringResource(R.string.timer_back), Quest.Xp, onClose)
         } else {

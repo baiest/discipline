@@ -82,8 +82,6 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.koin.compose.koinInject
 
-private val XP_OPTIONS = listOf(5, 10, 20, 50)
-
 /** Create ([taskId] null) or edit a mission. Matches the "Nueva misión" Stitch screen. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -101,7 +99,6 @@ fun TaskSheet(
     val sheet = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     var title by rememberSaveable { mutableStateOf("") }
-    var points by rememberSaveable { mutableStateOf(10) }
     var hasTime by rememberSaveable { mutableStateOf(false) }
     var hour by rememberSaveable { mutableStateOf(9) }
     var minute by rememberSaveable { mutableStateOf(0) }
@@ -124,7 +121,6 @@ fun TaskSheet(
         }
         val t = tasks.get(taskId) ?: return@LaunchedEffect onDismiss()
         title = t.title
-        points = t.points
         recurrence = Recurrence.valueOf(t.recurrence)
         t.dueAt?.let { Instant.fromEpochMilliseconds(it).toLocalDateTime(tz) }?.let { due ->
             hasTime = true; hour = due.hour; minute = due.minute
@@ -165,8 +161,8 @@ fun TaskSheet(
         }
         val tags = selectedTags.toList() + listOfNotNull(newTag.trim().takeIf { it.isNotEmpty() })
         strings.validated(onError = { msg -> scope.launch { snackbar.showSnackbar(msg) } }) {
-            if (taskId == null) tasks.create(title, points, due, recurrence, tags)
-            else tasks.update(taskId, title, points, due, recurrence, tags)
+            if (taskId == null) tasks.create(title, due, recurrence, tags)
+            else tasks.update(taskId, title, due, recurrence, tags)
             sheet.hide()
             onDismiss()
         }
@@ -203,13 +199,6 @@ fun TaskSheet(
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
-
-            SectionLabel(stringResource(R.string.label_xp_reward))
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                (XP_OPTIONS + listOfNotNull(points.takeIf { it !in XP_OPTIONS })).forEach { xp ->
-                    ChoiceChip(stringResource(R.string.xp_reward, xp), points == xp, Modifier.weight(1f)) { points = xp }
-                }
-            }
 
             WhenPicker(
                 today = today,

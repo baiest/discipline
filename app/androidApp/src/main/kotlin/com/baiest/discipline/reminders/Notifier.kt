@@ -67,7 +67,7 @@ class Notifier(private val context: Context, private val strings: Strings) {
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .build()
 
-    /** Short-lived confirmation that replaces the reminder ("✅ +10 XP"). */
+    /** Short-lived confirmation that replaces the reminder ("✅ ¡Misión cumplida!"). */
     fun feedback(key: String, title: String, body: String) {
         val b = NotificationCompat.Builder(context, CH_FEEDBACK)
             .setSmallIcon(R.drawable.ic_notification)

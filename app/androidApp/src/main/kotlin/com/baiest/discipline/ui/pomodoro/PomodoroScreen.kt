@@ -135,11 +135,6 @@ fun PomodoroScreen(onClose: () -> Unit, vm: PomodoroViewModel = koinViewModel())
             }
         }
 
-        Pill(
-            stringResource(R.string.pomodoro_reward, p.totalBlocks * Limits.POMODORO_POINTS_PER_BLOCK),
-            Quest.XpLight, Quest.Surface,
-        )
-
         Spacer(Modifier.height(8.dp))
         when (phase) {
             PomodoroPhase.WAITING -> BigButton(stringResource(R.string.pomodoro_start_block, p.currentBlock), Quest.Pomodoro, vm::startBlock)

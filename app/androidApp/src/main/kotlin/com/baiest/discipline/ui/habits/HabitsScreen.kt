@@ -137,11 +137,10 @@ private fun WaterCard(state: HabitsState, vm: HabitsViewModel) {
                     color = Quest.TextMuted,
                 )
             }
-            Pill(stringResource(R.string.xp_reward, Limits.WATER_POINTS), Quest.Water, Quest.Water.copy(alpha = 0.15f))
         }
         if (h.dailyGoal > 0) {
             Spacer(Modifier.height(16.dp))
-            WaterGlasses(h.currentCount, h.dailyGoal, Quest.Water, stringResource(R.string.xp_reward, Limits.WATER_POINTS))
+            WaterGlasses(h.currentCount, h.dailyGoal, Quest.Water)
         }
         Spacer(Modifier.height(14.dp))
         Button(
@@ -182,7 +181,7 @@ private fun PomodoroCard(state: HabitsState, onOpen: () -> Unit, vm: HabitsViewM
                 Text(stringResource(R.string.habit_pomodoro), style = MaterialTheme.typography.titleMedium)
                 Text(
                     if (active) stringResource(R.string.pomodoro_active, p!!.currentBlock, p.totalBlocks)
-                    else stringResource(R.string.pomodoro_pitch, Limits.POMODORO_FOCUS_MINUTES, Limits.POMODORO_POINTS_PER_BLOCK),
+                    else stringResource(R.string.pomodoro_pitch, Limits.POMODORO_FOCUS_MINUTES),
                     color = Quest.TextMuted,
                 )
             }
