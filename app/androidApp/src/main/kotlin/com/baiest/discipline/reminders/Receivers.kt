@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.baiest.discipline.R
+import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.domain.Limits
 import com.baiest.discipline.service.HabitService
 import com.baiest.discipline.service.TaskService
@@ -67,6 +68,7 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
     private val habits: HabitService by inject()
     private val scheduler: AlarmScheduler by inject()
     private val notifier: Notifier by inject()
+    private val strings: Strings by inject()
 
     override fun onReceive(context: Context, intent: Intent) {
         val key = intent.getStringExtra(EXTRA_KEY) ?: return
@@ -75,12 +77,9 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
         runAsync("ActionReceiver") {
             when (intent.action) {
                 DONE -> {
-                    val r = tasks.complete(taskId)
-                    if (r == null) notifier.cancel(key)
-                    else notifier.feedback(
-                        key, context.getString(R.string.feedback_done_title),
-                        context.getString(if (r.chestEarned) R.string.feedback_xp_chest else R.string.feedback_xp, r.pointsEarned),
-                    )
+                    if (tasks.complete(taskId)) {
+                        notifier.feedback(key, context.getString(R.string.feedback_done_title), strings.celebration())
+                    } else notifier.cancel(key)
                 }
                 SNOOZE -> {
                     tasks.snooze(taskId)
@@ -95,12 +94,7 @@ class ActionReceiver : BroadcastReceiver(), KoinComponent {
                 }
                 DRINK -> {
                     val r = habits.drink()
-                    val body = when {
-                        r.goalReached -> context.getString(R.string.feedback_water_goal, r.count, r.goal, r.pointsEarned)
-                        r.goal > 0 -> context.getString(R.string.feedback_water_progress, r.count, r.goal, r.pointsEarned)
-                        else -> context.getString(R.string.feedback_water_count, r.count, r.pointsEarned)
-                    }
-                    notifier.feedback(key, context.getString(R.string.feedback_water_title), body)
+                    notifier.feedback(key, context.getString(R.string.feedback_water_title), strings.waterLogged(r.count, r.goal, r.goalReached))
                 }
                 WATER_SNOOZE -> {
                     habits.snoozeWater()

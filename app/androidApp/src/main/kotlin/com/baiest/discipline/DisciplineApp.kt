@@ -44,7 +44,7 @@ class DisciplineApp : Application() {
                     single { AlarmScheduler(get(), get(), get(), get(), get()) }
                     single { ReminderSync(get(), get()) }
                     single { Updater(get(), appScope) }
-                    viewModel { TodayViewModel(get(), get(), get(), get()) }
+                    viewModel { TodayViewModel(get(), get(), get(), get(), get()) }
                     viewModel { HabitsViewModel(get(), get()) }
                     viewModel { PomodoroViewModel(get(), get()) }
                     viewModel { SessionTimerViewModel(get(), get()) }

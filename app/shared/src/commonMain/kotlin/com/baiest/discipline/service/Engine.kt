@@ -15,9 +15,13 @@ import com.baiest.discipline.domain.Recurrence
 import com.baiest.discipline.domain.Rules
 import com.baiest.discipline.domain.Settings
 import com.baiest.discipline.domain.TaskStatus
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.DayOfWeek
 import kotlinx.datetime.Instant
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
+import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
@@ -31,9 +35,10 @@ import kotlin.time.Duration.Companion.seconds
  */
 class Engine(
     private val db: AppDatabase,
-    private val ledger: Ledger,
+    private val log: ActivityLog,
     private val settings: SettingsService,
     private val habits: HabitService,
+    private val days: DayService,
     private val clock: AppClock,
 ) {
     suspend fun tick(now: Instant = clock.now()): List<Notice> {
@@ -61,9 +66,13 @@ class Engine(
 
         // Midnight reset. First launch only records the marker.
         val lastReset = settings.marker(M_RESET)
+        if (settings.marker(M_HISTORY) == null) {
+            if (lastReset != null) days.rebuildHistory(until = LocalDate.parse(lastReset))
+            settings.setMarker(M_HISTORY, today)
+        }
         if (lastReset == null) settings.setMarker(M_RESET, today)
         else if (lastReset != today) {
-            dailyReset(now, tz)
+            dailyReset(LocalDate.parse(lastReset), now, tz)
             settings.setMarker(M_RESET, today)
         }
 
@@ -92,60 +101,47 @@ class Engine(
             }
         }
         once(M_GOOD_NIGHT, s.sleepStartHour, 0, 2.hours) {
-            val start = Rules.startOfDay(now, tz).toEpochMilliseconds()
-            val pts = db.progress().netPointsBetween(start, now.toEpochMilliseconds() + 1)
-            out += Notice("good-night", Message.GoodNight(name, openTodayCount(now, tz), pts))
+            val score = days.score(Rules.localDate(now, tz))
+            out += Notice("good-night", Message.GoodNight(name, openTodayCount(now, tz), score.percent))
         }
         if (now.toLocalDateTime(tz).dayOfWeek == DayOfWeek.SUNDAY) {
             once(M_WEEKLY, 9, 0, 6.hours) {
                 val to = now.toEpochMilliseconds() + 1
                 val from = (now - 7.days).toEpochMilliseconds()
-                val xp = db.progress().netPointsBetween(from, to)
+                val weekAgo = Rules.localDate(now, tz).minus(7, DateTimeUnit.DAY).toString()
+                val percent = StatsService.averagePercent(days.closed().filter { it.date in weekAgo..<today }.map { it.score() }) ?: 0
                 val done = (db.progress().countKindBetween(ProgressKind.TASK.name, from, to) -
                     db.progress().countKindBetween(ProgressKind.UNDO.name, from, to)).coerceAtLeast(0)
                 val streak = db.stats().get()?.streak ?: 0
-                out += Notice("weekly", Message.WeeklyReport(xp, streak, done, openTodayCount(now, tz)))
+                out += Notice("weekly", Message.WeeklyReport(percent, streak, done, openTodayCount(now, tz)))
             }
         }
     }
 
     private suspend fun openTodayCount(now: Instant, tz: TimeZone): Int =
-        db.tasks().openForDay(Rules.startOfDay(now, tz).toEpochMilliseconds(), Rules.endOfDay(now, tz).toEpochMilliseconds()).size
+        db.tasks().openForDay(Rules.endOfDay(now, tz).toEpochMilliseconds()).size
 
     /**
-     * Port of jobs/reset.go for the day that just ended:
-     * penalise past-due pending tasks, update the streak, revive overdue + failed recurring tasks.
+     * Midnight reset: freezes the score of every day since [lastReset] (several when the phone was
+     * off), updates the streak, then brings overdue and failed recurring tasks back to pending.
      */
-    internal suspend fun dailyReset(now: Instant, tz: TimeZone) {
-        val todayStart = Rules.startOfDay(now, tz)
-        val yesterdayStart = todayStart - 1.days
+    internal suspend fun dailyReset(lastReset: LocalDate, now: Instant, tz: TimeZone) {
+        val today = Rules.localDate(now, tz)
         val nowMs = now.toEpochMilliseconds()
 
-        // 1. Pending tasks that were due before today become overdue, with a penalty.
-        val newlyOverdue = db.tasks().pendingPastDue(todayStart.toEpochMilliseconds())
-        for (t in newlyOverdue) {
+        var stats = db.stats().get() ?: StatsEntity()
+        var day = lastReset
+        while (day < today) {
+            val streak = Rules.streakAfter(stats.streak, days.close(day))
+            stats = stats.copy(streak = streak, bestStreak = maxOf(stats.bestStreak, streak))
+            day = day.plus(1, DateTimeUnit.DAY)
+        }
+        db.stats().upsert(stats)
+
+        // Past-due tasks start the new day with a fresh reminder cycle.
+        for (t in db.tasks().pendingPastDue(Rules.startOfDay(now, tz).toEpochMilliseconds())) {
             db.tasks().update(t.copy(status = TaskStatus.OVERDUE.name, updatedAt = nowMs))
-            ledger.award(ProgressKind.PENALTY, -Rules.overduePenalty(t.points), t.title, now, t.id)
         }
-        // Tasks the nag job marked overdue yesterday count for the streak but are not penalised again.
-        val nagOverdue = db.tasks().revivable().count {
-            it.status == TaskStatus.OVERDUE.name && it.updatedAt >= yesterdayStart.toEpochMilliseconds() &&
-                newlyOverdue.none { n -> n.id == it.id }
-        }
-        val overdue = newlyOverdue.size + nagOverdue
-
-        // 2. Completions yesterday (undo rows cancel completions).
-        val from = yesterdayStart.toEpochMilliseconds()
-        val to = todayStart.toEpochMilliseconds()
-        val completed = (db.progress().countKindBetween(ProgressKind.TASK.name, from, to) -
-            db.progress().countKindBetween(ProgressKind.UNDO.name, from, to)).coerceAtLeast(0)
-
-        // 3. Streak.
-        val stats = db.stats().get() ?: StatsEntity()
-        val streak = Rules.streakAfterReset(stats.streak, completed, overdue)
-        db.stats().upsert(stats.copy(streak = streak, bestStreak = maxOf(stats.bestStreak, streak)))
-
-        // 4. Revive: overdue tasks and failed recurring tasks return to pending.
         for (t in db.tasks().revivable()) {
             val rec = Recurrence.valueOf(t.recurrence)
             val due = if (rec.isRecurring) Rules.nextOccurrence(t.dueAt?.let { Instant.fromEpochMilliseconds(it) }, rec, now, tz).toEpochMilliseconds()
@@ -159,7 +155,7 @@ class Engine(
     private suspend fun taskReminders(now: Instant, s: Settings, out: MutableList<Notice>) {
         for (t in db.tasks().dueForReminder(now.toEpochMilliseconds())) {
             db.tasks().update(t.copy(remindedAt = now.toEpochMilliseconds(), updatedAt = now.toEpochMilliseconds()))
-            out += Notice("task-${t.id}", Message.TaskDue(t.title, t.points), taskId = t.id)
+            out += Notice("task-${t.id}", Message.TaskDue(t.title), taskId = t.id)
         }
     }
 
@@ -202,8 +198,8 @@ class Engine(
             val started = sess.startedAt
             if (started != null) {
                 if (nowMs >= started + sess.durationMinutes.minutes.inWholeMilliseconds) {
-                    val pts = habits.completeSessionInTx(sess, now)
-                    out += Notice("session-${sess.id}", Message.HabitDone(type, sess.durationMinutes, pts), sessionId = sess.id)
+                    habits.completeSessionInTx(sess, now)
+                    out += Notice("session-${sess.id}", Message.HabitDone(type, sess.durationMinutes), sessionId = sess.id)
                 }
                 continue
             }
@@ -229,7 +225,7 @@ class Engine(
     private fun sessionNotice(sess: HabitSessionEntity, type: HabitType): Notice =
         Notice(
             "session-${sess.id}",
-            Message.HabitReminder(type, sess.name, sess.durationMinutes, if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS),
+            Message.HabitReminder(type, sess.name, sess.durationMinutes),
             sessionId = sess.id,
         )
 
@@ -239,10 +235,9 @@ class Engine(
         when (PomodoroPhase.valueOf(p.phase)) {
             PomodoroPhase.FOCUS -> if (nowMs >= p.phaseStartedAt + Limits.POMODORO_FOCUS_MINUTES.minutes.inWholeMilliseconds) {
                 if (p.currentBlock >= p.totalBlocks) {
-                    val pts = p.totalBlocks * Limits.POMODORO_POINTS_PER_BLOCK
                     db.habits().updatePomodoro(p.copy(phase = PomodoroPhase.DONE.name, phaseStartedAt = nowMs))
-                    ledger.award(ProgressKind.POMODORO, pts, "", now)
-                    out += Notice("pomodoro", Message.PomodoroDone(p.totalBlocks, pts))
+                    log.record(ProgressKind.POMODORO, "", now, amount = p.totalBlocks)
+                    out += Notice("pomodoro", Message.PomodoroDone(p.totalBlocks))
                 } else {
                     db.habits().updatePomodoro(p.copy(phase = PomodoroPhase.BREAK.name, phaseStartedAt = nowMs))
                     out += Notice("pomodoro", Message.PomodoroBreak(p.currentBlock, p.totalBlocks, Limits.POMODORO_BREAK_MINUTES))
@@ -309,6 +304,7 @@ class Engine(
 
     companion object {
         const val M_RESET = "job.reset"
+        const val M_HISTORY = "job.historyRebuilt"
         const val M_GOOD_MORNING = "job.goodMorning"
         const val M_SUMMARY = "job.summary"
         const val M_MORNING_NAG = "job.morningNag"

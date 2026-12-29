@@ -13,7 +13,7 @@ import kotlin.random.Random
 sealed interface Message {
     val kind: NoticeKind
 
-    data class TaskDue(val title: String, val points: Int) : Message {
+    data class TaskDue(val title: String) : Message {
         override val kind get() = NoticeKind.TASK_REMINDER
     }
 
@@ -34,7 +34,8 @@ sealed interface Message {
         override val kind get() = NoticeKind.GOOD_MORNING
     }
 
-    data class GoodNight(val name: String, val pending: Int, val todayPoints: Int, val variant: Int = randomVariant()) : Message {
+    /** [percent] of today's plan that got done. */
+    data class GoodNight(val name: String, val pending: Int, val percent: Int, val variant: Int = randomVariant()) : Message {
         override val kind get() = NoticeKind.GOOD_NIGHT
     }
 
@@ -42,7 +43,8 @@ sealed interface Message {
         override val kind get() = NoticeKind.DAILY_SUMMARY
     }
 
-    data class WeeklyReport(val weekXp: Int, val streak: Int, val done: Int, val pending: Int) : Message {
+    /** [percent] is the average of the last 7 finished days. */
+    data class WeeklyReport(val percent: Int, val streak: Int, val done: Int, val pending: Int) : Message {
         override val kind get() = NoticeKind.WEEKLY_REPORT
     }
 
@@ -51,11 +53,11 @@ sealed interface Message {
         override val kind get() = NoticeKind.HYDRATION
     }
 
-    data class HabitReminder(val type: HabitType, val sessionName: String, val minutes: Int, val points: Int) : Message {
+    data class HabitReminder(val type: HabitType, val sessionName: String, val minutes: Int) : Message {
         override val kind get() = if (type == HabitType.EXERCISE) NoticeKind.EXERCISE else NoticeKind.READING
     }
 
-    data class HabitDone(val type: HabitType, val minutes: Int, val points: Int) : Message {
+    data class HabitDone(val type: HabitType, val minutes: Int) : Message {
         override val kind get() = NoticeKind.HABIT_DONE
     }
 
@@ -67,7 +69,7 @@ sealed interface Message {
         override val kind get() = NoticeKind.POMODORO_NEXT
     }
 
-    data class PomodoroDone(val blocks: Int, val points: Int) : Message {
+    data class PomodoroDone(val blocks: Int) : Message {
         override val kind get() = NoticeKind.POMODORO_DONE
     }
 
@@ -79,7 +81,6 @@ sealed interface Message {
 /** Validation failures as codes; the UI maps each one to a localized message. */
 enum class ValidationError {
     EMPTY_TITLE,
-    POINTS_OUT_OF_RANGE,
     WATER_GOAL_OUT_OF_RANGE,
     INVALID_TIME,
     DURATION_OUT_OF_RANGE,

@@ -15,35 +15,53 @@ interface TaskDao {
     @Query("DELETE FROM tasks WHERE id = :id") suspend fun delete(id: Long)
     @Query("SELECT * FROM tasks WHERE id = :id") suspend fun get(id: Long): TaskEntity?
 
-    /** Visible list for a day: not done/failed, and (no due date OR due before end of day) and not overdue from before the day. */
+    /**
+     * Everything the Today list shows: open tasks (no due date, or due before end of day) and the ones
+     * done that day. One query on purpose: as two flows, a task being completed is briefly in both.
+     */
     @Query(
         """SELECT * FROM tasks
-           WHERE status IN ('PENDING','OVERDUE')
-             AND (dueAt IS NULL OR dueAt < :endOfDay)
-             AND NOT (status = 'OVERDUE' AND dueAt < :startOfDay)
+           WHERE (status IN ('PENDING','OVERDUE') AND (dueAt IS NULL OR dueAt < :endOfDay))
+              OR (status = 'DONE' AND completedAt >= :startOfDay AND completedAt < :endOfDay)
            ORDER BY dueAt IS NULL, dueAt ASC, id ASC"""
     )
-    fun observeOpenForDay(startOfDay: Long, endOfDay: Long): Flow<List<TaskEntity>>
+    fun observeForDay(startOfDay: Long, endOfDay: Long): Flow<List<TaskEntity>>
 
     @Query(
         """SELECT * FROM tasks
            WHERE status IN ('PENDING','OVERDUE')
              AND (dueAt IS NULL OR dueAt < :endOfDay)
-             AND NOT (status = 'OVERDUE' AND dueAt < :startOfDay)
            ORDER BY dueAt IS NULL, dueAt ASC, id ASC"""
     )
-    suspend fun openForDay(startOfDay: Long, endOfDay: Long): List<TaskEntity>
+    suspend fun openForDay(endOfDay: Long): List<TaskEntity>
 
     /** Every open task (any date, or none), soonest first; no-date tasks last. Backs the "all missions" list. */
     @Query("SELECT * FROM tasks WHERE status IN ('PENDING','OVERDUE') ORDER BY dueAt IS NULL, dueAt ASC, id ASC")
     fun observeAllOpen(): Flow<List<TaskEntity>>
 
-    /** Tasks completed today (shown struck-through in the Today list). */
-    @Query("SELECT * FROM tasks WHERE status = 'DONE' AND completedAt >= :startOfDay AND completedAt < :endOfDay ORDER BY completedAt DESC")
-    fun observeDoneBetween(startOfDay: Long, endOfDay: Long): Flow<List<TaskEntity>>
+    /**
+     * How a day's tasks went. Unmet: dated tasks that counted for the day and were not done in it (still
+     * open, given up that day, or finished only later). Undated tasks never count against a day.
+     */
+    @Query(
+        """SELECT
+             (SELECT COUNT(*) FROM tasks WHERE status = 'DONE' AND completedAt >= :start AND completedAt < :end) AS done,
+             (SELECT COUNT(*) FROM tasks WHERE dueAt IS NOT NULL AND dueAt < :end AND createdAt < :end
+                AND (status IN ('PENDING','OVERDUE')
+                OR (status = 'DONE' AND completedAt >= :end)
+                OR (status = 'FAILED' AND updatedAt >= :start AND updatedAt < :end))) AS unmet"""
+    )
+    fun observeDayCounts(start: Long, end: Long): Flow<DayTaskCounts>
 
-    @Query("SELECT COUNT(*) FROM tasks WHERE status = 'DONE' AND completedAt >= :from AND completedAt < :to")
-    suspend fun countDoneBetween(from: Long, to: Long): Int
+    @Query(
+        """SELECT
+             (SELECT COUNT(*) FROM tasks WHERE status = 'DONE' AND completedAt >= :start AND completedAt < :end) AS done,
+             (SELECT COUNT(*) FROM tasks WHERE dueAt IS NOT NULL AND dueAt < :end AND createdAt < :end
+                AND (status IN ('PENDING','OVERDUE')
+                OR (status = 'DONE' AND completedAt >= :end)
+                OR (status = 'FAILED' AND updatedAt >= :start AND updatedAt < :end))) AS unmet"""
+    )
+    suspend fun dayCounts(start: Long, end: Long): DayTaskCounts
 
     @Query("SELECT * FROM tasks WHERE status IN ('PENDING','OVERDUE') AND dueAt >= :endOfDay ORDER BY dueAt ASC")
     fun observeUpcoming(endOfDay: Long): Flow<List<TaskEntity>>
@@ -76,6 +94,8 @@ interface TaskDao {
     suspend fun all(): List<TaskEntity>
 }
 
+data class DayTaskCounts(val done: Int, val unmet: Int)
+
 @Dao
 interface TagDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insert(tag: TagEntity): Long
@@ -95,8 +115,6 @@ data class TaskTagName(val taskId: Long, val name: String)
 @Dao
 interface ProgressDao {
     @Insert suspend fun insert(p: ProgressEntity): Long
-    @Query("SELECT COALESCE(SUM(points), 0) FROM progress WHERE createdAt >= :from AND createdAt < :to")
-    suspend fun netPointsBetween(from: Long, to: Long): Int
     @Query("SELECT * FROM progress WHERE createdAt >= :from ORDER BY createdAt")
     fun observeSince(from: Long): Flow<List<ProgressEntity>>
     @Query("SELECT * FROM progress WHERE createdAt >= :from AND createdAt < :to")
@@ -105,13 +123,18 @@ interface ProgressDao {
     suspend fun countKind(kind: String): Int
     @Query("SELECT COUNT(*) FROM progress WHERE kind = :kind AND createdAt >= :from AND createdAt < :to")
     suspend fun countKindBetween(kind: String, from: Long, to: Long): Int
-    /** Net chest XP in the window: > 0 means today's chest is currently held (undo can revoke it). */
-    @Query("SELECT COALESCE(SUM(points), 0) FROM progress WHERE kind = 'CHEST' AND createdAt >= :from AND createdAt < :to")
-    suspend fun chestPointsBetween(from: Long, to: Long): Int
     @Query("SELECT * FROM progress WHERE kind = :kind AND createdAt >= :from ORDER BY createdAt DESC, id DESC LIMIT 1")
     suspend fun latestOfKind(kind: String, from: Long): ProgressEntity?
     @Query("DELETE FROM progress WHERE id = :id")
     suspend fun delete(id: Long)
+}
+
+@Dao
+interface DayDao {
+    @Upsert suspend fun upsert(day: DayEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertIfMissing(day: DayEntity)
+    @Query("SELECT * FROM days ORDER BY date") fun observeAll(): Flow<List<DayEntity>>
+    @Query("SELECT * FROM days ORDER BY date") suspend fun all(): List<DayEntity>
 }
 
 @Dao

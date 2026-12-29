@@ -51,7 +51,7 @@ class HabitsViewModel(private val habits: HabitService, private val strings: Str
 
     fun drink() = run {
         val r = habits.drink()
-        undoable(strings.waterLogged(r.count, r.goal, r.pointsEarned, r.goalReached)) { habits.undoDrink() }
+        undoable(strings.waterLogged(r.count, r.goal, r.goalReached)) { habits.undoDrink() }
     }
     fun setWaterGoal(goal: Int) = run { habits.setWaterGoal(goal) }
     fun disableWater() = run { habits.disableWater() }
@@ -60,15 +60,15 @@ class HabitsViewModel(private val habits: HabitService, private val strings: Str
     fun setEnabled(id: Long, enabled: Boolean) = run { habits.setSessionEnabled(id, enabled) }
     fun delete(s: HabitSessionEntity) = run {
         habits.deleteSession(s.id)
-        undoable(strings.sessionDeleted()) { habits.restoreSession(s, revokeReward = false) }
+        undoable(strings.sessionDeleted()) { habits.restoreSession(s, wasCompleted = false) }
     }
     fun finish(s: HabitSessionEntity) = run {
-        val pts = habits.finishSession(s.id)
-        undoable(strings.sessionFinished(pts)) { habits.restoreSession(s, revokeReward = true) }
+        habits.finishSession(s.id)
+        undoable(strings.sessionFinished()) { habits.restoreSession(s, wasCompleted = true) }
     }
     fun skip(s: HabitSessionEntity) = run {
         habits.skipSession(s.id)
-        undoable(strings.sessionSkipped()) { habits.restoreSession(s, revokeReward = false) }
+        undoable(strings.sessionSkipped()) { habits.restoreSession(s, wasCompleted = false) }
     }
 
     fun startPomodoro(minutes: Int, then: () -> Unit) = run { habits.startPomodoro(minutes); then() }

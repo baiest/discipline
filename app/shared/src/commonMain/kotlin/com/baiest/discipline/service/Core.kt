@@ -3,7 +3,6 @@ package com.baiest.discipline.service
 import com.baiest.discipline.data.AppDatabase
 import com.baiest.discipline.data.MetaEntity
 import com.baiest.discipline.data.ProgressEntity
-import com.baiest.discipline.data.StatsEntity
 import com.baiest.discipline.domain.ProgressKind
 import com.baiest.discipline.domain.Settings
 import kotlinx.coroutines.flow.Flow
@@ -78,48 +77,16 @@ class SettingsService(private val db: AppDatabase) {
     }
 }
 
-/**
- * Points ledger. Every change writes an immutable progress row; balance never drops below 0;
- * lifetime XP (used for levels) only grows. Must be called inside a transaction.
- */
-class Ledger(private val db: AppDatabase) {
-    suspend fun award(kind: ProgressKind, points: Int, subject: String, at: Instant, taskId: Long? = null) {
-        if (points == 0) return
+/** Records what the user gets done. Must be called inside a transaction. */
+class ActivityLog(private val db: AppDatabase) {
+    suspend fun record(kind: ProgressKind, subject: String, at: Instant, taskId: Long? = null, amount: Int = 1) {
         db.progress().insert(
-            ProgressEntity(taskId = taskId, kind = kind.name, subject = subject, points = points, createdAt = at.toEpochMilliseconds())
-        )
-        val s = db.stats().get() ?: StatsEntity()
-        db.stats().upsert(
-            s.copy(
-                points = (s.points + points).coerceAtLeast(0),
-                // Level XP only grows from rewards; reversals of a reward (undo, chest revoked) take it back.
-                // Penalties lower the spendable balance but never the level.
-                lifetimeXp = when {
-                    points > 0 -> s.lifetimeXp + points
-                    kind == ProgressKind.UNDO || kind == ProgressKind.CHEST -> (s.lifetimeXp + points).coerceAtLeast(0)
-                    else -> s.lifetimeXp
-                },
-            )
+            ProgressEntity(taskId = taskId, kind = kind.name, subject = subject, amount = amount, createdAt = at.toEpochMilliseconds())
         )
     }
 
-    /**
-     * Takes back the latest reward of [kind] given since [from], as if it never happened:
-     * the row is deleted (so counts and achievements forget it) and its XP is removed.
-     * Returns the points taken back, 0 when there was nothing to undo.
-     */
-    suspend fun revokeLatest(kind: ProgressKind, from: Instant): Int {
-        val row = db.progress().latestOfKind(kind.name, from.toEpochMilliseconds()) ?: return 0
-        db.progress().delete(row.id)
-        val s = db.stats().get() ?: StatsEntity()
-        db.stats().upsert(
-            s.copy(
-                points = (s.points - row.points).coerceAtLeast(0),
-                lifetimeXp = (s.lifetimeXp - row.points.coerceAtLeast(0)).coerceAtLeast(0),
-            )
-        )
-        return row.points
+    /** Deletes the latest [kind] entry logged since [from], as if it never happened. */
+    suspend fun revokeLatest(kind: ProgressKind, from: Instant) {
+        db.progress().latestOfKind(kind.name, from.toEpochMilliseconds())?.let { db.progress().delete(it.id) }
     }
-
-    fun observeStats(): Flow<StatsEntity> = db.stats().observe().map { it ?: StatsEntity() }
 }

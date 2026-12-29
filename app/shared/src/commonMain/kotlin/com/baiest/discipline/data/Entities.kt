@@ -1,5 +1,6 @@
 package com.baiest.discipline.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -12,7 +13,8 @@ data class TaskEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val title: String,
     val description: String = "",
-    val points: Int = 10,
+    /** Unused since v2 (XP removed). */
+    val points: Int = 0,
     val status: String = "PENDING",
     val recurrence: String = "NONE",
     val dueAt: Long? = null,
@@ -44,7 +46,7 @@ data class TagEntity(
 )
 data class TaskTagEntity(val taskId: Long, val tagId: Long)
 
-/** Immutable log of every points change. */
+/** Log of everything the user got done. */
 @Entity(
     tableName = "progress",
     foreignKeys = [ForeignKey(TaskEntity::class, ["id"], ["taskId"], onDelete = ForeignKey.SET_NULL)],
@@ -56,11 +58,18 @@ data class ProgressEntity(
     val kind: String,
     /** What the entry refers to (task title, session name…); never localized text. Meaning comes from [kind]. */
     val subject: String = "",
-    val points: Int,
+    /** Unused since v2 (XP removed). */
+    val points: Int = 0,
     val createdAt: Long,
+    /** How much was done: pomodoro blocks; 1 for the rest. */
+    @ColumnInfo(defaultValue = "1") val amount: Int = 1,
 )
 
-/** Single row (id = 1): the local player. */
+/** Frozen result of a finished day. [date] is ISO yyyy-MM-dd, so text order is date order. */
+@Entity(tableName = "days")
+data class DayEntity(@PrimaryKey val date: String, val done: Double, val total: Int)
+
+/** Single row (id = 1): the streak. points and lifetimeXp are unused since v2 (XP removed). */
 @Entity(tableName = "stats")
 data class StatsEntity(
     @PrimaryKey val id: Int = 1,
@@ -98,6 +107,7 @@ data class HabitSessionEntity(
     val lastRemindedAt: Long? = null,
     val startedAt: Long? = null,
     val lastCompletedAt: Long? = null,
+    @ColumnInfo(defaultValue = "0") val createdAt: Long = 0,
 )
 
 @Entity(tableName = "pomodoro")

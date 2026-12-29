@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,7 +24,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringArrayResource
@@ -37,11 +36,13 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.baiest.discipline.R
 import com.baiest.discipline.service.Achievement
-import com.baiest.discipline.service.DayXp
+import com.baiest.discipline.service.DayProgress
+import com.baiest.discipline.service.Metric
 import com.baiest.discipline.service.ProgressSummary
 import com.baiest.discipline.service.StatsService
 import com.baiest.discipline.i18n.Strings
 import com.baiest.discipline.ui.components.EmojiBadge
+import com.baiest.discipline.ui.components.ListRow
 import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.QuestCard
 import com.baiest.discipline.ui.components.XpBar
@@ -69,26 +70,11 @@ fun ProgressScreen(vm: ProgressViewModel = koinViewModel()) {
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 40.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { RankCard(summary) }
+        item { ConstancyCard(summary) }
+        item { WeekCard(summary) }
         item { StreakCard(summary) }
-        item { WeekCard(summary.week, summary.todayXp) }
-        item { Text(stringResource(R.string.stats), style = MaterialTheme.typography.headlineMedium) }
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile("✅", Quest.Success, summary.tasksDoneWeek, stringResource(R.string.stat_tasks), Modifier.weight(1f))
-                    StatTile("💧", Quest.Water, summary.glassesWeek, stringResource(R.string.stat_water), Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile("🏋️", Quest.Exercise, summary.exerciseWeek, stringResource(R.string.stat_exercise), Modifier.weight(1f))
-                    StatTile("🍅", Quest.Pomodoro, summary.pomodoroBlocksWeek, stringResource(R.string.stat_pomodoro), Modifier.weight(1f))
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StatTile("📖", Quest.Reading, summary.readingWeek, stringResource(R.string.stat_reading), Modifier.weight(1f))
-                    Spacer(Modifier.weight(1f))
-                }
-            }
-        }
+        item { Text(stringResource(R.string.versus_title), style = MaterialTheme.typography.headlineMedium) }
+        item { VersusCard(summary) }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.achievements), style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
@@ -110,22 +96,25 @@ fun ProgressScreen(vm: ProgressViewModel = koinViewModel()) {
 }
 
 @Composable
-private fun RankCard(s: ProgressSummary) {
-    val ranks = stringArrayResource(R.array.ranks)
-    val rank = ranks[((s.level.level - 1) / 3).coerceIn(0, ranks.lastIndex)]
+private fun ConstancyCard(s: ProgressSummary) {
     QuestCard {
-        Pill(stringResource(R.string.your_rank), Quest.XpLight, Quest.Xp.copy(alpha = 0.2f))
-        Spacer(Modifier.height(12.dp))
-        Text(stringResource(R.string.level_rank, s.level.level, rank), style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(10.dp))
-        Pill(stringResource(R.string.total_xp, s.lifetimeXp), Quest.Night, Quest.XpLight)
-        Spacer(Modifier.height(14.dp))
-        Row {
-            Text(stringResource(R.string.next_level, s.level.level + 1), color = Quest.TextMuted, modifier = Modifier.weight(1f))
-            Text(stringResource(R.string.xp_of, s.level.xpInLevel, s.level.xpForNext), color = Quest.XpLight, style = MaterialTheme.typography.labelLarge)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(R.string.constancy), color = Quest.XpLight, style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+            s.constancyDelta?.let { delta ->
+                val (text, color) = when {
+                    delta > 0 -> stringResource(R.string.constancy_up, delta) to Quest.Success
+                    delta < 0 -> stringResource(R.string.constancy_down, -delta) to Quest.Rescue
+                    else -> stringResource(R.string.constancy_same) to Quest.TextMuted
+                }
+                Pill(text, color, color.copy(alpha = 0.15f))
+            }
         }
         Spacer(Modifier.height(8.dp))
-        XpBar(s.level.progress)
+        Text(stringResource(R.string.percent, s.constancy), style = MaterialTheme.typography.headlineLarge, fontSize = 60.sp, lineHeight = 66.sp)
+        Spacer(Modifier.height(10.dp))
+        XpBar(s.constancy / 100f)
+        Spacer(Modifier.height(12.dp))
+        Text(stringResource(R.string.constancy_hint), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -152,47 +141,88 @@ private fun StreakCard(s: ProgressSummary) {
 }
 
 @Composable
-private fun WeekCard(week: List<DayXp>, todayXp: Int) {
-    val max = (week.maxOfOrNull { it.xp } ?: 0).coerceAtLeast(1)
+private fun WeekCard(s: ProgressSummary) {
     // From resources (Monday first) so they follow the app's language, not the device's.
     val initials = stringArrayResource(R.array.weekday_initials)
     QuestCard {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(stringResource(R.string.weekly_xp), style = MaterialTheme.typography.titleLarge)
-                Text(stringResource(R.string.weekly_xp_subtitle), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
-            }
-            Pill(stringResource(R.string.today_xp, todayXp), Quest.XpLight, Quest.SurfaceHigh)
+        Text(stringResource(R.string.week_title), style = MaterialTheme.typography.titleLarge)
+        Text(stringResource(R.string.week_subtitle), color = Quest.TextMuted, style = MaterialTheme.typography.bodyMedium)
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            s.week.forEach { DayCell(it, initials[it.date.dayOfWeek.ordinal], Modifier.weight(1f)) }
         }
-        Spacer(Modifier.height(20.dp))
-        Row(Modifier.fillMaxWidth().height(180.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            week.forEach { d ->
-                Column(Modifier.weight(1f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
-                    if (d.isToday || d.xp == max && d.xp > 0) Text("${d.xp}", color = Quest.XpLight, style = MaterialTheme.typography.labelMedium)
-                    Spacer(Modifier.height(4.dp))
-                    val fraction = (d.xp.coerceAtLeast(0).toFloat() / max).coerceIn(0.06f, 1f)
-                    Box(
-                        Modifier.fillMaxWidth().fillMaxHeight(fraction * 0.8f).clip(RoundedCornerShape(14.dp))
-                            .background(if (d.isToday) Brush.verticalGradient(listOf(Quest.XpLight, Quest.Xp)) else Brush.verticalGradient(listOf(Quest.SurfaceHigh, Quest.SurfaceHigh))),
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    Text(
-                        initials[d.date.dayOfWeek.ordinal],
-                        color = if (d.isToday) Quest.XpLight else Quest.TextMuted, style = MaterialTheme.typography.labelLarge,
-                    )
-                }
-            }
+        s.weekPercent?.let {
+            Spacer(Modifier.height(20.dp))
+            WeekBar(stringResource(R.string.week_current), it, Quest.Success)
+        }
+        s.previousWeekPercent?.let {
+            Spacer(Modifier.height(12.dp))
+            WeekBar(stringResource(R.string.week_previous), it, Quest.Outline)
         }
     }
 }
 
+/** One day: solid green when fulfilled, a tint of it when partly done, empty when nothing was planned. */
 @Composable
-private fun StatTile(emoji: String, tint: Color, value: Int, label: String, modifier: Modifier) {
-    QuestCard(modifier) {
-        EmojiBadge(emoji, tint)
-        Spacer(Modifier.height(14.dp))
-        Text("$value", style = MaterialTheme.typography.headlineLarge)
-        Text(label, color = Quest.TextMuted)
+private fun DayCell(d: DayProgress, initial: String, modifier: Modifier) {
+    val shape = RoundedCornerShape(12.dp)
+    val planned = d.score.total > 0
+    val background = when {
+        !planned -> Quest.SurfaceHigh
+        d.score.isFulfilled -> Quest.Success
+        else -> Quest.Success.copy(alpha = 0.12f + 0.3f * d.score.fraction.toFloat())
+    }
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(0.85f).clip(shape).background(background)
+                .then(if (d.isToday) Modifier.border(2.dp, Quest.XpLight, shape) else Modifier),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                if (planned) "${d.score.percent}" else "–",
+                color = when { !planned -> Quest.TextMuted; d.score.isFulfilled -> Quest.Night; else -> Quest.Text },
+                style = MaterialTheme.typography.labelLarge, maxLines = 1, softWrap = false,
+            )
+        }
+        Spacer(Modifier.height(6.dp))
+        Text(initial, color = if (d.isToday) Quest.XpLight else Quest.TextMuted, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun WeekBar(label: String, percent: Int, color: Color) {
+    Row {
+        Text(label, modifier = Modifier.weight(1f))
+        Text(stringResource(R.string.percent, percent), style = MaterialTheme.typography.labelLarge)
+    }
+    Spacer(Modifier.height(6.dp))
+    Box(Modifier.fillMaxWidth().height(10.dp).clip(CircleShape).background(Quest.SurfaceHigh)) {
+        Box(Modifier.fillMaxWidth(percent / 100f).height(10.dp).clip(CircleShape).background(color))
+    }
+}
+
+/** Each thing the user tracks: these 7 days against the 7 before. */
+@Composable
+private fun VersusCard(s: ProgressSummary) {
+    QuestCard {
+        MetricRow("✅", Quest.Success, stringResource(R.string.metric_tasks), s.tasks, "${s.tasks.current}")
+        s.waterDays?.let { MetricRow("💧", Quest.Water, stringResource(R.string.habit_water), it, stringResource(R.string.days_of_week, it.current)) }
+        s.exerciseDays?.let { MetricRow("🏋️", Quest.Exercise, stringResource(R.string.habit_exercise), it, stringResource(R.string.days_of_week, it.current)) }
+        s.readingDays?.let { MetricRow("📖", Quest.Reading, stringResource(R.string.habit_reading), it, stringResource(R.string.days_of_week, it.current)) }
+        s.pomodoroBlocks?.let { MetricRow("🍅", Quest.Pomodoro, stringResource(R.string.stat_pomodoro), it, "${it.current}") }
+    }
+}
+
+@Composable
+private fun MetricRow(emoji: String, tint: Color, label: String, m: Metric, value: String) {
+    ListRow(emoji, tint, label, stringResource(R.string.metric_before, m.previous)) {
+        Text(value, style = MaterialTheme.typography.titleLarge)
+        val (arrow, color) = when {
+            m.current > m.previous -> "▲" to Quest.Success
+            m.current < m.previous -> "▼" to Quest.Rescue
+            else -> "=" to Quest.TextMuted
+        }
+        Text(arrow, color = color, style = MaterialTheme.typography.labelLarge)
     }
 }
 

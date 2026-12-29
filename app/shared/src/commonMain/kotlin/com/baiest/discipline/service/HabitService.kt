@@ -17,11 +17,11 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Instant
 import kotlin.time.Duration.Companion.minutes
 
-data class DrinkResult(val count: Int, val goal: Int, val pointsEarned: Int, val goalReached: Boolean)
+data class DrinkResult(val count: Int, val goal: Int, val goalReached: Boolean)
 
 class HabitService(
     private val db: AppDatabase,
-    private val ledger: Ledger,
+    private val log: ActivityLog,
     private val settings: SettingsService,
     private val clock: AppClock,
 ) {
@@ -53,7 +53,7 @@ class HabitService(
         db.tx { dao.hydration()?.let { dao.upsertHydration(it.copy(dailyGoal = 0, nextRemindAt = null)) } }
     }
 
-    /** +2 XP per glass; +10 bonus once per day when the goal is reached. */
+    /** Logs a glass, and once per day that the goal was reached. */
     suspend fun drink(): DrinkResult {
         val now = clock.now()
         val tz = clock.zone()
@@ -62,13 +62,9 @@ class HabitService(
             val h = dao.hydration() ?: HydrationEntity()
             val s = settings.get()
             val count = (if (h.lastResetDate == today) h.currentCount else 0) + 1
-            var earned = Limits.WATER_POINTS
-            ledger.award(ProgressKind.WATER, Limits.WATER_POINTS, "", now)
+            log.record(ProgressKind.WATER, "", now)
             val reached = h.dailyGoal > 0 && count >= h.dailyGoal && h.bonusPaidDate != today
-            if (reached) {
-                ledger.award(ProgressKind.WATER_BONUS, Limits.WATER_GOAL_BONUS, "", now)
-                earned += Limits.WATER_GOAL_BONUS
-            }
+            if (reached) log.record(ProgressKind.WATER_BONUS, "", now)
             val next = if (h.dailyGoal > 0) Rules.pushOutOfSleep(
                 now + Rules.hydrationIntervalMinutes(h.dailyGoal).minutes, tz, s.sleepStartHour, s.sleepEndHour
             ).toEpochMilliseconds() else null
@@ -78,11 +74,11 @@ class HabitService(
                     bonusPaidDate = if (reached) today else h.bonusPaidDate,
                 )
             )
-            DrinkResult(count, h.dailyGoal, earned, reached)
+            DrinkResult(count, h.dailyGoal, reached)
         }
     }
 
-    /** Takes back the last glass logged today (and the goal bonus if it no longer holds). */
+    /** Takes back the last glass logged today (and the goal mark if it no longer holds). */
     suspend fun undoDrink(): Int {
         val now = clock.now()
         val tz = clock.zone()
@@ -92,10 +88,10 @@ class HabitService(
             val h = dao.hydration() ?: return@tx 0
             val count = if (h.lastResetDate == today) h.currentCount else 0
             if (count == 0) return@tx 0
-            ledger.revokeLatest(ProgressKind.WATER, todayStart)
+            log.revokeLatest(ProgressKind.WATER, todayStart)
             val newCount = count - 1
             val dropBonus = h.bonusPaidDate == today && newCount < h.dailyGoal
-            if (dropBonus) ledger.revokeLatest(ProgressKind.WATER_BONUS, todayStart)
+            if (dropBonus) log.revokeLatest(ProgressKind.WATER_BONUS, todayStart)
             dao.upsertHydration(h.copy(currentCount = newCount, bonusPaidDate = if (dropBonus) "" else h.bonusPaidDate))
             newCount
         }
@@ -126,7 +122,7 @@ class HabitService(
             if (existing != null) {
                 dao.updateSession(existing.copy(time = time, durationMinutes = duration, enabled = true))
             } else {
-                dao.insertSession(HabitSessionEntity(type = type.name, name = clean, time = time, durationMinutes = duration))
+                dao.insertSession(HabitSessionEntity(type = type.name, name = clean, time = time, durationMinutes = duration, createdAt = clock.now().toEpochMilliseconds()))
             }
         }
     }
@@ -144,44 +140,36 @@ class HabitService(
         db.tx { dao.session(id)?.let { dao.updateSession(it.copy(startedAt = now, nextRemindAt = null, lastRemindedAt = it.lastRemindedAt ?: now)) } }
     }
 
-    /** "Hoy no": cancels the follow-up nag and marks the slot as handled for today. No penalty. */
+    /** "Hoy no": cancels the follow-up nag and marks the slot as handled for today. It still counts as not done. */
     suspend fun skipSession(id: Long) {
         val now = clock.now().toEpochMilliseconds()
         db.tx { dao.session(id)?.let { dao.updateSession(it.copy(nextRemindAt = null, lastRemindedAt = now, startedAt = null)) } }
     }
 
-    /** Completes a running session immediately (manual finish). Returns points earned. */
-    suspend fun finishSession(id: Long): Int {
+    /** Completes a running session immediately (manual finish). */
+    suspend fun finishSession(id: Long) {
         val now = clock.now()
-        return db.tx {
-            val s = dao.session(id) ?: return@tx 0
-            completeSessionInTx(s, now)
-        }
+        db.tx { dao.session(id)?.let { completeSessionInTx(it, now) } }
     }
 
     /**
      * Undo for a tap on a session card: puts the session back as it was before ([previous]) and,
-     * when that tap completed it, takes the reward back.
+     * when that tap completed it, removes it from the log.
      */
-    suspend fun restoreSession(previous: HabitSessionEntity, revokeReward: Boolean) {
+    suspend fun restoreSession(previous: HabitSessionEntity, wasCompleted: Boolean) {
         val now = clock.now()
         db.tx {
-            if (revokeReward) {
-                val kind = if (HabitType.valueOf(previous.type) == HabitType.EXERCISE) ProgressKind.EXERCISE else ProgressKind.READING
-                ledger.revokeLatest(kind, Rules.startOfDay(now, clock.zone()))
+            if (wasCompleted) {
+                log.revokeLatest(DayService.sessionKind(HabitType.valueOf(previous.type)), Rules.startOfDay(now, clock.zone()))
             }
             // A deleted session comes back with its original id.
             if (dao.session(previous.id) != null) dao.updateSession(previous) else dao.insertSession(previous)
         }
     }
 
-    internal suspend fun completeSessionInTx(s: HabitSessionEntity, now: Instant): Int {
-        val type = HabitType.valueOf(s.type)
-        val points = if (type == HabitType.EXERCISE) Limits.EXERCISE_POINTS else Limits.READING_POINTS
-        val kind = if (type == HabitType.EXERCISE) ProgressKind.EXERCISE else ProgressKind.READING
+    internal suspend fun completeSessionInTx(s: HabitSessionEntity, now: Instant) {
         dao.updateSession(s.copy(startedAt = null, lastCompletedAt = now.toEpochMilliseconds(), nextRemindAt = null))
-        ledger.award(kind, points, s.name, now)
-        return points
+        log.record(DayService.sessionKind(HabitType.valueOf(s.type)), s.name, now)
     }
 
     // ── Pomodoro ─────────────────────────────────────────────────────────────

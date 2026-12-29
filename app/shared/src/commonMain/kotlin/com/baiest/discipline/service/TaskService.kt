@@ -19,39 +19,23 @@ import kotlinx.coroutines.flow.map
 import kotlinx.datetime.Instant
 import kotlin.time.Duration.Companion.minutes
 
-data class TodayTasks(
-    val open: List<TaskWithTags>,
-    val doneToday: List<TaskWithTags>,
-) {
-    val total: Int get() = open.size + doneToday.size
-    val progress: Float get() = if (total == 0) 0f else doneToday.size.toFloat() / total
-}
-
-data class CompleteResult(val pointsEarned: Int, val chestEarned: Boolean)
-
 class TaskService(
     private val db: AppDatabase,
-    private val ledger: Ledger,
+    private val log: ActivityLog,
     private val settings: SettingsService,
     private val clock: AppClock,
 ) {
     private val dao get() = db.tasks()
 
-    fun observeToday(): Flow<TodayTasks> {
+    /** Today's list by time, undated last: open and already done. */
+    fun observeToday(): Flow<List<TaskWithTags>> {
         val now = clock.now()
         val tz = clock.zone()
         val start = Rules.startOfDay(now, tz).toEpochMilliseconds()
         val end = Rules.endOfDay(now, tz).toEpochMilliseconds()
-        return combine(
-            dao.observeOpenForDay(start, end),
-            dao.observeDoneBetween(start, end),
-            db.tags().observeTaskTagNames(),
-        ) { open, done, links ->
+        return combine(dao.observeForDay(start, end), db.tags().observeTaskTagNames()) { tasks, links ->
             val byTask = links.groupBy({ it.taskId }, { it.name })
-            TodayTasks(
-                open = open.map { TaskWithTags(it, byTask[it.id].orEmpty()) },
-                doneToday = done.map { TaskWithTags(it, byTask[it.id].orEmpty()) },
-            )
+            tasks.map { TaskWithTags(it, byTask[it.id].orEmpty()) }
         }
     }
 
@@ -73,7 +57,6 @@ class TaskService(
 
     suspend fun create(
         title: String,
-        points: Int,
         dueAt: Instant?,
         recurrence: Recurrence,
         tags: List<String> = emptyList(),
@@ -81,12 +64,11 @@ class TaskService(
     ): Long {
         val clean = title.trim()
         validate(clean.isNotEmpty(), ValidationError.EMPTY_TITLE)
-        validate(points in Limits.MIN_TASK_POINTS..Limits.MAX_TASK_POINTS, ValidationError.POINTS_OUT_OF_RANGE)
         val now = clock.now().toEpochMilliseconds()
         return db.tx {
             val id = dao.insert(
                 TaskEntity(
-                    title = clean, description = description, points = points,
+                    title = clean, description = description,
                     recurrence = recurrence.name, dueAt = dueAt?.toEpochMilliseconds(),
                     createdAt = now, updatedAt = now,
                 )
@@ -96,15 +78,14 @@ class TaskService(
         }
     }
 
-    suspend fun update(id: Long, title: String, points: Int, dueAt: Instant?, recurrence: Recurrence, tags: List<String>) {
+    suspend fun update(id: Long, title: String, dueAt: Instant?, recurrence: Recurrence, tags: List<String>) {
         validate(title.isNotBlank(), ValidationError.EMPTY_TITLE)
-        validate(points in Limits.MIN_TASK_POINTS..Limits.MAX_TASK_POINTS, ValidationError.POINTS_OUT_OF_RANGE)
         db.tx {
             val t = dao.get(id) ?: return@tx
             val dueChanged = t.dueAt != dueAt?.toEpochMilliseconds()
             dao.update(
                 t.copy(
-                    title = title.trim(), points = points, recurrence = recurrence.name,
+                    title = title.trim(), recurrence = recurrence.name,
                     dueAt = dueAt?.toEpochMilliseconds(),
                     remindedAt = if (dueChanged) null else t.remindedAt,
                     nagCount = if (dueChanged) 0 else t.nagCount,
@@ -124,17 +105,16 @@ class TaskService(
     }
 
     /**
-     * Completes a task from any status except DONE. Awards points, opens the undo window and,
-     * for recurring tasks, creates the next occurrence. Awards the daily chest when the
-     * last open task of today gets done.
+     * Completes a task from any status except DONE. Opens the undo window and, for recurring
+     * tasks, creates the next occurrence. Returns false when there was nothing to complete.
      */
-    suspend fun complete(id: Long): CompleteResult? {
+    suspend fun complete(id: Long): Boolean {
         val s = settings.get()
         val now = clock.now()
         val tz = clock.zone()
         return db.tx {
-            val t = dao.get(id) ?: return@tx null
-            if (t.status == TaskStatus.DONE.name) return@tx null
+            val t = dao.get(id) ?: return@tx false
+            if (t.status == TaskStatus.DONE.name) return@tx false
             val recurrence = Recurrence.valueOf(t.recurrence)
             var nextId: Long? = null
             if (recurrence.isRecurring) {
@@ -160,16 +140,8 @@ class TaskService(
                     updatedAt = now.toEpochMilliseconds(),
                 )
             )
-            ledger.award(ProgressKind.TASK, t.points, t.title, now, t.id)
-
-            // Daily chest: everything for today is done.
-            val start = Rules.startOfDay(now, tz)
-            val end = Rules.endOfDay(now, tz)
-            val openLeft = dao.openForDay(start.toEpochMilliseconds(), end.toEpochMilliseconds()).size
-            val chestAlready = db.progress().chestPointsBetween(start.toEpochMilliseconds(), end.toEpochMilliseconds()) > 0
-            val chest = openLeft == 0 && !chestAlready
-            if (chest) ledger.award(ProgressKind.CHEST, Limits.DAILY_CHEST_BONUS, "", now)
-            CompleteResult(t.points + if (chest) Limits.DAILY_CHEST_BONUS else 0, chest)
+            log.record(ProgressKind.TASK, t.title, now, t.id)
+            true
         }
     }
 
@@ -188,19 +160,12 @@ class TaskService(
                     remindedAt = null, nagCount = 0, nextOccurrenceId = null, updatedAt = now.toEpochMilliseconds(),
                 )
             )
-            ledger.award(ProgressKind.UNDO, -t.points, t.title, now, t.id)
-            // Reopening a task means today is no longer complete: revoke today's chest.
-            val tz = clock.zone()
-            val start = Rules.startOfDay(now, tz).toEpochMilliseconds()
-            val end = Rules.endOfDay(now, tz).toEpochMilliseconds()
-            if (db.progress().chestPointsBetween(start, end) > 0) {
-                ledger.award(ProgressKind.CHEST, -Limits.DAILY_CHEST_BONUS, "", now)
-            }
+            log.record(ProgressKind.UNDO, t.title, now, t.id)
             true
         }
     }
 
-    /** "Ahora no puedo": pending → failed, no points. */
+    /** "Ahora no puedo": pending → failed; counts as not done today. */
     suspend fun fail(id: Long) {
         db.tx {
             val t = dao.get(id) ?: return@tx

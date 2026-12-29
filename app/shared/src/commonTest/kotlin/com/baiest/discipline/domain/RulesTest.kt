@@ -62,18 +62,41 @@ class RulesTest {
         assertEquals(awake, Rules.pushOutOfSleep(awake, tz, 22, 7))
     }
 
-    @Test fun overduePenalty() {
-        assertEquals(5, Rules.overduePenalty(10))
-        assertEquals(1, Rules.overduePenalty(1))
-        assertEquals(1, Rules.overduePenalty(3))
+    private fun day(done: Double, total: Int = 10) = DayScore(done, total)
+
+    @Test fun dayIsFulfilledFromEightyPercent() {
+        assertFalse(DayScore(7.9, 10).isFulfilled)
+        assertTrue(DayScore(8.0, 10).isFulfilled)
+        assertTrue(DayScore(4.0, 5).isFulfilled)
+        assertFalse(DayScore.EMPTY.isFulfilled)
+        assertFalse(DayScore.EMPTY.isComplete)
+        assertTrue(DayScore(5.0, 5).isComplete)
+        assertFalse(DayScore(4.875, 5).isComplete)
+        assertEquals(4, DayScore(4.875, 5).completed)
     }
 
     @Test fun streak() {
-        assertEquals(6, Rules.streakAfterReset(5, completed = 2, overdue = 0))
-        assertEquals(0, Rules.streakAfterReset(5, completed = 0, overdue = 0))
-        assertEquals(0, Rules.streakAfterReset(5, completed = 0, overdue = 1))
-        assertEquals(0, Rules.streakAfterReset(5, completed = 3, overdue = 1))
-        assertEquals(0, Rules.streakAfterReset(5, completed = 1, overdue = 2))
+        assertEquals(6, Rules.streakAfter(5, day(8.0)))
+        assertEquals(0, Rules.streakAfter(5, day(7.9)))
+        assertEquals(0, Rules.streakAfter(5, day(0.0)))
+        assertEquals(5, Rules.streakAfter(5, DayScore.EMPTY), "a day with nothing planned is neutral")
+    }
+
+    @Test fun constancyGrowsWithFulfilledDays() {
+        assertEquals(0.0, Rules.constancy(emptyList()))
+        assertEquals(0.40, Rules.constancy(List(7) { day(10.0) }), 0.01)
+        assertEquals(0.89, Rules.constancy(List(30) { day(10.0) }), 0.01)
+        // An 80% day never lowers it, however high it already is.
+        val high = List(100) { day(10.0) }
+        assertTrue(Rules.constancy(high + day(8.0)) >= Rules.constancy(high))
+    }
+
+    @Test fun constancyDipsALittleOnABadDay() {
+        val before = List(30) { day(10.0) }
+        val after = Rules.constancy(before + day(0.0))
+        assertEquals(Rules.constancy(before) * 0.93, after, 1e-9)
+        assertEquals(after, Rules.constancy(before + day(0.0) + DayScore.EMPTY), "empty days are neutral")
+        assertEquals(Rules.constancy(before), Rules.peakConstancy(before + day(0.0)))
     }
 
     @Test fun hydrationInterval() {
@@ -87,13 +110,6 @@ class RulesTest {
         assertEquals(1, Rules.pomodoroBlocks(25))
         assertEquals(1, Rules.pomodoroBlocks(40))
         assertEquals(4, Rules.pomodoroBlocks(100))
-    }
-
-    @Test fun levels() {
-        assertEquals(LevelInfo(1, 0, 100), Rules.level(0))
-        assertEquals(LevelInfo(2, 0, 200), Rules.level(100))
-        assertEquals(LevelInfo(2, 150, 200), Rules.level(250))
-        assertEquals(LevelInfo(3, 0, 300), Rules.level(300))
     }
 
     @Test fun nagIntervalAndOverdue() {
@@ -119,8 +135,8 @@ class RulesTest {
 
     @Test fun messagesCarryTheirKind() {
         assertEquals(NoticeKind.TASK_NAG, Notice("k", Message.TaskNag(2, "", "Leer")).kind)
-        assertEquals(NoticeKind.EXERCISE, Message.HabitReminder(HabitType.EXERCISE, "x", 20, 10).kind)
-        assertEquals(NoticeKind.READING, Message.HabitReminder(HabitType.READING, "x", 30, 10).kind)
+        assertEquals(NoticeKind.EXERCISE, Message.HabitReminder(HabitType.EXERCISE, "x", 20).kind)
+        assertEquals(NoticeKind.READING, Message.HabitReminder(HabitType.READING, "x", 30).kind)
         assertTrue(Message.randomVariant() >= 0)
     }
 

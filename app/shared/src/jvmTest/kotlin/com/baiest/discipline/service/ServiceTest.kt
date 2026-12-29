@@ -3,13 +3,22 @@ package com.baiest.discipline.service
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import com.baiest.discipline.data.AppDatabase
-import com.baiest.discipline.domain.Limits
+import com.baiest.discipline.data.DayEntity
+import com.baiest.discipline.data.ProgressEntity
+import com.baiest.discipline.data.StatsEntity
+import com.baiest.discipline.domain.DayScore
+import com.baiest.discipline.domain.HabitType
+import com.baiest.discipline.domain.Message
 import com.baiest.discipline.domain.NoticeKind
 import com.baiest.discipline.domain.PomodoroPhase
+import com.baiest.discipline.domain.ProgressKind
 import com.baiest.discipline.domain.Recurrence
 import com.baiest.discipline.domain.TaskStatus
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.Instant
 import kotlinx.datetime.LocalDateTime
@@ -40,7 +49,9 @@ class ServiceTest {
     private lateinit var db: AppDatabase
     private lateinit var clock: FakeClock
     private lateinit var settings: SettingsService
-    private lateinit var ledger: Ledger
+    private lateinit var log: ActivityLog
+    private lateinit var days: DayService
+    private lateinit var stats: StatsService
     private lateinit var tasks: TaskService
     private lateinit var habits: HabitService
     private lateinit var engine: Engine
@@ -52,31 +63,82 @@ class ServiceTest {
             .build()
         clock = FakeClock(at(10, 9), tz)
         settings = SettingsService(db)
-        ledger = Ledger(db)
-        tasks = TaskService(db, ledger, settings, clock)
-        habits = HabitService(db, ledger, settings, clock)
-        engine = Engine(db, ledger, settings, habits, clock)
+        log = ActivityLog(db)
+        days = DayService(db, clock)
+        stats = StatsService(db, clock, days)
+        tasks = TaskService(db, log, settings, clock)
+        habits = HabitService(db, log, settings, clock)
+        engine = Engine(db, log, settings, habits, days, clock)
     }
 
     @AfterTest fun tearDown() = db.close()
 
-    private suspend fun points() = db.stats().get()?.points ?: 0
+    private suspend fun today() = days.observeToday().first()
+    private suspend fun logged(kind: ProgressKind) = db.progress().countKind(kind.name)
     private suspend fun task(id: Long) = assertNotNull(db.tasks().get(id))
 
-    @Test fun completeAwardsPointsAndChest() = runBlocking {
-        val a = tasks.create("A", 10, at(10, 10), Recurrence.NONE)
-        val b = tasks.create("B", 20, at(10, 11), Recurrence.NONE)
-        val r1 = assertNotNull(tasks.complete(a))
-        assertFalse(r1.chestEarned)
-        assertEquals(10, points())
-        val r2 = assertNotNull(tasks.complete(b))
-        assertTrue(r2.chestEarned)
-        assertEquals(10 + 20 + Limits.DAILY_CHEST_BONUS, points())
-        assertNull(tasks.complete(b), "completing twice is a no-op")
+    @Test fun completingTasksFillsTheDay() = runBlocking {
+        val a = tasks.create("A", at(10, 10), Recurrence.NONE)
+        val b = tasks.create("B", at(10, 11), Recurrence.NONE)
+        assertEquals(DayScore(0.0, 2), today())
+        assertTrue(tasks.complete(a))
+        assertEquals(DayScore(1.0, 2), today())
+        assertTrue(tasks.complete(b))
+        assertTrue(today().isComplete)
+        assertFalse(tasks.complete(b), "completing twice is a no-op")
+        assertTrue(tasks.undo(b))
+        assertEquals(DayScore(1.0, 2), today())
+    }
+
+    /** Regression: with separate open/done flows a task being completed was briefly in both, crashing the list. */
+    @Test fun completingNeverShowsATaskTwiceNorABrokenDay() = runBlocking {
+        val ids = List(12) { tasks.create("T$it", at(10, 10), Recurrence.NONE) }
+        val lists = mutableListOf<List<Long>>()
+        val totals = mutableSetOf<Int>()
+        val jobs = listOf(
+            launch(Dispatchers.Default) { tasks.observeToday().collect { l -> lists += l.map { it.task.id } } },
+            launch(Dispatchers.Default) { days.observeToday().collect { totals += it.total } },
+        )
+        while (lists.isEmpty() || totals.isEmpty()) delay(5)
+        for (id in ids) { tasks.complete(id); delay(15) }
+        jobs.forEach { it.cancelAndJoin() }
+        assertTrue(lists.all { it.size == ids.size && it.distinct().size == ids.size })
+        assertEquals(setOf(12), totals)
+    }
+
+    @Test fun undatedTasksOnlyCountOnceDone() = runBlocking {
+        val id = tasks.create("Algún día", null, Recurrence.NONE)
+        tasks.create("Mañana", at(11, 9), Recurrence.NONE)
+        assertEquals(DayScore.EMPTY, today())
+        tasks.complete(id)
+        assertEquals(DayScore(1.0, 1), today())
+    }
+
+    @Test fun givingUpATaskCountsAsNotDone() = runBlocking {
+        val id = tasks.create("A", at(10, 10), Recurrence.NONE)
+        tasks.fail(id)
+        assertEquals(DayScore(0.0, 1), today())
+    }
+
+    @Test fun habitsCountTowardsTheDay() = runBlocking {
+        habits.setWaterGoal(4)
+        habits.upsertSession(HabitType.EXERCISE, "Gym", "18:00", 20)
+        habits.upsertSession(HabitType.READING, "Temprano", "07:00", 30) // its time already passed: counts from tomorrow
+        assertEquals(DayScore(0.0, 2), today())
+        repeat(3) { habits.drink() }
+        assertEquals(DayScore(0.75, 2), today())
+        val gym = db.habits().sessions().single { it.name == "Gym" }
+        habits.finishSession(gym.id)
+        assertEquals(DayScore(1.75, 2), today())
+        repeat(3) { habits.drink() }
+        assertEquals(DayScore(2.0, 2), today(), "water never counts more than its goal")
+        habits.restoreSession(gym, wasCompleted = true)
+        assertEquals(DayScore(1.0, 2), today())
+        assertEquals(DayScore(1.0, 2), days.score(kotlinx.datetime.LocalDate(2026, 12, 10)), "live and stored scores agree")
     }
 
     @Test fun recurringCompletionCreatesNextAndUndoRemovesIt() = runBlocking {
-        val id = tasks.create("Meditar", 15, at(10, 7, 30), Recurrence.DAILY, tags = listOf("#Salud"))
+        val id = tasks.create("Meditar", at(10, 7, 30), Recurrence.DAILY, tags = listOf("#Salud"))
         tasks.complete(id)
         val nextId = assertNotNull(task(id).nextOccurrenceId)
         val next = task(nextId)
@@ -86,33 +148,22 @@ class ServiceTest {
         assertTrue(tasks.undo(id))
         assertNull(db.tasks().get(nextId))
         assertEquals(TaskStatus.PENDING.name, task(id).status)
-        assertEquals(0, points(), "task points and today's chest are both reverted")
-        assertEquals(0, db.stats().get()?.lifetimeXp)
-
-        // Completing again re-earns the chest.
-        val again = assertNotNull(tasks.complete(id))
-        assertTrue(again.chestEarned)
+        assertEquals(DayScore(0.0, 1), today())
+        assertTrue(tasks.complete(id))
+        assertTrue(today().isComplete)
     }
 
     @Test fun undoExpiresAfterWindow() = runBlocking {
-        val id = tasks.create("A", 10, null, Recurrence.NONE)
+        val id = tasks.create("A", null, Recurrence.NONE)
         tasks.complete(id)
         clock.advance(3.minutes)
         assertFalse(tasks.undo(id))
         assertTrue(tasks.undo(id, ignoreWindow = true))
     }
 
-    @Test fun pointsNeverNegative() = runBlocking {
-        val id = tasks.create("A", 10, at(9, 10), Recurrence.NONE) // due yesterday
-        settings.setMarker(Engine.M_RESET, "2026-12-09")
-        engine.tick() // midnight reset → penalty 5 on 0 points
-        assertEquals(0, points())
-        assertEquals(TaskStatus.PENDING.name, task(id).status, "revived as rescue mission")
-    }
-
     @Test fun reminderThenNagsThenOverdue() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
-        val id = tasks.create("Leer", 10, at(10, 9, 30), Recurrence.NONE)
+        val id = tasks.create("Leer", at(10, 9, 30), Recurrence.NONE)
         assertTrue(engine.tick().none { it.taskId == id })
 
         clock.current = at(10, 9, 30)
@@ -132,7 +183,7 @@ class ServiceTest {
 
     @Test fun recurringNeverGoesOverdueAndUsesLongInterval() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
-        val id = tasks.create("Revisar finanzas", 10, at(10, 9, 0), Recurrence.WEEKLY)
+        val id = tasks.create("Revisar finanzas", at(10, 9, 0), Recurrence.WEEKLY)
         engine.tick()
         clock.advance(15.minutes)
         assertTrue(engine.tick().none { it.taskId == id }, "weekly waits 60 min")
@@ -145,7 +196,7 @@ class ServiceTest {
     @Test fun quietHoursDelayReminders() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
         clock.current = at(10, 22, 30)
-        val id = tasks.create("Tarde", 10, at(10, 22, 45), Recurrence.NONE)
+        val id = tasks.create("Tarde", at(10, 22, 45), Recurrence.NONE)
         clock.current = at(10, 23, 0)
         assertTrue(engine.tick().none { it.taskId == id }, "silent during sleep")
         clock.current = at(11, 6, 59)
@@ -156,69 +207,122 @@ class ServiceTest {
 
     @Test fun nextWakeAtPicksEarliestDue() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
-        tasks.create("Pronto", 10, at(10, 9, 40), Recurrence.NONE)
+        tasks.create("Pronto", at(10, 9, 40), Recurrence.NONE)
         assertEquals(at(10, 9, 40), engine.nextWakeAt())
     }
 
-    @Test fun midnightResetStreakAndPenalty() = runBlocking {
+    @Test fun midnightFreezesTheDayAndRevivesTasks() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
-        val done = tasks.create("Hecha", 10, at(10, 10), Recurrence.NONE)
-        tasks.complete(done) // +10 +50 chest (only task) = 60
-        val missed = tasks.create("Olvidada", 10, at(10, 20), Recurrence.NONE)
+        tasks.complete(tasks.create("Hecha", at(10, 10), Recurrence.NONE))
+        val missed = tasks.create("Olvidada", at(10, 20), Recurrence.NONE)
         clock.current = at(11, 0, 1)
         engine.tick()
-        // Any overdue task breaks the streak, even with completions; penalty 5.
-        assertEquals(0, db.stats().get()?.streak)
-        assertEquals(60 - 5, points())
+        assertEquals(listOf(DayEntity("2026-12-10", 1.0, 2)), db.days().all())
+        assertEquals(0, db.stats().get()?.streak, "50% is not enough")
         assertEquals(TaskStatus.PENDING.name, task(missed).status)
         assertNull(task(missed).remindedAt)
+        assertEquals(DayScore(0.0, 1), today(), "the missed task is part of the new day")
     }
 
-    @Test fun streakGrowsOnCleanDays() = runBlocking {
+    @Test fun taskFinishedAfterMidnightDoesNotFixYesterday() = runBlocking {
+        settings.setMarker(Engine.M_RESET, "2026-12-10")
+        val id = tasks.create("Tarde", at(10, 20), Recurrence.NONE)
+        clock.current = at(11, 0, 1)
+        tasks.complete(id) // before the reset ran
+        engine.tick()
+        assertEquals(listOf(DayEntity("2026-12-10", 0.0, 1)), db.days().all())
+        assertEquals(DayScore(1.0, 1), today())
+    }
+
+    @Test fun streakGrowsOnFulfilledDaysAndSurvivesEmptyOnes() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
         for (day in 0 until 3) {
-            val id = tasks.create("Día $day", 10, null, Recurrence.NONE)
-            tasks.complete(id)
+            tasks.complete(tasks.create("Día $day", null, Recurrence.NONE))
+            assertEquals(day + 1, stats.observeSummary().first().streak, "today counts as soon as it is fulfilled")
             clock.current = at(11 + day, 0, 5)
             engine.tick()
             clock.current = at(11 + day, 9)
         }
         assertEquals(3, db.stats().get()?.streak)
+        // Day 13: nothing planned. Day 14: a missed task.
+        tasks.create("Falla", at(14, 10), Recurrence.NONE)
+        clock.current = at(14, 0, 5)
+        engine.tick()
+        assertEquals(3, db.stats().get()?.streak)
+        clock.current = at(15, 0, 5)
+        engine.tick()
+        assertEquals(0, db.stats().get()?.streak)
         assertEquals(3, db.stats().get()?.bestStreak)
     }
 
-    @Test fun streakBreaksOnIdleOrSkippedDay() = runBlocking {
+    @Test fun daysWithThePhoneOffAreClosedToo() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
-        tasks.complete(tasks.create("Día 1", 10, null, Recurrence.NONE))
-        clock.current = at(11, 0, 5)
-        engine.tick()
-        assertEquals(1, db.stats().get()?.streak)
-        // Day 11: nothing completed → back to 0.
-        clock.current = at(12, 0, 5)
-        engine.tick()
-        assertEquals(0, db.stats().get()?.streak)
-
-        tasks.complete(tasks.create("Día 12", 10, null, Recurrence.NONE))
-        clock.current = at(13, 0, 5)
-        engine.tick()
-        assertEquals(1, db.stats().get()?.streak)
-        // Day 13 completed, but the app never ticked on day 14: that empty day breaks the streak.
+        tasks.complete(tasks.create("Meditar", at(10, 10), Recurrence.DAILY))
         clock.current = at(13, 9)
-        tasks.complete(tasks.create("Día 13", 10, null, Recurrence.NONE))
-        clock.current = at(15, 9)
         engine.tick()
+        assertEquals(
+            listOf(DayEntity("2026-12-10", 1.0, 1), DayEntity("2026-12-11", 0.0, 1), DayEntity("2026-12-12", 0.0, 1)),
+            db.days().all(),
+        )
         assertEquals(0, db.stats().get()?.streak)
         assertEquals(1, db.stats().get()?.bestStreak)
     }
 
-    @Test fun hydrationBonusPaidOnce() = runBlocking {
+    @Test fun historyIsRebuiltOnceFromTheOldLog() = runBlocking {
+        suspend fun old(kind: ProgressKind, points: Int, at: Instant) =
+            db.progress().insert(ProgressEntity(kind = kind.name, points = points, createdAt = at.toEpochMilliseconds()))
+        settings.setMarker(Engine.M_RESET, "2026-12-10")
+        db.stats().upsert(StatsEntity(points = 40, lifetimeXp = 90, streak = 4, bestStreak = 6))
+        old(ProgressKind.TASK, 10, at(8, 10))
+        old(ProgressKind.TASK, 10, at(8, 11))
+        old(ProgressKind.UNDO, -10, at(8, 12))
+        old(ProgressKind.PENALTY, -5, at(9, 0, 0)) // midnight after the 8th
+        old(ProgressKind.TASK, 10, at(9, 15))
+        old(ProgressKind.TASK, 10, at(10, 8)) // today: still open
+        engine.tick()
+        val rebuilt = listOf(DayEntity("2026-12-08", 1.0, 2), DayEntity("2026-12-09", 1.0, 1))
+        assertEquals(rebuilt, db.days().all())
+        assertEquals(4, db.stats().get()?.streak, "streak and record are kept")
+        assertEquals(6, db.stats().get()?.bestStreak)
+        old(ProgressKind.TASK, 10, at(7, 10))
+        engine.tick()
+        assertEquals(rebuilt, db.days().all(), "runs only once")
+    }
+
+    @Test fun summaryComparesWithThePreviousWeek() = runBlocking {
+        for (d in 1..9) db.days().upsert(DayEntity("2026-12-0$d", if (d <= 3) 1.0 else 2.0, 2))
+        tasks.create("Pendiente", at(10, 20), Recurrence.NONE)
+        val s = stats.observeSummary().first()
+        assertEquals(100, s.weekPercent, "an unfinished today does not lower the average")
+        assertEquals(50, s.previousWeekPercent)
+        assertTrue(assertNotNull(s.constancyDelta) > 0)
+        assertEquals(7, s.week.size)
+        assertTrue(s.week.last().isToday)
+        assertNull(s.waterDays, "habits nobody tracks are left out")
+        val before = s.constancy
+        tasks.complete(db.tasks().all().single().id)
+        assertTrue(stats.observeSummary().first().constancy > before)
+    }
+
+    @Test fun goodNightReportsHowMuchOfTheDayGotDone() = runBlocking {
+        settings.setMarker(Engine.M_RESET, "2026-12-10")
+        tasks.complete(tasks.create("A", at(10, 10), Recurrence.NONE))
+        tasks.create("B", at(10, 11), Recurrence.NONE)
+        clock.current = at(10, 22)
+        val night = engine.tick().map { it.message }.filterIsInstance<Message.GoodNight>().single()
+        assertEquals(50, night.percent)
+        assertEquals(1, night.pending)
+    }
+
+    @Test fun waterGoalIsReachedOncePerDay() = runBlocking {
         habits.setWaterGoal(2)
         habits.drink()
         val second = habits.drink()
         assertTrue(second.goalReached)
         val third = habits.drink()
         assertFalse(third.goalReached)
-        assertEquals(3 * Limits.WATER_POINTS + Limits.WATER_GOAL_BONUS, points())
+        assertEquals(3, logged(ProgressKind.WATER))
+        assertEquals(1, logged(ProgressKind.WATER_BONUS))
         clock.advance(1.days)
         assertEquals(0, habits.observeHydration().first().currentCount, "lazy reset on a new day")
     }
@@ -234,23 +338,24 @@ class ServiceTest {
         habits.startSession(id)
         clock.advance(20.minutes)
         assertEquals(NoticeKind.HABIT_DONE, engine.tick().single { it.sessionId != null }.kind)
-        assertEquals(Limits.EXERCISE_POINTS, points())
+        assertEquals(1, logged(ProgressKind.EXERCISE))
         clock.advance(60.minutes)
         assertTrue(engine.tick().none { it.sessionId != null }, "done for today")
     }
 
-    @Test fun undoDrinkTakesBackGlassAndBonus() = runBlocking {
+    @Test fun undoDrinkTakesBackGlassAndGoal() = runBlocking {
         habits.setWaterGoal(2)
         habits.drink()
         habits.drink()
-        assertEquals(2 * Limits.WATER_POINTS + Limits.WATER_GOAL_BONUS, points())
+        assertEquals(1, logged(ProgressKind.WATER_BONUS))
         assertEquals(1, habits.undoDrink())
-        assertEquals(Limits.WATER_POINTS, points(), "glass and bonus revoked")
-        assertEquals(Limits.WATER_POINTS + Limits.WATER_GOAL_BONUS, habits.drink().pointsEarned, "bonus can be earned again")
+        assertEquals(1, logged(ProgressKind.WATER))
+        assertEquals(0, logged(ProgressKind.WATER_BONUS))
+        assertTrue(habits.drink().goalReached, "the goal can be reached again")
         assertEquals(1, habits.undoDrink())
         assertEquals(0, habits.undoDrink())
         assertEquals(0, habits.undoDrink(), "nothing left to undo")
-        assertEquals(0, points())
+        assertEquals(0, logged(ProgressKind.WATER))
     }
 
     @Test fun sessionCreatedAfterItsTimeWaitsForTomorrow() = runBlocking {
@@ -274,7 +379,7 @@ class ServiceTest {
         clock.advance(25.minutes)
         assertEquals(NoticeKind.POMODORO_DONE, engine.tick().single { it.key == "pomodoro" }.kind)
         assertEquals(PomodoroPhase.DONE.name, db.habits().pomodoro()?.phase)
-        assertEquals(2 * Limits.POMODORO_POINTS_PER_BLOCK, points())
+        assertEquals(2, stats.observeSummary().first().pomodoroBlocks?.current)
     }
 
     @Test fun dailyJobsRunOncePerDay() = runBlocking {

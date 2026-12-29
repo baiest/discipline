@@ -58,7 +58,7 @@ fun QuestCard(
     Column(m.padding(20.dp), content = content)
 }
 
-/** Small rounded label ("+10 XP", "Nivel 7"). */
+/** Small rounded label ("Hoy", "🔥 7"). */
 @Composable
 fun Pill(
     text: String,
@@ -135,10 +135,10 @@ fun ChoiceChip(text: String, selected: Boolean, modifier: Modifier = Modifier, o
     }
 }
 
-/** Gradient XP bar. */
+/** Gradient progress bar. */
 @Composable
 fun XpBar(progress: Float, modifier: Modifier = Modifier, color: Color = Quest.Xp, height: Dp = 10.dp) {
-    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700), label = "xp")
+    val animated by animateFloatAsState(progress.coerceIn(0f, 1f), tween(700), label = "bar")
     Box(modifier.fillMaxWidth().height(height).clip(CircleShape).background(Quest.SurfaceHigh)) {
         Box(
             Modifier
@@ -197,7 +197,7 @@ fun QuestTopBar(streak: Int, modifier: Modifier = Modifier, initial: String = ""
     }
 }
 
-/** Uppercase section header ("RECOMPENSA XP"). */
+/** Uppercase section header ("ETIQUETAS"). */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier, color: Color = Quest.TextMuted) {
     Text(text.uppercase(), style = MaterialTheme.typography.labelMedium, color = color, modifier = modifier.padding(vertical = 8.dp))

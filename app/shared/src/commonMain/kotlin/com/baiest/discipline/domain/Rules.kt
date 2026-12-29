@@ -73,32 +73,34 @@ object Rules {
         return if (wakeToday > at) wakeToday else local.date.plus(1, DateTimeUnit.DAY).atTime(endHour, 0).toInstant(tz)
     }
 
-    /** Midnight penalty for a task left overdue. */
-    fun overduePenalty(points: Int): Int = max(1, points / 2)
+    /** Streak once [day] ends: fulfilled days add one, the rest break it, days with no plan are neutral. */
+    fun streakAfter(streak: Int, day: DayScore): Int = when {
+        day.total == 0 -> streak
+        day.isFulfilled -> streak + 1
+        else -> 0
+    }
 
-    /**
-     * Streak after the midnight reset: the day counts only when something was completed
-     * and nothing was left overdue; any other day breaks the streak back to 0.
-     */
-    fun streakAfterReset(streak: Int, completed: Int, overdue: Int): Int =
-        if (completed > 0 && overdue == 0) streak + 1 else 0
+    /** How far constancy moves towards each day's result. 7 fulfilled days from zero give ~40%, 30 give ~89%. */
+    private const val CONSTANCY_STEP = 0.07
+
+    private fun constancySteps(days: List<DayScore>): List<Double> =
+        days.filter { it.total > 0 }.runningFold(0.0) { c, day ->
+            // A fulfilled day gets full credit, so it can never lower the constancy.
+            val credit = if (day.isFulfilled) 1.0 else day.fraction / DayScore.FULFILLED
+            c + CONSTANCY_STEP * (credit - c)
+        }
+
+    /** 0..1 habit strength over [days] (oldest first): grows with every fulfilled day, dips a little on a bad one. */
+    fun constancy(days: List<DayScore>): Double = constancySteps(days).last()
+
+    /** Highest constancy ever reached over [days]. */
+    fun peakConstancy(days: List<DayScore>): Double = constancySteps(days).max()
 
     /** Hydration reminder interval: 16 waking hours spread over the goal, clamped to 30–120 min. */
     fun hydrationIntervalMinutes(goal: Int): Int = (960 / goal.coerceAtLeast(1)).coerceIn(30, 120)
 
     /** Number of 25-minute pomodoro blocks for a requested duration (minimum 1). */
     fun pomodoroBlocks(minutes: Int): Int = max(1, minutes / Limits.POMODORO_FOCUS_MINUTES)
-
-    /** Leveling: going from level n to n+1 costs 100*n XP. */
-    fun level(lifetimeXp: Int): LevelInfo {
-        var level = 1
-        var remaining = lifetimeXp.coerceAtLeast(0)
-        while (remaining >= 100 * level) {
-            remaining -= 100 * level
-            level++
-        }
-        return LevelInfo(level, remaining, 100 * level)
-    }
 
     /** Minutes to wait after the last reminder/nag before nagging again. */
     fun nagIntervalMinutes(recurrence: Recurrence, settings: Settings): Int =

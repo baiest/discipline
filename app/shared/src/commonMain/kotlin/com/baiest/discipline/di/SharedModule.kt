@@ -1,9 +1,10 @@
 package com.baiest.discipline.di
 
+import com.baiest.discipline.service.ActivityLog
 import com.baiest.discipline.service.AppClock
+import com.baiest.discipline.service.DayService
 import com.baiest.discipline.service.Engine
 import com.baiest.discipline.service.HabitService
-import com.baiest.discipline.service.Ledger
 import com.baiest.discipline.service.SettingsService
 import com.baiest.discipline.service.StatsService
 import com.baiest.discipline.service.SystemAppClock
@@ -15,10 +16,11 @@ import org.koin.dsl.module
 val sharedModule = module {
     single<AppClock> { SystemAppClock }
     single { SettingsService(get()) }
-    single { Ledger(get()) }
+    single { ActivityLog(get()) }
     single { TaskService(get(), get(), get(), get()) }
     single { HabitService(get(), get(), get(), get()) }
-    single { StatsService(get(), get()) }
-    single { Engine(get(), get(), get(), get(), get()) }
+    single { DayService(get(), get()) }
+    single { StatsService(get(), get(), get()) }
+    single { Engine(get(), get(), get(), get(), get(), get()) }
     single { SchedulingChanges(get()) }
 }

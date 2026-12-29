@@ -33,7 +33,7 @@ class Strings(private val context: Context) {
     }
 
     fun body(m: Message): String = when (m) {
-        is Message.TaskDue -> res.getString(R.string.task_due, m.title, m.points)
+        is Message.TaskDue -> res.getString(R.string.task_due, m.title)
         is Message.TaskNag -> variant(nagArray(m.level), m.variant, name(m.name), m.title)
         is Message.TaskOverdue -> variant(R.array.task_overdue, m.variant, name(m.name), m.title)
         is Message.MorningNag -> variant(R.array.morning_nag, m.variant, name(m.name), m.title)
@@ -41,27 +41,28 @@ class Strings(private val context: Context) {
             if (m.pending > 0) variant(R.array.morning_with_tasks, m.variant, name(m.name), missions(m.pending))
             else variant(R.array.morning_no_tasks, m.variant, name(m.name))
         is Message.GoodNight -> when {
-            m.pending > 0 -> variant(R.array.night_with_pending, m.variant, name(m.name), missions(m.pending), m.todayPoints)
-            m.todayPoints > 0 -> variant(R.array.night_no_pending, m.variant, name(m.name), "", m.todayPoints)
-            else -> variant(R.array.night_nothing, m.variant, name(m.name))
+            m.percent == 0 -> variant(R.array.night_nothing, m.variant, name(m.name))
+            m.pending > 0 -> variant(R.array.night_with_pending, m.variant, name(m.name), missions(m.pending), m.percent)
+            m.percent < 100 -> variant(R.array.night_no_pending, m.variant, name(m.name), "", m.percent)
+            else -> variant(R.array.night_perfect, m.variant, name(m.name))
         }
         is Message.DailySummary ->
             if (m.pending == 0) res.getString(R.string.summary_none) else res.getString(R.string.summary_some, missions(m.pending))
         is Message.WeeklyReport -> res.getString(
-            R.string.weekly_report, m.weekXp, res.getQuantityString(R.plurals.days_count, m.streak, m.streak), m.done, m.pending,
+            R.string.weekly_report, m.percent, res.getQuantityString(R.plurals.days_count, m.streak, m.streak), m.done, m.pending,
         )
         is Message.Hydration -> res.getString(R.string.hydration_reminder, m.glass, m.goal)
         is Message.HabitReminder -> res.getString(
             if (m.type == HabitType.EXERCISE) R.string.exercise_reminder else R.string.reading_reminder,
-            m.sessionName, m.minutes, m.points,
+            m.sessionName, m.minutes,
         )
-        is Message.HabitDone -> res.getString(R.string.habit_done, habit(m.type), m.minutes, m.points)
+        is Message.HabitDone -> res.getString(R.string.habit_done, habit(m.type), m.minutes)
         is Message.PomodoroBreak -> res.getString(R.string.pomodoro_break, m.block, m.total, m.breakMinutes)
         is Message.PomodoroNext -> res.getString(R.string.pomodoro_next, m.block, m.total)
-        is Message.PomodoroDone -> res.getString(R.string.pomodoro_done, m.blocks, m.points)
+        is Message.PomodoroDone -> res.getString(R.string.pomodoro_done, m.blocks)
     }
 
-    /** What the voice says: a natural sentence, no emojis or "XP" jargon ("Es hora de tomar agua…"). */
+    /** What the voice says: a natural sentence, no emojis ("Es hora de tomar agua…"). */
     fun spoken(m: Message): String {
         val text = when (m) {
             is Message.TaskDue -> res.getString(R.string.speech_task_due, m.title)
@@ -69,17 +70,16 @@ class Strings(private val context: Context) {
             is Message.HabitReminder -> res.getString(
                 if (m.type == HabitType.EXERCISE) R.string.speech_exercise else R.string.speech_reading, m.sessionName, m.minutes,
             )
-            is Message.HabitDone -> res.getString(R.string.speech_habit_done, habit(m.type).lowercase(), m.minutes, m.points)
+            is Message.HabitDone -> res.getString(R.string.speech_habit_done, habit(m.type).lowercase(), m.minutes)
             is Message.PomodoroBreak -> res.getString(R.string.speech_pomodoro_break, m.breakMinutes)
             is Message.PomodoroNext -> res.getString(R.string.speech_pomodoro_next, m.block)
-            is Message.PomodoroDone -> res.getString(R.string.speech_pomodoro_done, m.points)
+            is Message.PomodoroDone -> res.getString(R.string.speech_pomodoro_done)
             else -> body(m)
         }
         return speakable(text)
     }
 
     private fun speakable(text: String): String = text
-        .replace(Regex("""\+(\d+) XP""")) { res.getString(R.string.speech_points, it.groupValues[1].toInt()) }
         .replace(Regex("""[\p{So}\p{Sk}\uFE0F\u200D]"""), "")
         .replace("·", ",")
         .replace(Regex("""\s+"""), " ")
@@ -100,8 +100,6 @@ class Strings(private val context: Context) {
 
     fun error(e: ValidationError): String = when (e) {
         ValidationError.EMPTY_TITLE -> res.getString(R.string.error_empty_title)
-        ValidationError.POINTS_OUT_OF_RANGE ->
-            res.getString(R.string.error_points_out_of_range, Limits.MIN_TASK_POINTS, Limits.MAX_TASK_POINTS)
         ValidationError.WATER_GOAL_OUT_OF_RANGE -> res.getString(R.string.error_water_goal_out_of_range)
         ValidationError.INVALID_TIME -> res.getString(R.string.error_invalid_time)
         ValidationError.DURATION_OUT_OF_RANGE -> res.getString(R.string.error_duration_out_of_range)
@@ -112,25 +110,25 @@ class Strings(private val context: Context) {
     fun achievement(id: String): String = when (id) {
         "streak7" -> res.getString(R.string.achievement_streak7)
         "streak30" -> res.getString(R.string.achievement_streak30)
-        "xp1000" -> res.getString(R.string.achievement_xp1000)
+        "constancy80" -> res.getString(R.string.achievement_constancy80)
         "tasks20" -> res.getString(R.string.achievement_tasks20)
         "hydrated" -> res.getString(R.string.achievement_hydrated)
-        "chest" -> res.getString(R.string.achievement_chest)
+        "perfect_day" -> res.getString(R.string.achievement_perfect_day)
         else -> id
     }
 
     fun celebration(variant: Int = Message.randomVariant()): String = variant(R.array.celebrations, variant)
 
-    fun waterLogged(count: Int, goal: Int, points: Int, goalReached: Boolean): String = when {
-        goalReached -> res.getString(R.string.feedback_water_goal, count, goal, points)
-        goal > 0 -> res.getString(R.string.feedback_water_progress, count, goal, points)
-        else -> res.getString(R.string.feedback_water_count, count, points)
+    fun waterLogged(count: Int, goal: Int, goalReached: Boolean): String = when {
+        goalReached -> res.getString(R.string.feedback_water_goal, count, goal)
+        goal > 0 -> res.getString(R.string.feedback_water_progress, count, goal)
+        else -> res.getString(R.string.feedback_water_count, count)
     }
 
     fun speechSample(): String = res.getString(R.string.speech_sample)
 
     fun sessionDeleted(): String = res.getString(R.string.snack_session_deleted)
-    fun sessionFinished(points: Int): String = res.getString(R.string.snack_session_finished, points)
+    fun sessionFinished(): String = res.getString(R.string.snack_session_finished)
     fun sessionSkipped(): String = res.getString(R.string.snack_session_skipped)
 
     private fun missions(n: Int) = res.getQuantityString(R.plurals.missions_count, n, n)

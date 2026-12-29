@@ -11,9 +11,9 @@ import androidx.room.useWriterConnection
     entities = [
         TaskEntity::class, TagEntity::class, TaskTagEntity::class, ProgressEntity::class,
         StatsEntity::class, MetaEntity::class, HydrationEntity::class, HabitSessionEntity::class,
-        PomodoroEntity::class,
+        PomodoroEntity::class, DayEntity::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
@@ -24,6 +24,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun stats(): StatsDao
     abstract fun meta(): MetaDao
     abstract fun habits(): HabitDao
+    abstract fun days(): DayDao
 
     companion object {
         const val FILE_NAME = "discipline.db"

@@ -13,7 +13,10 @@ enum class Recurrence {
     val usesLongNagInterval: Boolean get() = this == WEEKLY || this == BIWEEKLY || this == MONTHLY
 }
 
-/** Why points changed. Stored on every progress row so stats never parse descriptions. */
+/**
+ * What a progress row records, so stats never parse descriptions. WATER_BONUS marks the day the water
+ * goal was reached. PENALTY and CHEST are only read from the XP era; nothing writes them anymore.
+ */
 enum class ProgressKind { TASK, UNDO, PENALTY, WATER, WATER_BONUS, EXERCISE, READING, POMODORO, CHEST }
 
 enum class HabitType { EXERCISE, READING }
@@ -33,8 +36,25 @@ data class Settings(
     val undoMinutes: Int = 2,
 )
 
-data class LevelInfo(val level: Int, val xpInLevel: Int, val xpForNext: Int) {
-    val progress: Float get() = if (xpForNext == 0) 0f else xpInLevel.toFloat() / xpForNext
+/**
+ * How much of a day's plan got done. Every task, session and the water goal weigh 1;
+ * water counts partially, hence the fractional [done].
+ */
+data class DayScore(val done: Double, val total: Int) {
+    /** 0..1; 0 when nothing was planned. */
+    val fraction: Double get() = if (total == 0) 0.0 else (done / total).coerceIn(0.0, 1.0)
+    val percent: Int get() = (fraction * 100 + EPSILON).toInt()
+    /** Items fully done. */
+    val completed: Int get() = (done + EPSILON).toInt()
+    val isFulfilled: Boolean get() = total > 0 && fraction >= FULFILLED - EPSILON
+    val isComplete: Boolean get() = total > 0 && done >= total - EPSILON
+
+    companion object {
+        /** Share of the plan that makes a day count. */
+        const val FULFILLED = 0.8
+        private const val EPSILON = 1e-6
+        val EMPTY = DayScore(0.0, 0)
+    }
 }
 
 /** A notification the platform layer should show. */
@@ -55,21 +75,13 @@ enum class NoticeKind {
 }
 
 object Limits {
-    const val MIN_TASK_POINTS = 1
-    const val MAX_TASK_POINTS = 10_000
     const val SNOOZE_MINUTES = 5
-    const val WATER_POINTS = 2
-    const val WATER_GOAL_BONUS = 10
-    const val EXERCISE_POINTS = 10
-    const val READING_POINTS = 10
     const val EXERCISE_FOLLOWUP_MINUTES = 15
     const val READING_FOLLOWUP_MINUTES = 20
     const val READING_DURATION_MINUTES = 30
     const val POMODORO_FOCUS_MINUTES = 25
     const val POMODORO_BREAK_MINUTES = 5
-    const val POMODORO_POINTS_PER_BLOCK = 5
     const val WATER_SNOOZE_MINUTES = 10
-    const val DAILY_CHEST_BONUS = 50
     /** A session reminder more than this late (phone off, or created after its time) is skipped for the day. */
     const val SESSION_LATE_GRACE_MINUTES = 60
 }

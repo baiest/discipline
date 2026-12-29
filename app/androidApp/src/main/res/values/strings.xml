@@ -50,8 +50,8 @@
     <string name="channel_habits_desc">Agua, ejercicio, lectura y pomodoro</string>
     <string name="channel_digest">Resúmenes</string>
     <string name="channel_digest_desc">Buenos días, buenas noches y reportes</string>
-    <string name="channel_feedback">Recompensas</string>
-    <string name="channel_feedback_desc">Confirmación de XP ganado</string>
+    <string name="channel_feedback">Confirmaciones</string>
+    <string name="channel_feedback_desc">Confirmación de lo que acabas de hacer</string>
 
     <!-- Notification actions -->
     <string name="action_done">✅ Hecho</string>
@@ -64,17 +64,15 @@
 
     <!-- Action feedback -->
     <string name="feedback_done_title">✅ ¡Misión cumplida!</string>
-    <string name="feedback_xp">+%1$d XP</string>
-    <string name="feedback_xp_chest">+%1$d XP · 🏆 ¡Día perfecto! Todo hecho: +50 XP extra</string>
     <string name="feedback_snoozed_title">⏰ Pospuesta</string>
     <string name="feedback_snoozed_body">Te recuerdo en %1$d minutos</string>
     <string name="snack_session_deleted">Sesión eliminada</string>
-    <string name="snack_session_finished">+%1$d XP · ¡Sesión completada!</string>
+    <string name="snack_session_finished">¡Sesión completada!</string>
     <string name="snack_session_skipped">Hoy no: sesión saltada</string>
     <string name="feedback_water_title">💧 ¡Bien hidratado!</string>
-    <string name="feedback_water_progress">%1$d/%2$d vasos · +%3$d XP</string>
-    <string name="feedback_water_count">%1$d vasos · +%2$d XP</string>
-    <string name="feedback_water_goal">Meta cumplida %1$d/%2$d · +%3$d XP</string>
+    <string name="feedback_water_progress">%1$d/%2$d vasos</string>
+    <string name="feedback_water_count">%1$d vasos</string>
+    <string name="feedback_water_goal">¡Meta cumplida! %1$d/%2$d vasos</string>
     <string name="feedback_session_title">▶ ¡A darle!</string>
     <string name="feedback_session_body">Te aviso cuando termines</string>
     <string name="feedback_focus_title">🍅 Enfoque</string>
@@ -86,7 +84,7 @@
     <string name="title_training">Entrenamiento</string>
 
     <!-- Task reminders -->
-    <string name="task_due">⏰ Es hora: «%1$s» · +%2$d XP te esperan</string>
+    <string name="task_due">⏰ Es hora: «%1$s»</string>
 
     <string-array name="nag_gentle">
         <item>⏰ %1$s, ¿todavía no empezaste «%2$s»? El tiempo corre.</item>
@@ -138,7 +136,7 @@
         <item>🔕 Bien %1$s, mensaje recibido. «%2$s» está vencida. La pelota está en tu cancha.</item>
     </string-array>
 
-    <!-- Greetings. %2$s = pluralized missions ("3 misiones"), %3$d = XP earned today -->
+    <!-- Greetings. %2$s = pluralized missions ("3 misiones"), %3$d = % of today's plan done -->
     <string-array name="morning_with_tasks">
         <item>☀️ ¡Buenos días, %1$s! Tienes %2$s esperando — ¡a darle!</item>
         <item>🌅 ¡Despierta, %1$s! %2$s en el tablero. Elige una y empieza. 🚀</item>
@@ -150,44 +148,47 @@
         <item>✨ ¡Buenos días, %1$s! Lista en cero. Gran comienzo 💪</item>
     </string-array>
     <string-array name="night_with_pending">
-        <item>🌙 ¡Buenas noches, %1$s! Hoy ganaste %3$d XP 🏆 Quedan %2$s; mañana es otra oportunidad. 😴</item>
-        <item>🌙 Hora de descansar, %1$s. +%3$d XP hoy 💪 Aún tienes %2$s. Recarga y vuelve más fuerte. 🔋</item>
+        <item>🌙 ¡Buenas noches, %1$s! Hoy cumpliste el %3$d%% de tu plan. Quedan %2$s; mañana es otra oportunidad. 😴</item>
+        <item>🌙 Hora de descansar, %1$s. Cumpliste el %3$d%% de hoy 💪 Aún tienes %2$s. Recarga y vuelve más fuerte. 🔋</item>
     </string-array>
     <string-array name="night_no_pending">
-        <item>🌙 ¡Lo aplastaste hoy, %1$s! %3$d XP y todas las misiones listas 🎉 Descansa.</item>
-        <item>🌙 ¡Día perfecto, %1$s! %3$d XP en el banco y lista limpia 🌟 Dulces sueños.</item>
+        <item>🌙 Misiones listas, %1$s. Cumpliste el %3$d%% de tu día 💪 Descansa.</item>
+        <item>🌙 Buen trabajo, %1$s: %3$d%% del día y ninguna misión pendiente. Dulces sueños. 😴</item>
+    </string-array>
+    <string-array name="night_perfect">
+        <item>🌙 ¡Lo aplastaste hoy, %1$s! Hiciste todo lo que te propusiste 🎉 Descansa.</item>
+        <item>🌙 ¡Día perfecto, %1$s! Misiones y hábitos, todo listo 🌟 Dulces sueños.</item>
     </string-array>
     <string-array name="night_nothing">
-        <item>🌙 ¡Buenas noches, %1$s! Mañana es un lienzo nuevo. Descansa y vuelve a ganar XP 💪</item>
+        <item>🌙 ¡Buenas noches, %1$s! Mañana es un lienzo nuevo. Descansa y vuelve con todo 💪</item>
         <item>🌙 Toda gran racha empieza en algún lugar, %1$s. Mañana das el primer paso 🚀</item>
     </string-array>
 
     <!-- Summaries -->
     <string name="summary_none">Sin misiones pendientes. ¡Día libre para conquistar algo nuevo!</string>
     <string name="summary_some">Tienes %1$s para hoy. ¡A por ellas!</string>
-    <!-- %1$d XP, %2$s days, %3$d done, %4$d pending -->
-    <string name="weekly_report">📊 Tu semana: +%1$d XP · 🔥 %2$s · ✅ %3$d misiones · ⏳ %4$d pendientes</string>
+    <!-- %1$d average % fulfilled, %2$s days, %3$d done, %4$d pending -->
+    <string name="weekly_report">📊 Tu semana: %1$d%% cumplido · 🔥 %2$s · ✅ %3$d misiones · ⏳ %4$d pendientes</string>
 
     <!-- Habits -->
     <string name="hydration_reminder">💧 Hora de hidratarte · Vaso %1$d/%2$d</string>
-    <string name="exercise_reminder">🏃 Hora de ejercitar (%1$s) · %2$d min · +%3$d XP</string>
-    <string name="reading_reminder">📖 Hora de leer (%1$s) · %2$d min · +%3$d XP</string>
-    <string name="habit_done">🎉 ¡%1$s completado! %2$d min listos · +%3$d XP</string>
+    <string name="exercise_reminder">🏃 Hora de ejercitar (%1$s) · %2$d min</string>
+    <string name="reading_reminder">📖 Hora de leer (%1$s) · %2$d min</string>
+    <string name="habit_done">🎉 ¡%1$s completado! %2$d min listos</string>
     <string name="pomodoro_break">☕ ¡Descanso! Bloque %1$d/%2$d listo. %3$d min, te lo ganaste.</string>
     <string name="pomodoro_next">🍅 Bloque %1$d/%2$d listo para empezar. ¿Le damos?</string>
-    <string name="pomodoro_done">🎉 ¡Sesión completa! %1$d bloques · +%2$d XP</string>
+    <string name="pomodoro_done">🎉 ¡Sesión completa! %1$d bloques</string>
 
     <!-- Achievements (ids from StatsService) -->
     <string name="achievement_streak7">Primera semana</string>
     <string name="achievement_streak30">Mes imparable</string>
-    <string name="achievement_xp1000">1.000 XP</string>
+    <string name="achievement_constancy80">Constancia del 80%</string>
+    <string name="achievement_perfect_day">Día perfecto</string>
     <string name="achievement_tasks20">20 misiones en una semana</string>
     <string name="achievement_hydrated">Hidratado</string>
-    <string name="achievement_chest">Día perfecto</string>
 
     <!-- Validation errors (ValidationError) -->
     <string name="error_empty_title">El título no puede estar vacío</string>
-    <string name="error_points_out_of_range">Los XP deben estar entre %1$d y %2$d</string>
     <string name="error_water_goal_out_of_range">La meta debe estar entre 1 y 50 vasos</string>
     <string name="error_invalid_time">Hora inválida, usa HH:MM</string>
     <string name="error_duration_out_of_range">La duración debe estar entre 1 y 480 min</string>
@@ -218,9 +219,6 @@
     <string name="close">Cerrar</string>
     <string name="action_undo">Deshacer</string>
     <string name="minutes_short">%1$d min</string>
-    <string name="xp_reward">+%1$d XP</string>
-    <string name="xp_earned">+%1$d XP ganado</string>
-    <string name="xp_of">%1$d / %2$d XP</string>
 
     <!-- Today -->
     <string name="greeting_kicker">¡A por todas hoy!</string>
@@ -229,17 +227,19 @@
     <string name="greeting_evening">¡Buenas noches, %1$s!</string>
     <string name="streak_cheer">¡Sigue así!</string>
     <string name="daily_mission">Misión de hoy</string>
-    <string name="daily_empty">Sin misiones hoy. ¡Agrega una y gana XP!</string>
+    <string name="daily_empty">Nada planeado para hoy. ¡Agrega una misión!</string>
     <string name="daily_complete">¡Día completo! Eres imparable 🏆</string>
     <plurals name="daily_start">
-        <item quantity="one">¡Arranca! %d misión te espera</item>
-        <item quantity="other">¡Arranca! %d misiones te esperan</item>
+        <item quantity="one">¡Arranca! Tienes %d cosa por hacer</item>
+        <item quantity="other">¡Arranca! Tienes %d cosas por hacer</item>
     </plurals>
     <plurals name="daily_progress">
         <item quantity="one">¡Vas bien! 1 más para completar el día</item>
         <item quantity="other">¡Vas bien! %d más para completar el día</item>
     </plurals>
-    <string name="tasks_ratio">%1$d/%2$d tareas</string>
+    <string name="day_ratio">%1$d de %2$d</string>
+    <string name="day_complete_title">¡Día completo!</string>
+    <string name="day_complete_body">Hiciste todo lo que te propusiste hoy.</string>
     <string name="quick_habits">Hábitos rápidos</string>
     <string name="quick_habits_hint">Toca para sumar</string>
     <string name="quick_water">Agua %1$d</string>
@@ -248,14 +248,11 @@
     <string name="rescue_mission">⚠ Misión de rescate</string>
     <string name="empty_title">Tu mapa está vacío</string>
     <string name="empty_subtitle">Toca aquí o el + para crear tu primera misión</string>
-    <string name="snack_completed">+%1$d XP · %2$s</string>
-    <string name="snack_completed_chest">+%1$d XP · 🏆 ¡Día perfecto! %2$s</string>
 
     <!-- Mission sheet -->
     <string name="new_mission">Nueva misión</string>
     <string name="edit_mission">Editar misión</string>
     <string name="mission_placeholder">¿Qué vas a conquistar?</string>
-    <string name="label_xp_reward">Recompensa XP</string>
     <string name="label_tags">Etiquetas (opcional)</string>
     <string name="day_today">Hoy</string>
     <string name="day_tomorrow">Mañana</string>
@@ -282,7 +279,7 @@
     <string name="session_done_today">✅ Hecho hoy</string>
     <string name="session_name_hint">Nombre (ej: mañana, gimnasio)</string>
     <string name="reading_fixed">La lectura dura %1$d minutos</string>
-    <string name="pomodoro_pitch">Bloques de %1$d min de enfoque · +%2$d XP por bloque</string>
+    <string name="pomodoro_pitch">Bloques de %1$d min de enfoque</string>
     <string name="pomodoro_active">Bloque %1$d de %2$d en curso</string>
     <string name="pomodoro_continue">Continuar sesión</string>
     <string name="pomodoro_start">🍅 Empezar sesión</string>
@@ -294,41 +291,34 @@
     <string name="pomodoro_finished">🎉 ¡Sesión completa!</string>
     <string name="pomodoro_block_focus">Bloque %1$d de %2$d · Concentración</string>
     <string name="pomodoro_block_break">Bloque %1$d de %2$d · Descanso</string>
-    <string name="pomodoro_reward">⚡ +%1$d XP al terminar</string>
     <string name="pomodoro_start_block">▶ Empezar bloque %1$d</string>
     <string name="pomodoro_back">Volver</string>
     <string name="pomodoro_abandon">Abandonar</string>
     <string name="pomodoro_then_break">Luego: descanso %1$d min</string>
 
     <!-- Progress -->
-    <string name="your_rank">🏅 Tu rango actual</string>
-    <string name="level_rank">Nivel %1$d · %2$s</string>
-    <string name="total_xp">%1$d XP</string>
-    <string name="next_level">Siguiente nivel: Nivel %1$d</string>
+    <string name="percent">%1$d%%</string>
+    <string name="constancy">Tu constancia</string>
+    <string name="constancy_up">▲ +%1$d en 7 días</string>
+    <string name="constancy_down">▼ −%1$d en 7 días</string>
+    <string name="constancy_same">Igual que hace 7 días</string>
+    <string name="constancy_hint">Sube cada día que cumples el 80% de lo que te propones. Un mal día solo la baja un poco.</string>
+    <string name="week_title">Tu semana</string>
+    <string name="week_subtitle">Qué % de tu plan cumpliste cada día</string>
+    <string name="week_current">Estos 7 días</string>
+    <string name="week_previous">Los 7 anteriores</string>
+    <string name="versus_title">Tú contra ti</string>
+    <string name="metric_tasks">Tareas</string>
+    <string name="metric_before">Antes: %1$d</string>
+    <string name="days_of_week">%1$d/7 días</string>
     <string name="active_streak">Racha activa</string>
     <string name="streak_record">🔥 %1$s · Récord %2$d</string>
-    <string name="streak_hint">Completa al menos una misión hoy para seguir sumando</string>
-    <string name="weekly_xp">XP semanal</string>
-    <string name="weekly_xp_subtitle">Tu energía acumulada estos 7 días</string>
-    <string name="today_xp">Hoy: +%1$d XP</string>
-    <string name="stats">Estadísticas (7 días)</string>
-    <string name="stat_tasks">Tareas completadas</string>
-    <string name="stat_water">Vasos de agua</string>
-    <string name="stat_exercise">Sesiones de ejercicio</string>
+    <string name="streak_hint">Cumple el 80% de tu día para seguir sumando</string>
     <string name="stat_pomodoro">Bloques pomodoro</string>
-    <string name="stat_reading">Sesiones de lectura</string>
     <string name="achievements">Logros</string>
     <string name="achievements_count">%1$d / %2$d desbloqueados</string>
     <string name="unlocked">Desbloqueado</string>
     <string name="locked">Bloqueado</string>
-    <!-- One rank every 3 levels -->
-    <string-array name="ranks">
-        <item>Aprendiz</item>
-        <item>Explorador constante</item>
-        <item>Guerrero disciplinado</item>
-        <item>Maestro del hábito</item>
-        <item>Leyenda imparable</item>
-    </string-array>
 
     <!-- Settings -->
     <string name="settings_subtitle">Configura tu aventura diaria</string>
@@ -442,11 +432,10 @@
     <string name="speech_water">Es hora de tomar agua. Vas por el vaso %1$d de %2$d.</string>
     <string name="speech_exercise">Es hora de ejercitar: %1$s, %2$d minutos.</string>
     <string name="speech_reading">Es hora de leer: %1$s, %2$d minutos.</string>
-    <string name="speech_habit_done">¡Terminaste! %2$d minutos de %1$s completados. Ganaste %3$d puntos.</string>
+    <string name="speech_habit_done">¡Terminaste! %2$d minutos de %1$s completados.</string>
     <string name="speech_pomodoro_break">Buen bloque. Tómate %1$d minutos de descanso.</string>
     <string name="speech_pomodoro_next">Se acabó el descanso. Vamos con el bloque %1$d.</string>
-    <string name="speech_pomodoro_done">¡Pomodoro completado! Ganaste %1$d puntos.</string>
-    <string name="speech_points">%1$d puntos</string>
+    <string name="speech_pomodoro_done">¡Pomodoro completado!</string>
     <string name="speech_sample">Es hora de tomar agua.</string>
     <string name="voice">Avisos por voz</string>
     <string name="voice_desc">Lee los recordatorios en voz alta. No suena en silencio ni en No molestar.</string>
@@ -466,11 +455,9 @@
     <string name="timer_minimize">Seguir en segundo plano</string>
     <string name="timer_cancel">Cancelar sesión</string>
     <string name="timer_done_title">¡Sesión completada!</string>
-    <string name="timer_reward">+%1$d XP</string>
     <string name="timer_back">Volver</string>
     <string name="timer_ready_badge">⏱️ Lista para empezar</string>
     <string name="timer_minutes">minutos</string>
-    <string name="timer_reward_on_finish">+%1$d XP al terminar</string>
     <string name="timer_ready_hint">Cuando estés listo, dale a empezar. Te aviso con voz al terminar.</string>
     <string name="timer_start">▶ Empezar</string>
 
