@@ -19,6 +19,7 @@ Key shared types:
 
 Reminders (`androidApp/reminders/`):
 - `AlarmScheduler` keeps exactly one exact alarm armed at `Engine.nextWakeAt()`; `AlarmReceiver` runs `Engine.tick()`, posts the notices and re-arms.
+- Session and pomodoro timers can be paused (`pausedAt`); resuming moves the start time forward, so elapsed time is always `(pausedAt ?: now) - start`. A session left paused on an earlier day is dropped at its next scheduled time.
 - `ActionReceiver` handles notification buttons (done / snooze / can't, drink / snooze, start / skip session, next pomodoro block) without opening the app.
 - `SystemEventReceiver` re-arms after reboot, app update, clock or timezone change. `ReminderSync` re-arms on DB changes while the process is alive.
 - Debug builds show a "Probar recordatorio en 1 min" button to exercise the full loop.
