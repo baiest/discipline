@@ -11,6 +11,6 @@ fun buildDatabase(context: Context): AppDatabase {
     return Room.databaseBuilder<AppDatabase>(context = context.applicationContext, name = file.absolutePath)
         .setDriver(BundledSQLiteDriver())
         .setQueryCoroutineContext(Dispatchers.IO)
-        .addMigrations(MIGRATION_1_2)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
         .build()
 }

@@ -108,6 +108,8 @@ data class HabitSessionEntity(
     val startedAt: Long? = null,
     val lastCompletedAt: Long? = null,
     @ColumnInfo(defaultValue = "0") val createdAt: Long = 0,
+    /** Set while the running timer is paused; resuming moves [startedAt] forward by the time it was paused. */
+    val pausedAt: Long? = null,
 )
 
 @Entity(tableName = "pomodoro")
@@ -118,6 +120,8 @@ data class PomodoroEntity(
     val phase: String = "WAITING",
     val phaseStartedAt: Long,
     val createdAt: Long,
+    /** Set while the phase is paused; resuming moves [phaseStartedAt] forward by the time it was paused. */
+    val pausedAt: Long? = null,
 )
 
 /** Task with its tag names, for lists. */
