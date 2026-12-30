@@ -125,7 +125,10 @@ data class PomodoroEntity(
     val createdAt: Long,
     /** Set while the phase is paused; resuming moves [phaseStartedAt] forward by the time it was paused. */
     val pausedAt: Long? = null,
-)
+) {
+    /** Time in the current phase so far, without the pauses. */
+    fun elapsedMs(nowMs: Long): Long = ((pausedAt ?: nowMs) - phaseStartedAt).coerceAtLeast(0)
+}
 
 /** Task with its tag names, for lists. */
 data class TaskWithTags(

@@ -213,6 +213,24 @@ class HabitService(
         }
     }
 
+    /** Stops the clock of the current focus block or break until [resumePomodoro]. */
+    suspend fun pausePomodoro() {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val p = dao.pomodoro() ?: return@tx
+            val counting = p.phase == PomodoroPhase.FOCUS.name || p.phase == PomodoroPhase.BREAK.name
+            if (counting && p.pausedAt == null) dao.updatePomodoro(p.copy(pausedAt = now))
+        }
+    }
+
+    suspend fun resumePomodoro() {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val p = dao.pomodoro() ?: return@tx
+            if (p.pausedAt != null) dao.updatePomodoro(p.copy(phaseStartedAt = now - p.elapsedMs(now), pausedAt = null))
+        }
+    }
+
     suspend fun abandonPomodoro() {
         db.tx { dao.clearPomodoro() }
     }

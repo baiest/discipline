@@ -239,6 +239,7 @@ class Engine(
 
     private suspend fun pomodoro(now: Instant, out: MutableList<Notice>) {
         val p = db.habits().pomodoro() ?: return
+        if (p.pausedAt != null) return
         val nowMs = now.toEpochMilliseconds()
         when (PomodoroPhase.valueOf(p.phase)) {
             PomodoroPhase.FOCUS -> if (nowMs >= p.phaseStartedAt + Limits.POMODORO_FOCUS_MINUTES.minutes.inWholeMilliseconds) {
@@ -297,7 +298,7 @@ class Engine(
             candidates += if (!doneToday && !remindedToday) Rules.todayAt(now, tz, time.hour, time.minute)
             else Rules.nextDailyAt(now, tz, time.hour, time.minute)
         }
-        db.habits().pomodoro()?.let { p ->
+        db.habits().pomodoro()?.takeIf { it.pausedAt == null }?.let { p ->
             when (PomodoroPhase.valueOf(p.phase)) {
                 PomodoroPhase.FOCUS -> candidates += Instant.fromEpochMilliseconds(p.phaseStartedAt) + Limits.POMODORO_FOCUS_MINUTES.minutes
                 PomodoroPhase.BREAK -> candidates += Instant.fromEpochMilliseconds(p.phaseStartedAt) + Limits.POMODORO_BREAK_MINUTES.minutes

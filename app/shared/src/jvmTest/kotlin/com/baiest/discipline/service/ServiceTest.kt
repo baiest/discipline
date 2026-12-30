@@ -430,6 +430,29 @@ class ServiceTest {
         assertEquals(2, stats.observeSummary().first().pomodoroBlocks?.current)
     }
 
+    @Test fun pausedPomodoroWaitsAndResumesWhereItWas() = runBlocking {
+        habits.startPomodoro(50)
+        habits.pausePomodoro()
+        assertNull(db.habits().pomodoro()!!.pausedAt, "nothing is counting yet")
+        habits.startPomodoroBlock()
+        clock.advance(10.minutes)
+        habits.pausePomodoro()
+        clock.advance(60.minutes)
+        assertTrue(engine.tick().none { it.key == "pomodoro" })
+
+        habits.resumePomodoro()
+        assertEquals(clock.now() + 15.minutes, engine.nextWakeAt())
+        clock.advance(15.minutes)
+        assertEquals(NoticeKind.POMODORO_BREAK, engine.tick().single { it.key == "pomodoro" }.kind)
+
+        habits.pausePomodoro() // breaks can be paused too
+        clock.advance(30.minutes)
+        assertTrue(engine.tick().none { it.key == "pomodoro" })
+        habits.resumePomodoro()
+        clock.advance(5.minutes)
+        assertEquals(NoticeKind.POMODORO_NEXT, engine.tick().single { it.key == "pomodoro" }.kind)
+    }
+
     @Test fun dailyJobsRunOncePerDay() = runBlocking {
         settings.setMarker(Engine.M_RESET, "2026-12-10")
         clock.current = at(10, 8, 0)
