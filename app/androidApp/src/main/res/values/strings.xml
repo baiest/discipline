@@ -293,7 +293,7 @@
     <string name="pomodoro_finished">🎉 ¡Sesión completa!</string>
     <string name="pomodoro_block_focus">Bloque %1$d de %2$d · Concentración</string>
     <string name="pomodoro_block_break">Bloque %1$d de %2$d · Descanso</string>
-    <string name="pomodoro_start_block">▶ Empezar bloque %1$d</string>
+    <string name="pomodoro_start_block">Empezar bloque %1$d</string>
     <string name="pomodoro_back">Volver</string>
     <string name="pomodoro_abandon">Abandonar</string>
     <string name="pomodoro_then_break">Luego: descanso %1$d min</string>
