@@ -343,6 +343,54 @@ class ServiceTest {
         assertTrue(engine.tick().none { it.sessionId != null }, "done for today")
     }
 
+    @Test fun pausedSessionWaitsAndResumesWhereItWas() = runBlocking {
+        habits.upsertSession(HabitType.EXERCISE, "gym", "07:00", 20)
+        val id = db.habits().sessions().single().id
+        habits.startSession(id)
+        clock.advance(5.minutes)
+        habits.pauseSession(id)
+        clock.advance(60.minutes)
+        habits.pauseSession(id) // a second tap must not move the pause
+        assertTrue(engine.tick().none { it.sessionId != null }, "does not finish while paused")
+        assertEquals(5.minutes.inWholeMilliseconds, db.habits().session(id)!!.elapsedMs(clock.now().toEpochMilliseconds()))
+
+        habits.resumeSession(id)
+        assertEquals(clock.now() + 15.minutes, engine.nextWakeAt())
+        clock.advance(14.minutes)
+        assertTrue(engine.tick().none { it.sessionId != null })
+        clock.advance(1.minutes)
+        assertEquals(NoticeKind.HABIT_DONE, engine.tick().single { it.sessionId != null }.kind)
+        assertEquals(1, logged(ProgressKind.EXERCISE))
+    }
+
+    @Test fun pausedSessionCanBeFinishedOrRestarted() = runBlocking {
+        habits.upsertSession(HabitType.EXERCISE, "gym", "07:00", 20)
+        val id = db.habits().sessions().single().id
+        habits.startSession(id)
+        habits.pauseSession(id)
+        habits.finishSession(id)
+        assertEquals(1, logged(ProgressKind.EXERCISE))
+        habits.resumeSession(id)
+        assertNull(db.habits().session(id)!!.startedAt, "nothing left to resume")
+        habits.startSession(id)
+        assertNull(db.habits().session(id)!!.pausedAt)
+    }
+
+    @Test fun sessionForgottenOnPauseRemindsTheNextDay() = runBlocking {
+        habits.upsertSession(HabitType.EXERCISE, "gym", "10:00", 20)
+        val id = db.habits().sessions().single().id
+        habits.startSession(id)
+        clock.advance(5.minutes)
+        habits.pauseSession(id)
+        clock.current = at(11, 9, 55)
+        engine.tick()
+        assertNotNull(db.habits().session(id)!!.pausedAt, "can still be resumed before its time")
+        assertEquals(at(11, 10), engine.nextWakeAt())
+        clock.current = at(11, 10)
+        assertEquals(NoticeKind.EXERCISE, engine.tick().single { it.sessionId != null }.kind)
+        assertNull(db.habits().session(id)!!.startedAt)
+    }
+
     @Test fun undoDrinkTakesBackGlassAndGoal() = runBlocking {
         habits.setWaterGoal(2)
         habits.drink()

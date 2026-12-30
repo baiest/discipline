@@ -110,7 +110,10 @@ data class HabitSessionEntity(
     @ColumnInfo(defaultValue = "0") val createdAt: Long = 0,
     /** Set while the running timer is paused; resuming moves [startedAt] forward by the time it was paused. */
     val pausedAt: Long? = null,
-)
+) {
+    /** Time on the timer so far, without the pauses; 0 when not started. */
+    fun elapsedMs(nowMs: Long): Long = startedAt?.let { ((pausedAt ?: nowMs) - it).coerceAtLeast(0) } ?: 0
+}
 
 @Entity(tableName = "pomodoro")
 data class PomodoroEntity(
