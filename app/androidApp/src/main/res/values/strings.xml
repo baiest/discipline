@@ -449,23 +449,22 @@
     <!-- Full-screen session timer -->
     <string name="session_open_timer">⏱️ Ver tiempo</string>
     <string name="timer_running_badge">● En marcha</string>
-    <string name="timer_paused_badge">⏸︎ En pausa</string>
+    <string name="timer_paused_badge">En pausa</string>
     <string name="timer_done_badge">✅ Terminada</string>
-    <string name="timer_left">restantes</string>
     <string name="timer_elapsed">Llevas %1$d de %2$d min</string>
     <string name="timer_hint">La pantalla queda encendida. Si sales, la sesión sigue y te aviso con voz al terminar.</string>
-    <string name="timer_paused_hint">El tiempo está detenido. Reanuda cuando quieras y sigues donde ibas.</string>
-    <string name="timer_pause">⏸︎ Pausar</string>
-    <string name="timer_resume">▶ Reanudar</string>
-    <string name="timer_finish_now">Terminar ya</string>
+    <string name="timer_paused_hint">El tiempo está detenido. Reanuda cuando quieras.</string>
+    <string name="timer_pause">Pausar</string>
+    <string name="timer_resume">Reanudar</string>
+    <string name="timer_finish_now">Terminar</string>
     <string name="timer_minimize">Seguir en segundo plano</string>
-    <string name="timer_cancel">Cancelar sesión</string>
+    <string name="timer_cancel">Cancelar</string>
     <string name="timer_done_title">¡Sesión completada!</string>
     <string name="timer_back">Volver</string>
     <string name="timer_ready_badge">⏱️ Lista para empezar</string>
     <string name="timer_minutes">minutos</string>
     <string name="timer_ready_hint">Cuando estés listo, dale a empezar. Te aviso con voz al terminar.</string>
-    <string name="timer_start">▶ Empezar</string>
+    <string name="timer_start">Empezar</string>
 
     <!-- Theme -->
     <string name="theme">Tema</string>

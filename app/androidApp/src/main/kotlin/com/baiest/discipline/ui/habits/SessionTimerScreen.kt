@@ -1,12 +1,10 @@
 package com.baiest.discipline.ui.habits
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,10 +13,12 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -50,6 +50,8 @@ import com.baiest.discipline.ui.components.Pill
 import com.baiest.discipline.ui.components.ConfettiBurst
 import com.baiest.discipline.ui.components.HeartRate
 import com.baiest.discipline.ui.components.ProgressRing
+import com.baiest.discipline.ui.components.TimerAction
+import com.baiest.discipline.ui.components.TimerControls
 import com.baiest.discipline.ui.components.TurningBook
 import com.baiest.discipline.ui.components.heartbeat
 import com.baiest.discipline.ui.components.rememberHeartbeat
@@ -148,7 +150,7 @@ fun SessionTimerScreen(
     Column(
         Modifier.fillMaxSize().systemBarsPadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(20.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp, Alignment.CenterVertically),
     ) {
         Pill(
             stringResource(
@@ -172,7 +174,7 @@ fun SessionTimerScreen(
         val beat by rememberHeartbeat()
         Box(contentAlignment = Alignment.Center) {
             ProgressRing(
-                if (done) 1f else state.progress, if (done) Quest.Success else tint, size = 290.dp, stroke = 20.dp,
+                if (done) 1f else state.progress, if (done) Quest.Success else if (state.paused) tint.copy(alpha = 0.4f) else tint, size = 290.dp, stroke = 20.dp,
                 modifier = Modifier.graphicsLayer {
                     val s = if (done && type == HabitType.EXERCISE) 1f + 0.035f * heartbeat(beat) else 1f
                     scaleX = s; scaleY = s
@@ -184,39 +186,42 @@ fun SessionTimerScreen(
                     else TurningBook(tint, Quest.Surface, Modifier.size(width = 190.dp, height = 150.dp))
                 } else {
                     val sec = (state.remainingMs + 999) / 1000
-                    Text("%02d:%02d".format(sec / 60, sec % 60), fontSize = 68.sp, fontWeight = FontWeight.Black)
-                    Text(stringResource(if (ready) R.string.timer_minutes else R.string.timer_left), color = Quest.TextMuted)
+                    Text(
+                        "%02d:%02d".format(sec / 60, sec % 60), fontSize = 68.sp, fontWeight = FontWeight.Black,
+                        color = if (state.paused) Quest.TextMuted else Quest.Text,
+                    )
+                    Text(
+                        if (ready) stringResource(R.string.timer_minutes)
+                        else stringResource(R.string.timer_elapsed, (state.elapsedMs / 60_000).toInt(), s.durationMinutes),
+                        color = Quest.TextMuted,
+                    )
                 }
             }
             }
             if (done) ConfettiBurst(listOf(tint, Quest.Success, Quest.Xp, Quest.Streak), Modifier.size(360.dp))
         }
 
-        if (ready) {
-            Text(stringResource(R.string.timer_ready_hint), color = Quest.TextMuted, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            BigButton(stringResource(R.string.timer_start), tint) { vm.start() }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.timer_back), style = MaterialTheme.typography.titleMedium) }
-        } else if (done) {
+        if (done) {
             Text(stringResource(R.string.timer_done_title), style = MaterialTheme.typography.headlineSmall)
-            Spacer(Modifier.height(8.dp))
             BigButton(stringResource(R.string.timer_back), Quest.Xp, onClose)
         } else {
-            val elapsedMin = (state.elapsedMs / 60_000).toInt()
-            Text(stringResource(R.string.timer_elapsed, elapsedMin, s.durationMinutes), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(if (state.paused) R.string.timer_paused_hint else R.string.timer_hint), color = Quest.TextMuted, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(8.dp))
-            if (state.paused) BigButton(stringResource(R.string.timer_resume), tint) { vm.resume() }
-            else BigButton(stringResource(R.string.timer_pause), tint) { vm.pause() }
-            OutlinedButton(
-                onClick = { vm.finishNow() },
-                shape = RoundedCornerShape(20.dp), border = BorderStroke(2.dp, tint),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = tint),
-                modifier = Modifier.fillMaxWidth().height(60.dp),
-            ) { Text(stringResource(R.string.timer_finish_now), style = MaterialTheme.typography.titleMedium) }
-            TextButton(onClick = onClose) { Text(stringResource(if (state.paused) R.string.timer_back else R.string.timer_minimize), style = MaterialTheme.typography.titleMedium) }
-            TextButton(onClick = { vm.cancel(s, onClose) }) {
-                Text(stringResource(R.string.timer_cancel), color = Quest.TextMuted, style = MaterialTheme.typography.titleMedium)
+            val hint = when {
+                ready -> R.string.timer_ready_hint
+                state.paused -> R.string.timer_paused_hint
+                else -> R.string.timer_hint
+            }
+            // Two lines always, so the controls stay put when the hint changes.
+            Text(stringResource(hint), color = Quest.TextMuted, textAlign = TextAlign.Center, minLines = 2)
+            TimerControls(
+                counting = !ready && !state.paused,
+                label = stringResource(if (ready) R.string.timer_start else if (state.paused) R.string.timer_resume else R.string.timer_pause),
+                tint = tint,
+                onToggle = { if (ready) vm.start() else if (state.paused) vm.resume() else vm.pause() },
+                start = if (ready) null else TimerAction(Icons.Filled.Close, stringResource(R.string.timer_cancel)) { vm.cancel(s, onClose) },
+                end = if (ready) null else TimerAction(Icons.Filled.Check, stringResource(R.string.timer_finish_now)) { vm.finishNow() },
+            )
+            TextButton(onClick = onClose) {
+                Text(stringResource(if (ready || state.paused) R.string.timer_back else R.string.timer_minimize), style = MaterialTheme.typography.titleMedium)
             }
         }
     }
