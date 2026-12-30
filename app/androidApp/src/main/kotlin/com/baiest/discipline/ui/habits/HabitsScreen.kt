@@ -180,7 +180,7 @@ private fun PomodoroCard(state: HabitsState, onOpen: () -> Unit, vm: HabitsViewM
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.habit_pomodoro), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (active) stringResource(R.string.pomodoro_active, p!!.currentBlock, p.totalBlocks)
+                    if (active) stringResource(if (p!!.pausedAt != null) R.string.pomodoro_paused else R.string.pomodoro_active, p.currentBlock, p.totalBlocks)
                     else stringResource(R.string.pomodoro_pitch, Limits.POMODORO_FOCUS_MINUTES),
                     color = Quest.TextMuted,
                 )
@@ -242,8 +242,9 @@ private fun SessionCard(
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             when {
                 running -> {
-                    val left = ((s.startedAt!! + s.durationMinutes * 60_000L - nowMs) / 60_000L).coerceAtLeast(0)
-                    Pill(stringResource(R.string.session_running, left), tint, tint.copy(alpha = 0.15f))
+                    // Rounded up, so the last minute does not read 0.
+                    val left = ((s.durationMinutes * 60_000L - s.elapsedMs(nowMs) + 59_999) / 60_000L).coerceAtLeast(0)
+                    Pill(stringResource(if (s.pausedAt != null) R.string.session_paused else R.string.session_running, left), tint, tint.copy(alpha = 0.15f))
                     Spacer(Modifier.weight(1f))
                     Button(onClick = onOpen, colors = ButtonDefaults.buttonColors(containerColor = tint, contentColor = Quest.Night)) {
                         Text(stringResource(R.string.session_open_timer))

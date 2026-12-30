@@ -192,12 +192,20 @@ class Engine(
     private suspend fun sessions(now: Instant, tz: TimeZone, out: MutableList<Notice>) {
         val todayStart = Rules.startOfDay(now, tz).toEpochMilliseconds()
         val nowMs = now.toEpochMilliseconds()
-        for (sess in db.habits().sessions()) {
+        for (stored in db.habits().sessions()) {
+            var sess = stored
             val type = HabitType.valueOf(sess.type)
+            val pausedAt = sess.pausedAt
+            if (pausedAt != null) {
+                // A session left paused on an earlier day is dropped at its next time, or it would never remind again.
+                val time = Rules.parseHHMM(sess.time)
+                if (pausedAt >= todayStart || time == null || now < Rules.todayAt(now, tz, time.hour, time.minute)) continue
+                sess = sess.copy(startedAt = null, pausedAt = null)
+                db.habits().updateSession(sess)
+            }
             // Auto-complete running sessions whose duration elapsed.
-            val started = sess.startedAt
-            if (started != null) {
-                if (nowMs >= started + sess.durationMinutes.minutes.inWholeMilliseconds) {
+            if (sess.startedAt != null) {
+                if (sess.elapsedMs(nowMs) >= sess.durationMinutes.minutes.inWholeMilliseconds) {
                     habits.completeSessionInTx(sess, now)
                     out += Notice("session-${sess.id}", Message.HabitDone(type, sess.durationMinutes), sessionId = sess.id)
                 }
@@ -231,6 +239,7 @@ class Engine(
 
     private suspend fun pomodoro(now: Instant, out: MutableList<Notice>) {
         val p = db.habits().pomodoro() ?: return
+        if (p.pausedAt != null) return
         val nowMs = now.toEpochMilliseconds()
         when (PomodoroPhase.valueOf(p.phase)) {
             PomodoroPhase.FOCUS -> if (nowMs >= p.phaseStartedAt + Limits.POMODORO_FOCUS_MINUTES.minutes.inWholeMilliseconds) {
@@ -273,6 +282,10 @@ class Engine(
         val todayStart = Rules.startOfDay(now, tz).toEpochMilliseconds()
         for (sess in db.habits().sessions()) {
             val started = sess.startedAt
+            if (sess.pausedAt != null) {
+                Rules.parseHHMM(sess.time)?.let { candidates += Rules.nextDailyAt(now, tz, it.hour, it.minute) }
+                continue
+            }
             if (started != null) {
                 candidates += Instant.fromEpochMilliseconds(started) + sess.durationMinutes.minutes
                 continue
@@ -285,7 +298,7 @@ class Engine(
             candidates += if (!doneToday && !remindedToday) Rules.todayAt(now, tz, time.hour, time.minute)
             else Rules.nextDailyAt(now, tz, time.hour, time.minute)
         }
-        db.habits().pomodoro()?.let { p ->
+        db.habits().pomodoro()?.takeIf { it.pausedAt == null }?.let { p ->
             when (PomodoroPhase.valueOf(p.phase)) {
                 PomodoroPhase.FOCUS -> candidates += Instant.fromEpochMilliseconds(p.phaseStartedAt) + Limits.POMODORO_FOCUS_MINUTES.minutes
                 PomodoroPhase.BREAK -> candidates += Instant.fromEpochMilliseconds(p.phaseStartedAt) + Limits.POMODORO_BREAK_MINUTES.minutes

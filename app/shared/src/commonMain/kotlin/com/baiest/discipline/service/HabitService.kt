@@ -137,13 +137,30 @@ class HabitService(
 
     suspend fun startSession(id: Long) {
         val now = clock.now().toEpochMilliseconds()
-        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(startedAt = now, nextRemindAt = null, lastRemindedAt = it.lastRemindedAt ?: now)) } }
+        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(startedAt = now, pausedAt = null, nextRemindAt = null, lastRemindedAt = it.lastRemindedAt ?: now)) } }
+    }
+
+    /** Stops the clock of a running session; it neither advances nor completes until [resumeSession]. */
+    suspend fun pauseSession(id: Long) {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val s = dao.session(id) ?: return@tx
+            if (s.startedAt != null && s.pausedAt == null) dao.updateSession(s.copy(pausedAt = now))
+        }
+    }
+
+    suspend fun resumeSession(id: Long) {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val s = dao.session(id) ?: return@tx
+            if (s.pausedAt != null) dao.updateSession(s.copy(startedAt = now - s.elapsedMs(now), pausedAt = null))
+        }
     }
 
     /** "Hoy no": cancels the follow-up nag and marks the slot as handled for today. It still counts as not done. */
     suspend fun skipSession(id: Long) {
         val now = clock.now().toEpochMilliseconds()
-        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(nextRemindAt = null, lastRemindedAt = now, startedAt = null)) } }
+        db.tx { dao.session(id)?.let { dao.updateSession(it.copy(nextRemindAt = null, lastRemindedAt = now, startedAt = null, pausedAt = null)) } }
     }
 
     /** Completes a running session immediately (manual finish). */
@@ -168,7 +185,7 @@ class HabitService(
     }
 
     internal suspend fun completeSessionInTx(s: HabitSessionEntity, now: Instant) {
-        dao.updateSession(s.copy(startedAt = null, lastCompletedAt = now.toEpochMilliseconds(), nextRemindAt = null))
+        dao.updateSession(s.copy(startedAt = null, pausedAt = null, lastCompletedAt = now.toEpochMilliseconds(), nextRemindAt = null))
         log.record(DayService.sessionKind(HabitType.valueOf(s.type)), s.name, now)
     }
 
@@ -193,6 +210,24 @@ class HabitService(
         db.tx {
             val p = dao.pomodoro() ?: return@tx
             if (p.phase == PomodoroPhase.WAITING.name) dao.updatePomodoro(p.copy(phase = PomodoroPhase.FOCUS.name, phaseStartedAt = now))
+        }
+    }
+
+    /** Stops the clock of the current focus block or break until [resumePomodoro]. */
+    suspend fun pausePomodoro() {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val p = dao.pomodoro() ?: return@tx
+            val counting = p.phase == PomodoroPhase.FOCUS.name || p.phase == PomodoroPhase.BREAK.name
+            if (counting && p.pausedAt == null) dao.updatePomodoro(p.copy(pausedAt = now))
+        }
+    }
+
+    suspend fun resumePomodoro() {
+        val now = clock.now().toEpochMilliseconds()
+        db.tx {
+            val p = dao.pomodoro() ?: return@tx
+            if (p.pausedAt != null) dao.updatePomodoro(p.copy(phaseStartedAt = now - p.elapsedMs(now), pausedAt = null))
         }
     }
 

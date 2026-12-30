@@ -13,7 +13,7 @@ import androidx.room.useWriterConnection
         StatsEntity::class, MetaEntity::class, HydrationEntity::class, HabitSessionEntity::class,
         PomodoroEntity::class, DayEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
 )
 @ConstructedBy(AppDatabaseConstructor::class)
