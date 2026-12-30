@@ -180,7 +180,7 @@ private fun PomodoroCard(state: HabitsState, onOpen: () -> Unit, vm: HabitsViewM
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.habit_pomodoro), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    if (active) stringResource(R.string.pomodoro_active, p!!.currentBlock, p.totalBlocks)
+                    if (active) stringResource(if (p!!.pausedAt != null) R.string.pomodoro_paused else R.string.pomodoro_active, p.currentBlock, p.totalBlocks)
                     else stringResource(R.string.pomodoro_pitch, Limits.POMODORO_FOCUS_MINUTES),
                     color = Quest.TextMuted,
                 )

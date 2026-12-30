@@ -282,6 +282,7 @@
     <string name="reading_fixed">La lectura dura %1$d minutos</string>
     <string name="pomodoro_pitch">Bloques de %1$d min de enfoque</string>
     <string name="pomodoro_active">Bloque %1$d de %2$d en curso</string>
+    <string name="pomodoro_paused">Bloque %1$d de %2$d en pausa</string>
     <string name="pomodoro_continue">Continuar sesión</string>
     <string name="pomodoro_start">🍅 Empezar sesión</string>
 

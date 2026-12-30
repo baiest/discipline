@@ -61,7 +61,8 @@ data class PomodoroState(val session: PomodoroEntity? = null, val now: Instant =
         PomodoroPhase.BREAK -> Limits.POMODORO_BREAK_MINUTES * 60_000L
         else -> 0L
     }
-    val remainingMs: Long get() = session?.let { (it.phaseStartedAt + phaseMs - now.toEpochMilliseconds()).coerceAtLeast(0) } ?: 0
+    val remainingMs: Long get() = session?.let { (phaseMs - it.elapsedMs(now.toEpochMilliseconds())).coerceAtLeast(0) } ?: 0
+    val paused: Boolean get() = session?.pausedAt != null
     val progress: Float get() = if (phaseMs == 0L) 0f else 1f - remainingMs.toFloat() / phaseMs
 }
 
@@ -70,6 +71,8 @@ class PomodoroViewModel(private val habits: HabitService, private val scheduler:
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), PomodoroState())
 
     fun startBlock() = viewModelScope.launch { habits.startPomodoroBlock() }
+    fun pause() = viewModelScope.launch { habits.pausePomodoro(); scheduler.reschedule() }
+    fun resume() = viewModelScope.launch { habits.resumePomodoro(); scheduler.reschedule() }
     fun abandon(then: () -> Unit) = viewModelScope.launch { habits.abandonPomodoro(); then() }
 
     /** The alarm normally advances phases; when the countdown hits zero on screen, advance right away. */
@@ -93,11 +96,12 @@ fun PomodoroScreen(onClose: () -> Unit, vm: PomodoroViewModel = koinViewModel())
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(20.dp),
     ) {
-        val badge = when (phase) {
-            PomodoroPhase.FOCUS -> R.string.pomodoro_focus_on
-            PomodoroPhase.BREAK -> R.string.pomodoro_break_on
-            PomodoroPhase.WAITING -> R.string.pomodoro_ready
-            PomodoroPhase.DONE -> R.string.pomodoro_finished
+        val badge = when {
+            state.paused -> R.string.timer_paused_badge
+            phase == PomodoroPhase.FOCUS -> R.string.pomodoro_focus_on
+            phase == PomodoroPhase.BREAK -> R.string.pomodoro_break_on
+            phase == PomodoroPhase.WAITING -> R.string.pomodoro_ready
+            else -> R.string.pomodoro_finished
         }
         Pill(stringResource(badge), ringColor, ringColor.copy(alpha = 0.15f))
 
@@ -139,7 +143,9 @@ fun PomodoroScreen(onClose: () -> Unit, vm: PomodoroViewModel = koinViewModel())
         when (phase) {
             PomodoroPhase.WAITING -> BigButton(stringResource(R.string.pomodoro_start_block, p.currentBlock), Quest.Pomodoro, vm::startBlock)
             PomodoroPhase.DONE -> BigButton(stringResource(R.string.pomodoro_back), Quest.Xp) { vm.abandon(onClose) }
-            else -> Unit
+            PomodoroPhase.FOCUS, PomodoroPhase.BREAK ->
+                if (state.paused) BigButton(stringResource(R.string.timer_resume), ringColor, vm::resume)
+                else BigButton(stringResource(R.string.timer_pause), ringColor, vm::pause)
         }
         if (phase != PomodoroPhase.DONE) {
             TextButton(onClick = { vm.abandon(onClose) }) { Text(stringResource(R.string.pomodoro_abandon), color = Quest.TextMuted, style = MaterialTheme.typography.titleMedium) }
