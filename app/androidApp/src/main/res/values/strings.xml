@@ -275,8 +275,8 @@
     <string name="edit_session">Editar sesión</string>
     <string name="sessions_empty">Programa una sesión de ejercicio o lectura y te aviso a la hora.</string>
     <string name="session_meta">⏰ %1$s · %2$d min</string>
-    <string name="session_running">En curso · faltan %1$d min</string>
-    <string name="session_paused">En pausa · faltan %1$d min</string>
+    <string name="session_running">En curso · %1$d min</string>
+    <string name="session_paused">En pausa · %1$d min</string>
     <string name="session_done_today">✅ Hecho hoy</string>
     <string name="session_name_hint">Nombre (ej: mañana, gimnasio)</string>
     <string name="reading_fixed">La lectura dura %1$d minutos</string>
@@ -449,13 +449,13 @@
     <!-- Full-screen session timer -->
     <string name="session_open_timer">⏱️ Ver tiempo</string>
     <string name="timer_running_badge">● En marcha</string>
-    <string name="timer_paused_badge">⏸ En pausa</string>
+    <string name="timer_paused_badge">⏸︎ En pausa</string>
     <string name="timer_done_badge">✅ Terminada</string>
     <string name="timer_left">restantes</string>
     <string name="timer_elapsed">Llevas %1$d de %2$d min</string>
     <string name="timer_hint">La pantalla queda encendida. Si sales, la sesión sigue y te aviso con voz al terminar.</string>
     <string name="timer_paused_hint">El tiempo está detenido. Reanuda cuando quieras y sigues donde ibas.</string>
-    <string name="timer_pause">⏸ Pausar</string>
+    <string name="timer_pause">⏸︎ Pausar</string>
     <string name="timer_resume">▶ Reanudar</string>
     <string name="timer_finish_now">Terminar ya</string>
     <string name="timer_minimize">Seguir en segundo plano</string>
