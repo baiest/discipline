@@ -1,5 +1,6 @@
 package com.baiest.discipline.ui.habits
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -17,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -65,10 +67,12 @@ import org.koin.androidx.compose.koinViewModel
 
 data class SessionTimerState(val session: HabitSessionEntity? = null, val now: Instant = Instant.DISTANT_PAST, val loaded: Boolean = false) {
     val totalMs: Long get() = (session?.durationMinutes ?: 0) * 60_000L
-    val elapsedMs: Long get() = session?.startedAt?.let { (now.toEpochMilliseconds() - it).coerceIn(0, totalMs) } ?: 0
+    val elapsedMs: Long get() = session?.elapsedMs(now.toEpochMilliseconds())?.coerceAtMost(totalMs) ?: 0
     val remainingMs: Long get() = totalMs - elapsedMs
     val progress: Float get() = if (totalMs == 0L) 0f else elapsedMs.toFloat() / totalMs
+    /** Started and not finished; true also while [paused]. */
     val running: Boolean get() = session?.startedAt != null
+    val paused: Boolean get() = session?.pausedAt != null
 }
 
 class SessionTimerViewModel(private val habits: HabitService, private val scheduler: AlarmScheduler) : ViewModel() {
@@ -84,12 +88,15 @@ class SessionTimerViewModel(private val habits: HabitService, private val schedu
     /** Starts the countdown (the screen opens ready, like the pomodoro's first block). */
     fun start() = viewModelScope.launch { habits.startSession(sessionId); scheduler.reschedule() }
 
+    fun pause() = viewModelScope.launch { habits.pauseSession(sessionId); scheduler.reschedule() }
+    fun resume() = viewModelScope.launch { habits.resumeSession(sessionId); scheduler.reschedule() }
+
     /** Ends now with the reward (same as "Terminar" on the card). */
     fun finishNow() = viewModelScope.launch { habits.finishSession(sessionId); scheduler.reschedule() }
 
     /** Stops the timer without completing it: the session goes back to "not started" for today. */
     fun cancel(session: HabitSessionEntity, then: () -> Unit) = viewModelScope.launch {
-        habits.restoreSession(session.copy(startedAt = null), wasCompleted = false)
+        habits.restoreSession(session.copy(startedAt = null, pausedAt = null), wasCompleted = false)
         scheduler.reschedule()
         then()
     }
@@ -105,7 +112,7 @@ class SessionTimerViewModel(private val habits: HabitService, private val schedu
 /**
  * Full-screen countdown for an exercise/reading session. Like the pomodoro it opens *ready* (full
  * duration, "Empezar" button) and only counts down once started; then it shows the time left, how long it
- * has been going, and buttons to finish early or cancel. Keeps the screen on while it is open. Leaving
+ * has been going, and buttons to pause, finish early or cancel. Keeps the screen on unless paused. Leaving
  * the screen does not stop a running session: the alarm still completes it and announces it.
  */
 @Composable
@@ -120,8 +127,8 @@ fun SessionTimerScreen(
     val s = state.session
 
     val view = LocalView.current
-    DisposableEffect(Unit) {
-        view.keepScreenOn = true
+    DisposableEffect(state.paused) {
+        view.keepScreenOn = !state.paused
         onDispose { view.keepScreenOn = false }
     }
 
@@ -148,6 +155,7 @@ fun SessionTimerScreen(
                 when {
                     done -> R.string.timer_done_badge
                     ready -> R.string.timer_ready_badge
+                    state.paused -> R.string.timer_paused_badge
                     else -> R.string.timer_running_badge
                 },
             ),
@@ -196,10 +204,17 @@ fun SessionTimerScreen(
         } else {
             val elapsedMin = (state.elapsedMs / 60_000).toInt()
             Text(stringResource(R.string.timer_elapsed, elapsedMin, s.durationMinutes), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.timer_hint), color = Quest.TextMuted, textAlign = TextAlign.Center)
+            Text(stringResource(if (state.paused) R.string.timer_paused_hint else R.string.timer_hint), color = Quest.TextMuted, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
-            BigButton(stringResource(R.string.timer_finish_now), tint) { vm.finishNow() }
-            TextButton(onClick = onClose) { Text(stringResource(R.string.timer_minimize), style = MaterialTheme.typography.titleMedium) }
+            if (state.paused) BigButton(stringResource(R.string.timer_resume), tint) { vm.resume() }
+            else BigButton(stringResource(R.string.timer_pause), tint) { vm.pause() }
+            OutlinedButton(
+                onClick = { vm.finishNow() },
+                shape = RoundedCornerShape(20.dp), border = BorderStroke(2.dp, tint),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = tint),
+                modifier = Modifier.fillMaxWidth().height(60.dp),
+            ) { Text(stringResource(R.string.timer_finish_now), style = MaterialTheme.typography.titleMedium) }
+            TextButton(onClick = onClose) { Text(stringResource(if (state.paused) R.string.timer_back else R.string.timer_minimize), style = MaterialTheme.typography.titleMedium) }
             TextButton(onClick = { vm.cancel(s, onClose) }) {
                 Text(stringResource(R.string.timer_cancel), color = Quest.TextMuted, style = MaterialTheme.typography.titleMedium)
             }
